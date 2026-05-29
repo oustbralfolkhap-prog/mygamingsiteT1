@@ -155,7 +155,7 @@ router.post('/credentials', async (req, res) => {
     if (token !== undefined) {
       updateFields.token = token;
       if (token) {
-        updateFields.tokenExpiresAt = tokenExpiresAt ? new Date(tokenExpiresAt) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        updateFields.tokenExpiresAt = tokenExpiresAt ? new Date(tokenExpiresAt) : new Date(Date.now() + 6 * 60 * 60 * 1000);
       } else {
         updateFields.tokenExpiresAt = null;
       }
