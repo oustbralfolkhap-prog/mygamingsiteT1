@@ -59,7 +59,7 @@
               </a>
               
               <!-- Create Account or Account Connected Status -->
-              <button v-if="!myAccount" @click="showCreateAccount = true" class="btn-ghost text-xl py-4 px-10 border border-primary/50 text-primary hover:bg-primary/10 transition-colors rounded-xl">
+              <button v-if="!myAccount" @click="handleCreateAccountClick" class="btn-ghost text-xl py-4 px-10 border border-primary/50 text-primary hover:bg-primary/10 transition-colors rounded-xl">
                 CREATE ACCOUNT
               </button>
               <div v-else class="flex items-center gap-2 bg-[#112415] border border-[#1b4421] text-[#7bff92] px-6 py-4 rounded-xl text-lg font-bold">
@@ -349,7 +349,7 @@
                 </div>
                 <div v-else class="text-center py-lg">
                   <p class="text-on-surface-variant mb-md">No account for this game yet.</p>
-                  <button @click="showCreateAccount = true" class="btn-primary text-sm cursor-pointer border-0">Create Account</button>
+                  <button @click="handleCreateAccountClick" class="btn-primary text-sm cursor-pointer border-0">Create Account</button>
                 </div>
               </div>
               <div v-else-if="activeTab === 'transactions'" class="p-lg">
@@ -835,6 +835,15 @@ function handlePlayLink(event, url) {
     event.preventDefault()
     router.push({ path: '/login', query: { redirect: route.fullPath } })
   }
+}
+
+function handleCreateAccountClick() {
+  if (!auth.isLoggedIn) {
+    ui.warning('Please Sign In first to create a game account!')
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  showCreateAccount.value = true
 }
 
 function copyToClipboard(text) {

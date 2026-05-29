@@ -109,13 +109,13 @@
 
           <!-- Spin Button -->
           <div class="mt-xl flex flex-col items-center gap-md">
-            <button @click="spin"
-              :disabled="isSpinning || spinData.spinsLeft <= 0 || segments.length === 0"
+            <button @click="handleSpinClick"
+              :disabled="isSpinning || (auth.isLoggedIn && spinData.spinsLeft <= 0) || segments.length === 0"
               class="relative h-16 w-64 rounded-full gold-gradient border-t border-white/40 shadow-xl active:scale-95
                      transition-transform overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
               <div class="absolute inset-0 animate-shimmer pointer-events-none"></div>
               <span class="relative z-10 font-display font-extrabold text-xl text-on-primary uppercase tracking-tighter">
-                {{ isSpinning ? 'SPINNING...' : spinData.spinsLeft <= 0 ? 'NO SPINS LEFT' : 'SPIN NOW' }}
+                {{ isSpinning ? 'SPINNING...' : (!auth.isLoggedIn ? 'SPIN NOW' : (spinData.spinsLeft <= 0 ? 'NO SPINS LEFT' : 'SPIN NOW')) }}
               </span>
             </button>
             <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Tap to win elite rewards</p>
@@ -171,12 +171,14 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import TopNav    from '@/components/layout/TopNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api       from '@/composables/useApi'
 
+const router     = useRouter()
 const auth       = useAuthStore()
 const ui         = useUiStore()
 const rotation   = ref(0)
@@ -192,7 +194,22 @@ const spinData = ref({
 })
 
 onMounted(async () => {
-  ui.startLoading('Loading Spin Palace...')
+  if (!auth.isLoggedIn) {
+    // Seed default segments to draw the wheel for guest users
+    segments.value = [
+      { label: '$1 Free Play', value: 1, type: 'freeplay', color: '#2A203D' },
+      { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
+      { label: '$3 Free Play', value: 3, type: 'freeplay', color: '#D4AF37' },
+      { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
+      { label: '$5 Free Play', value: 5, type: 'freeplay', color: '#5D03CA' },
+      { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
+      { label: '$10 Mega Win', value: 10, type: 'freeplay', color: '#B8860B' },
+      { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' }
+    ]
+    return
+  }
+
+  ui.startLoading('Loading Daily Wheel...')
   try {
     await Promise.all([
       loadEligibility(),
@@ -219,6 +236,17 @@ async function loadHistory() {
     const { data } = await api.get('/spin/history?limit=5')
     recentSpins.value = data.data
   } catch {}
+}
+
+function handleSpinClick() {
+  if (!auth.isLoggedIn) {
+    ui.warning('Please Sign In first to spin the Daily VIP Wheel!')
+    setTimeout(() => {
+      router.push('/login')
+    }, 1500)
+    return
+  }
+  spin()
 }
 
 async function spin() {
