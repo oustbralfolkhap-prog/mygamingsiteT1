@@ -7,11 +7,11 @@
     <div class="fixed top-1/4 left-1/4 w-64 h-64 bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
     <div class="fixed bottom-1/4 right-1/4 w-96 h-96 bg-secondary/10 rounded-full blur-[120px] pointer-events-none"></div>
 
-    <!-- Go Back / Back to Lobby link in top-left -->
+    <!-- Back to Lobby link in top-left -->
     <div class="fixed top-6 left-6 z-20">
-      <router-link :to="route.query.redirect || '/'" class="flex items-center gap-xs text-on-surface-variant hover:text-primary transition-all cursor-pointer font-bold text-xs uppercase tracking-wider no-underline">
+      <router-link to="/" class="flex items-center gap-xs text-on-surface-variant hover:text-primary transition-all cursor-pointer font-bold text-xs uppercase tracking-wider no-underline">
         <span class="material-symbols-outlined text-sm">arrow_back</span>
-        <span>{{ route.query.redirect ? 'Go Back' : 'Back to Lobby' }}</span>
+        <span>Back to Lobby</span>
       </router-link>
     </div>
 
