@@ -171,7 +171,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import TopNav    from '@/components/layout/TopNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAuthStore } from '@/store/auth'
@@ -179,6 +179,7 @@ import { useUiStore } from '@/store/ui'
 import api       from '@/composables/useApi'
 
 const router     = useRouter()
+const route      = useRoute()
 const auth       = useAuthStore()
 const ui         = useUiStore()
 const rotation   = ref(0)
@@ -242,7 +243,7 @@ function handleSpinClick() {
   if (!auth.isLoggedIn) {
     ui.warning('Please Sign In first to spin the Daily VIP Wheel!')
     setTimeout(() => {
-      router.push('/login')
+      router.push({ path: '/login', query: { redirect: route.fullPath } })
     }, 1500)
     return
   }

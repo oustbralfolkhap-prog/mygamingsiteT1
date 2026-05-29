@@ -27,8 +27,15 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  function loginWithGoogle() {
-    window.location.href = '/api/auth/google'
+  function loginWithGoogle(redirectPath = '') {
+    const base = '/api/auth/google'
+    if (redirectPath) {
+      // Append the full frontend origin to redirect correctly
+      const fullRedirect = window.location.origin + redirectPath
+      window.location.href = `${base}?redirect=${encodeURIComponent(fullRedirect)}`
+    } else {
+      window.location.href = base
+    }
   }
 
   function setToken(t) {
