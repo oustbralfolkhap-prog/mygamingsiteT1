@@ -47,6 +47,43 @@ router.get('/threads', protect, async (req, res) => {
   }
 });
 
+// ─── Get or Create Active Thread ─────────────────────────────────────────────
+router.get('/active', protect, async (req, res) => {
+  try {
+    // Find an existing thread for the current user that is NOT resolved/closed
+    let thread = await ChatThread.findOne({
+      userId: req.user._id,
+      status: { $in: ['open', 'assigned'] }
+    }).populate('userId', 'name email avatar vipTier')
+      .populate('assignedAgentId', 'name email avatar');
+
+    if (!thread) {
+      // If none exists, automatically create a new one!
+      thread = await ChatThread.create({
+        userId: req.user._id,
+        subject: 'VIP Support Chat',
+        priority: 'standard',
+        caseNumber: generateCaseNumber()
+      });
+
+      await ChatMessage.create({
+        threadId: thread._id,
+        senderId: req.user._id,
+        senderRole: 'system',
+        message: `Welcome to Lucky Crown VIP Support. An agent will be with you shortly.`
+      });
+
+      // Fetch again to populate
+      thread = await ChatThread.findById(thread._id)
+        .populate('userId', 'name email avatar vipTier');
+    }
+
+    res.json({ success: true, data: thread });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // ─── Get Thread Messages ──────────────────────────────────────────────────────
 router.get('/threads/:id/messages', protect, async (req, res) => {
   try {
@@ -65,6 +102,12 @@ router.get('/threads/:id/messages', protect, async (req, res) => {
     const messages = await ChatMessage.find({ threadId: thread._id })
       .sort({ createdAt: 1 })
       .populate('senderId', 'name email avatar role');
+
+    // Clear unread count when thread messages are loaded
+    if (thread.unreadCount > 0) {
+      thread.unreadCount = 0;
+      await thread.save();
+    }
 
     res.json({ success: true, data: { thread, messages } });
   } catch (error) {
