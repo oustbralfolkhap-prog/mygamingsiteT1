@@ -62,7 +62,6 @@ const routes = [
     name: 'Spin',          
     component: () => import('@/views/user/SpinView.vue'),         
     meta: { 
-      requiresAuth: true,
       title: 'Daily VIP Spin Wheel — Lucky Crown',
       description: 'Spin our lucky wheel daily to earn free promotional play credits, high-tier loyalty points, and win mega jackpot rewards.'
     } 
