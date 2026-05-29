@@ -1,0 +1,319 @@
+<template>
+  <AppLayout :show-side="false">
+    <div class="flex h-[calc(100vh-90px)] overflow-hidden rounded-2xl glass border border-outline-variant">
+      <!-- Thread List -->
+      <div class="w-80 flex-shrink-0 border-r border-outline-variant flex flex-col bg-surface-container">
+        <div class="p-lg border-b border-outline-variant">
+          <router-link to="/" class="flex items-center gap-xs text-on-surface-variant hover:text-primary mb-sm">
+            <span class="material-symbols-outlined text-sm">arrow_back</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider">Back to Dashboard</span>
+          </router-link>
+          <h2 class="font-display font-semibold text-xl text-on-surface mb-md">Support Inbox</h2>
+          <div class="flex items-center gap-sm bg-surface-container-low rounded-lg px-md py-sm border border-outline-variant">
+            <span class="material-symbols-outlined text-on-surface-variant text-sm">search</span>
+            <input v-model="searchQuery" placeholder="Search tickets..."
+              class="bg-transparent border-none outline-none text-sm text-on-surface flex-grow placeholder:text-on-surface-variant" />
+          </div>
+        </div>
+        <!-- Filter Tabs -->
+        <div class="flex px-md pt-md gap-xs border-b border-outline-variant pb-md">
+          <button v-for="tab in tabs" :key="tab"
+            @click="activeFilter = tab"
+            :class="activeFilter === tab ? 'bg-primary/10 text-primary border-primary/30' : 'text-on-surface-variant border-outline-variant'"
+            class="flex-1 py-1 rounded-lg text-xs font-bold uppercase border transition-all">
+            {{ tab }}
+          </button>
+        </div>
+        <!-- Threads -->
+        <div class="flex-1 overflow-y-auto">
+          <div v-for="thread in filteredThreads" :key="thread._id || thread.id"
+            @click="selectThread(thread)"
+            class="p-md cursor-pointer transition-all border-b border-outline-variant/30"
+            :class="(selectedThread?._id || selectedThread?.id) === (thread._id || thread.id) ? 'bg-primary/5 border-l-2 border-primary' : 'hover:bg-surface-container-low'">
+            <div class="flex justify-between items-start mb-1">
+              <div class="flex items-center gap-sm">
+                <div class="relative">
+                  <div class="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center">
+                    <span class="material-symbols-outlined text-sm text-primary">person</span>
+                  </div>
+                  <span v-if="thread.unreadCount > 0"
+                    class="absolute -top-1 -right-1 w-4 h-4 bg-secondary rounded-full flex items-center justify-center text-white text-[10px] font-bold">
+                    {{ thread.unreadCount }}
+                  </span>
+                </div>
+                <div>
+                  <p class="font-bold text-sm text-on-surface">{{ thread.userId?.name || 'Guest User' }}</p>
+                  <p class="text-xs text-on-surface-variant">{{ thread.caseNumber }}</p>
+                </div>
+              </div>
+              <div class="text-right flex-shrink-0">
+                <p class="text-xs text-on-surface-variant">{{ formatTime(thread.lastMessageAt || thread.createdAt) }}</p>
+                <span class="text-xs px-1.5 py-0.5 rounded font-bold uppercase mt-0.5 inline-block"
+                  :class="{
+                    'bg-error/10 text-error': thread.priority === 'High',
+                    'bg-secondary/10 text-secondary': thread.priority === 'Standard',
+                    'bg-primary/10 text-primary': thread.priority === 'Urgent',
+                  }">{{ thread.priority }}</span>
+              </div>
+            </div>
+            <p class="text-xs text-on-surface-variant truncate pl-10">{{ thread.lastMessage || 'Awaiting agent support...' }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat Panel -->
+      <div class="flex-1 flex flex-col">
+        <template v-if="selectedThread">
+          <!-- Chat Header -->
+          <div class="px-lg py-md border-b border-outline-variant bg-surface-container flex items-center justify-between">
+            <div class="flex items-center gap-md">
+              <div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-on-secondary-container">person</span>
+              </div>
+              <div>
+                <p class="font-bold text-on-surface">{{ selectedThread.userId?.name || 'Guest User' }}</p>
+                <div class="flex items-center gap-xs">
+                  <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                  <span class="text-xs text-on-surface-variant">Online · {{ selectedThread.caseNumber }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-sm">
+              <span class="px-2 py-1 rounded-full text-xs font-bold border"
+                :class="{
+                  'border-primary/30 text-primary bg-primary/10': selectedThread.status === 'open',
+                  'border-secondary/30 text-secondary bg-secondary/10': selectedThread.status === 'assigned',
+                  'border-on-surface-variant/30 text-on-surface-variant': selectedThread.status === 'resolved',
+                }">{{ selectedThread.status }}</span>
+              <button
+                class="btn-secondary text-xs px-md py-sm flex items-center justify-center gap-1.5"
+                @click="claimThread"
+                :disabled="claiming"
+              >
+                <LoadingSpinner v-if="claiming" size="sm" />
+                <span>CLAIM</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Messages -->
+          <div ref="messagesEl" class="flex-1 overflow-y-auto p-lg space-y-md bg-background/40">
+            <div v-for="msg in currentMessages" :key="msg._id || msg.id"
+              class="flex gap-md"
+              :class="isStaffSender(msg) ? 'flex-row-reverse' : ''">
+              <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                :class="isStaffSender(msg) ? 'bg-primary text-on-primary' : 'bg-surface-container-highest text-on-surface-variant'">
+                <span class="material-symbols-outlined text-sm">{{ isStaffSender(msg) ? 'support_agent' : 'person' }}</span>
+              </div>
+              <div class="max-w-[70%]">
+                <div class="rounded-2xl px-lg py-md"
+                  :class="isStaffSender(msg)
+                    ? 'gold-gradient text-on-primary rounded-tr-sm'
+                    : 'bg-surface-container text-on-surface rounded-tl-sm border border-outline-variant/30'">
+                  <p class="text-sm">{{ msg.message }}</p>
+                </div>
+                <p class="text-xs text-on-surface-variant mt-1" :class="isStaffSender(msg) ? 'text-right' : ''">
+                  {{ formatTime(msg.createdAt) }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Input Area -->
+          <div class="p-lg border-t border-outline-variant bg-surface-container">
+            <div class="flex items-end gap-md">
+              <div class="flex-1 bg-surface-container-low rounded-2xl border border-outline-variant focus-within:border-primary transition-all p-md">
+                <textarea v-model="messageInput" @keydown.enter.exact.prevent="sendMessage"
+                  placeholder="Type your reply... (Enter to send)"
+                  class="w-full bg-transparent border-none outline-none text-sm text-on-surface resize-none max-h-32 min-h-[2rem] placeholder:text-on-surface-variant"
+                  rows="1"></textarea>
+                <div class="flex justify-between items-center mt-sm pt-sm border-t border-outline-variant/30">
+                  <div class="flex gap-sm">
+                    <button class="text-on-surface-variant hover:text-primary transition-colors">
+                      <span class="material-symbols-outlined text-lg">attach_file</span>
+                    </button>
+                    <button class="text-on-surface-variant hover:text-primary transition-colors">
+                      <span class="material-symbols-outlined text-lg">emoji_emotions</span>
+                    </button>
+                  </div>
+                  <span class="text-xs text-on-surface-variant">{{ messageInput.length }}/500</span>
+                </div>
+              </div>
+              <button
+                @click="sendMessage"
+                :disabled="sending"
+                class="w-12 h-12 gold-gradient rounded-2xl flex items-center justify-center shadow-gold active:scale-95 transition-transform flex-shrink-0 disabled:opacity-50"
+              >
+                <LoadingSpinner v-if="sending" size="sm" color="#ffffff" />
+                <span v-else class="material-symbols-outlined text-on-primary">send</span>
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <div v-else class="flex-1 flex items-center justify-center">
+          <div class="text-center">
+            <span class="material-symbols-outlined text-on-surface-variant text-7xl block mb-lg">support_agent</span>
+            <p class="font-display font-semibold text-2xl text-on-surface-variant">Select a ticket to begin</p>
+            <p class="text-on-surface-variant text-sm mt-2">{{ filteredThreads.length }} tickets waiting</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Player Info Panel -->
+      <div v-if="selectedThread" class="w-64 flex-shrink-0 border-l border-outline-variant bg-surface-container flex flex-col p-lg gap-lg overflow-y-auto">
+        <div class="text-center">
+          <div class="w-16 h-16 rounded-full bg-secondary-container mx-auto flex items-center justify-center mb-sm">
+            <span class="material-symbols-outlined text-on-secondary-container text-3xl">person</span>
+          </div>
+          <p class="font-bold text-on-surface">{{ selectedThread.userId?.name || 'Guest User' }}</p>
+          <p class="text-xs text-on-surface-variant">{{ selectedThread.userId?.email || 'N/A' }}</p>
+          <span class="badge-vip mt-1 inline-block uppercase">{{ selectedThread.userId?.vipTier || 'Bronze' }}</span>
+        </div>
+
+        <div class="space-y-sm">
+          <div v-for="info in playerInfo" :key="info.label" class="flex justify-between py-sm border-b border-outline-variant/30">
+            <span class="text-xs text-on-surface-variant">{{ info.label }}</span>
+            <span class="text-xs font-bold text-on-surface">{{ info.value }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </AppLayout>
+</template>
+
+<script setup>
+import { ref, onMounted, computed, nextTick } from 'vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import { useAuthStore } from '@/store/auth'
+import api from '@/composables/useApi'
+import { useUiStore } from '@/store/ui'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+
+const ui = useUiStore()
+
+const auth           = useAuthStore()
+const searchQuery    = ref('')
+const activeFilter   = ref('All')
+const selectedThread = ref(null)
+const messageInput   = ref('')
+const messagesEl     = ref(null)
+const threads        = ref([])
+const currentMessages = ref([])
+const tabs           = ['All', 'Open', 'Mine']
+const claiming       = ref(false)
+const sending        = ref(false)
+
+onMounted(async () => {
+  ui.startLoading('Loading Support Inbox...')
+  try {
+    await fetchThreads()
+  } finally {
+    ui.stopLoading()
+  }
+})
+
+async function fetchThreads() {
+  try {
+    const { data } = await api.get('/support/threads')
+    threads.value = data.data
+  } catch (e) {
+    console.error("Failed to load threads", e)
+  }
+}
+
+async function selectThread(thread) {
+  selectedThread.value = thread
+  await loadMessages()
+}
+
+async function loadMessages() {
+  if (!selectedThread.value) return
+  const id = selectedThread.value._id || selectedThread.value.id
+  try {
+    const { data } = await api.get(`/support/threads/${id}/messages`)
+    currentMessages.value = data.data.messages
+    await nextTick()
+    if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
+  } catch (e) {
+    console.error("Failed to load thread messages", e)
+  }
+}
+
+const filteredThreads = computed(() => {
+  let list = threads.value
+  if (searchQuery.value) {
+    list = list.filter(t => (t.userId?.name || '').toLowerCase().includes(searchQuery.value.toLowerCase()))
+  }
+  if (activeFilter.value === 'Open') {
+    list = list.filter(t => t.status === 'open')
+  } else if (activeFilter.value === 'Mine') {
+    list = list.filter(t => t.assignedAgentId?._id === auth.user?.id || t.assignedAgentId === auth.user?.id)
+  }
+  return list
+})
+
+const playerInfo = computed(() => selectedThread.value ? [
+  { label: 'VIP Tier',      value: selectedThread.value.userId?.vipTier || 'Bronze' },
+  { label: 'Total Spent',   value: '$4,200' },
+  { label: 'Win Rate',      value: '58%' },
+  { label: 'Open Tickets',  value: '1' },
+  { label: 'Member Since',  value: new Date(selectedThread.value.userId?.createdAt || Date.now()).toLocaleDateString([], { month: 'short', year: 'numeric' }) },
+] : [])
+
+async function claimThread() {
+  if (!selectedThread.value) return
+  const id = selectedThread.value._id || selectedThread.value.id
+  claiming.value = true
+  try {
+    const { data } = await api.patch(`/support/threads/${id}/assign`)
+    selectedThread.value.status = 'assigned'
+    selectedThread.value.assignedAgentId = data.data.assignedAgentId
+    await fetchThreads()
+  } catch (e) {
+    ui.error('Failed to claim ticket')
+  } finally {
+    claiming.value = false
+  }
+}
+
+async function sendMessage() {
+  if (!messageInput.value.trim() || !selectedThread.value) return
+  const text = messageInput.value.trim()
+  messageInput.value = ''
+  const id = selectedThread.value._id || selectedThread.value.id
+  sending.value = true
+  try {
+    const { data } = await api.post(`/support/threads/${id}/messages`, { message: text })
+    currentMessages.value.push(data.data)
+    await nextTick()
+    if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
+    await fetchThreads()
+  } catch (e) {
+    ui.error('Failed to send reply')
+  } finally {
+    sending.value = false
+  }
+}
+
+function isStaffSender(msg) {
+  return ['agent', 'admin', 'superadmin'].includes(msg.senderRole || msg.senderId?.role)
+}
+
+function formatTime(date) {
+  if (!date) return 'Just now'
+  const d = new Date(date)
+  const diff = Math.round((Date.now() - d.getTime()) / 60000)
+  if (diff < 1) return 'Just now'
+  if (diff < 60) return `${diff}m ago`
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+</script>
+
+<style scoped>
+.glass {
+  background: rgba(42, 32, 61, 0.6);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+</style>

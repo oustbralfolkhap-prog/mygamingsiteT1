@@ -1,0 +1,294 @@
+<template>
+  <AppLayout>
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-md mb-xl">
+      <div>
+        <h1 class="font-display font-bold text-5xl text-on-surface">Role Management</h1>
+        <p class="text-on-surface-variant text-lg mt-1">Define administrative access levels and manage user permissions.</p>
+      </div>
+      <button @click="showCreateModal = true"
+        class="btn-primary flex items-center gap-sm">
+        <span class="material-symbols-outlined">person_add</span>
+        <span class="text-sm uppercase tracking-wider">CREATE USER</span>
+      </button>
+    </div>
+
+    <!-- Admins Table -->
+    <section class="glass rounded-xl overflow-hidden mb-xl">
+      <div class="px-lg py-md border-b border-outline-variant bg-surface-container-high/50">
+        <h3 class="font-display font-semibold text-xl text-on-surface">System Administrators</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left">
+          <thead>
+            <tr class="bg-surface-container-highest/30">
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">User</th>
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Current Role</th>
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Status</th>
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Last Login</th>
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-outline-variant/30">
+            <tr v-for="admin in admins" :key="admin.id"
+              class="hover:bg-surface-variant/20 transition-colors">
+              <td class="px-lg py-lg">
+                <div class="flex items-center gap-md">
+                  <div class="h-10 w-10 rounded-full flex items-center justify-center border"
+                    :class="admin.role === 'superadmin' ? 'bg-secondary-container/30 text-secondary border-secondary/20' : 'bg-surface-container-highest text-on-surface-variant border-outline-variant/30'">
+                    <span class="material-symbols-outlined">{{ admin.role === 'superadmin' ? 'verified_user' : 'person' }}</span>
+                  </div>
+                  <div>
+                    <p class="font-bold text-on-surface">{{ admin.name }}</p>
+                    <p class="text-xs text-on-surface-variant">{{ admin.email }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="px-lg py-lg">
+                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase"
+                  :class="{
+                    'gold-gradient text-on-primary': admin.role === 'superadmin',
+                    'bg-secondary-container/20 text-secondary border border-secondary/30': admin.role === 'admin',
+                    'bg-tertiary-container/10 text-tertiary border border-tertiary/20': admin.role === 'agent',
+                  }">
+                  {{ admin.role }}
+                </span>
+              </td>
+              <td class="px-lg py-lg">
+                <div class="flex items-center gap-xs">
+                  <span class="w-2 h-2 rounded-full" :class="{
+                    'bg-primary animate-pulse': admin.status === 'Active',
+                    'bg-on-surface-variant': admin.status === 'Idle',
+                    'bg-error': admin.status === 'Offline',
+                  }"></span>
+                  <span class="text-sm text-on-surface-variant">{{ admin.status }}</span>
+                </div>
+              </td>
+              <td class="px-lg py-lg text-sm text-on-surface-variant">{{ admin.lastLogin }}</td>
+              <td class="px-lg py-lg text-right">
+                <div class="flex justify-end gap-sm">
+                  <button @click="changeUserRole(admin)" class="p-2 text-on-surface-variant hover:text-primary transition-colors">
+                    <span class="material-symbols-outlined">edit</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Permissions Matrix -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-lg">
+      <!-- Role Cards -->
+      <div class="lg:col-span-4 flex flex-col gap-md">
+        <div v-for="role in roles" :key="role.id"
+          @click="selectedRole = role.id"
+          :class="selectedRole === role.id ? 'border-primary/40 shadow-gold-sm' : 'border-transparent'"
+          class="glass p-lg rounded-xl cursor-pointer hover:bg-surface-container-high/50 transition-all border">
+          <div class="flex justify-between items-center mb-md">
+            <h4 class="font-display font-semibold text-xl" :class="selectedRole === role.id ? 'text-primary' : 'text-on-surface'">
+              {{ role.name }}
+            </h4>
+            <span class="material-symbols-outlined" :class="role.iconColor">{{ role.icon }}</span>
+          </div>
+          <p class="text-sm text-on-surface-variant mb-md">{{ role.description }}</p>
+          <div class="flex flex-wrap gap-xs">
+            <span v-for="tag in role.tags" :key="tag"
+              class="rounded-full px-2 py-0.5 text-xs font-bold uppercase"
+              :class="selectedRole === role.id ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-surface-variant text-on-surface-variant'">
+              {{ tag }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Permissions Detail -->
+      <div class="lg:col-span-8 glass rounded-xl flex flex-col">
+        <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center">
+          <h4 class="font-display font-semibold text-xl text-on-surface">
+            Permission Details: <span class="text-primary">{{ roles.find(r => r.id === selectedRole)?.name }}</span>
+          </h4>
+          <button class="text-primary text-xs font-bold border border-primary/40 px-lg py-sm rounded-lg hover:bg-primary/10 transition-colors">
+            SAVE CHANGES
+          </button>
+        </div>
+        <div class="p-lg overflow-y-auto">
+          <div v-for="group in permissionGroups" :key="group.title" class="mb-lg">
+            <h5 class="text-xs font-bold text-primary tracking-widest mb-md border-b border-outline-variant/30 pb-2 uppercase">
+              {{ group.title }}
+            </h5>
+            <div class="space-y-md">
+              <div v-for="perm in group.permissions" :key="perm.label"
+                class="flex items-center justify-between p-md rounded-lg transition-all cursor-pointer hover:bg-surface-container-high/50">
+                <div>
+                  <p class="font-bold text-on-surface">{{ perm.label }}</p>
+                  <p class="text-sm text-on-surface-variant">{{ perm.desc }}</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" :checked="perm.enabled" class="sr-only peer" />
+                  <div class="w-11 h-6 bg-surface-container-highest rounded-full peer
+                              peer-checked:after:translate-x-full peer-checked:after:border-white
+                              after:content-[''] after:absolute after:top-[2px] after:left-[2px]
+                              after:bg-white after:border-gray-300 after:border after:rounded-full
+                              after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Create User Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showCreateModal" @click.self="showCreateModal = false"
+          class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-md p-md">
+          <div class="glass w-full max-w-lg rounded-2xl overflow-hidden">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-xl text-on-surface">Add New Administrative User</h3>
+              <button @click="showCreateModal = false">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <div class="p-lg space-y-lg">
+              <div>
+                <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Full Name</label>
+                <input v-model="newUser.name" class="input-field" placeholder="e.g. John Doe" />
+              </div>
+              <div>
+                <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Elite Email</label>
+                <input v-model="newUser.email" type="email" class="input-field" placeholder="name@luckycrown.elite" />
+              </div>
+              <div>
+                <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Security Role</label>
+                <div class="grid grid-cols-3 gap-sm">
+                  <label v-for="r in ['agent', 'admin', 'superadmin']" :key="r"
+                    class="flex items-center gap-xs p-md rounded-lg cursor-pointer border transition-all"
+                    :class="newUser.role === r ? 'border-primary/50 bg-primary/5' : 'border-outline-variant/30 bg-surface-container-high'">
+                    <input type="radio" v-model="newUser.role" :value="r" class="text-primary" />
+                    <span class="text-xs font-bold uppercase">{{ r }}</span>
+                  </label>
+                </div>
+              </div>
+              <button
+                @click="createUser"
+                :disabled="creatingUser"
+                class="w-full btn-primary flex items-center justify-center gap-2"
+              >
+                <LoadingSpinner v-if="creatingUser" size="sm" color="#ffffff" />
+                <span>{{ creatingUser ? 'INITIALIZING...' : 'INITIALIZE ACCOUNT & SEND INVITE' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+  </AppLayout>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import api from '@/composables/useApi'
+import { useUiStore } from '@/store/ui'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+
+const ui = useUiStore()
+
+const showCreateModal = ref(false)
+const selectedRole    = ref('superadmin')
+const newUser = ref({ name: '', email: '', role: 'agent' })
+const admins = ref([])
+const creatingUser = ref(false)
+
+onMounted(async () => {
+  ui.startLoading('Loading Role Management...')
+  try {
+    await fetchAdmins()
+  } finally {
+    ui.stopLoading()
+  }
+})
+
+async function fetchAdmins() {
+  try {
+    const { data } = await api.get('/admin/users')
+    admins.value = data.data.map(u => ({
+      id: u._id || u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      status: u.status === 'active' ? 'Active' : 'Offline',
+      lastLogin: new Date(u.lastLogin || Date.now()).toLocaleTimeString()
+    }))
+  } catch (e) {
+    console.error("Failed to fetch admin users", e)
+  }
+}
+
+async function createUser() {
+  creatingUser.value = true
+  try {
+    await api.post('/admin/users', newUser.value)
+    showCreateModal.value = false
+    newUser.value = { name: '', email: '', role: 'agent' }
+    await fetchAdmins()
+    ui.success('User created successfully!')
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to create user')
+  } finally {
+    creatingUser.value = false
+  }
+}
+
+async function changeUserRole(admin) {
+  const newRole = prompt(`Change role for ${admin.name} to (agent, admin, superadmin):`, admin.role)
+  if (!newRole || !['agent', 'admin', 'superadmin'].includes(newRole.trim().toLowerCase())) return
+  ui.startLoading('Updating user role...')
+  try {
+    await api.patch(`/admin/users/${admin.id}/role`, { role: newRole.trim().toLowerCase() })
+    await fetchAdmins()
+    ui.success('Role updated successfully!')
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to update role')
+  } finally {
+    ui.stopLoading()
+  }
+}
+
+const roles = [
+  { id: 'superadmin', name: 'Superadmin', icon: 'verified',       iconColor: 'text-primary',   description: 'Unrestricted access to all modules, financial data, and system settings.', tags: ['ALL_ACCESS', 'FINANCE_MGMT', 'USER_DELETE'] },
+  { id: 'admin',      name: 'Admin',      icon: 'security',       iconColor: 'text-secondary', description: 'Full control over games, player accounts, and reports.', tags: ['Game Config', 'Payout Approval'] },
+  { id: 'agent',      name: 'Agent',      icon: 'support_agent',  iconColor: 'text-tertiary',  description: 'Customer support level. Can view history, chat with players.', tags: ['Chat Access', 'View Profile'] },
+]
+
+const permissionGroups = [
+  {
+    title: 'Financial Control',
+    permissions: [
+      { label: 'Manage Treasury',    desc: 'Access to global vault and payout structures', enabled: true },
+      { label: 'Refund & Chargeback',desc: 'Authorize manual player account adjustments',  enabled: true },
+    ]
+  },
+  {
+    title: 'Game Governance',
+    permissions: [
+      { label: 'RTP Adjustments',    desc: 'Modify Return to Player percentages globally',  enabled: true },
+      { label: 'Provider Management',desc: 'Integrate or remove external game providers',  enabled: true },
+    ]
+  },
+  {
+    title: 'User Management',
+    permissions: [
+      { label: 'Ban / Suspend Users',desc: 'Restrict player access to the platform',       enabled: true },
+      { label: 'View Private Data',  desc: 'Access sensitive user information',             enabled: true },
+    ]
+  },
+]
+</script>
+
+<style scoped>
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+</style>

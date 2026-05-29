@@ -1,0 +1,374 @@
+<template>
+  <AppLayout>
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-md mb-xl">
+      <div>
+        <h1 class="font-display font-bold text-5xl text-on-surface">Game Credentials</h1>
+        <p class="text-on-surface-variant text-lg mt-1">Manage API tokens and login credentials for all integrated game providers.</p>
+      </div>
+      <button @click="showAddModal = true" class="btn-primary flex items-center gap-sm">
+        <span class="material-symbols-outlined">add_circle</span>
+        <span class="text-sm uppercase tracking-wider">ADD CREDENTIAL</span>
+      </button>
+    </div>
+
+    <!-- Credential Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-lg mb-xl">
+      <div v-for="cred in credentials" :key="cred.id"
+        class="glass rounded-xl overflow-hidden group hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300">
+        <!-- Header -->
+        <div class="p-lg border-b border-outline-variant flex justify-between items-start">
+          <div class="flex items-center gap-md">
+            <div class="w-12 h-12 rounded-xl bg-surface-container-highest flex items-center justify-center">
+              <span class="material-symbols-outlined text-primary">sports_esports</span>
+            </div>
+            <div>
+              <h3 class="font-display font-semibold text-lg text-on-surface">{{ cred.displayName }}</h3>
+              <p class="text-xs text-on-surface-variant uppercase tracking-wider font-mono">ID: {{ cred.gameId }}</p>
+            </div>
+          </div>
+          <span class="px-2 py-1 rounded-full text-xs font-bold uppercase border"
+            :class="{
+              'border-primary/30 text-primary bg-primary/10': cred.status === 'active',
+              'border-error/30 text-error bg-error/10': cred.status === 'expired',
+              'border-on-surface-variant/30 text-on-surface-variant bg-surface-variant/10': cred.status === 'expiring',
+            }">
+            {{ cred.status }}
+          </span>
+        </div>
+
+        <!-- Credential Fields -->
+        <div class="p-lg space-y-md">
+          <div>
+            <label class="text-xs text-on-surface-variant uppercase tracking-wider block mb-xs">Login Username</label>
+            <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm">
+              <span class="text-sm text-on-surface font-mono flex-grow">{{ cred.username }}</span>
+              <button @click="copy(cred.username)" class="text-on-surface-variant hover:text-primary transition-colors">
+                <span class="material-symbols-outlined text-sm">content_copy</span>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label class="text-xs text-on-surface-variant uppercase tracking-wider block mb-xs">Password</label>
+            <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm">
+              <span class="text-sm text-on-surface font-mono flex-grow">{{ cred.showPass ? cred.password : '••••••••••••' }}</span>
+              <button @click="cred.showPass = !cred.showPass" class="text-on-surface-variant hover:text-primary transition-colors">
+                <span class="material-symbols-outlined text-sm">{{ cred.showPass ? 'visibility_off' : 'visibility' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Token Status -->
+          <div class="rounded-lg p-md border mb-md"
+            :class="cred.status === 'active' ? 'border-primary/20 bg-primary/5' : 'border-error/20 bg-error/5'">
+            <div class="flex justify-between items-center mb-sm">
+              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">API Token Status</span>
+              <span class="text-xs font-bold" :class="cred.status === 'active' ? 'text-primary' : 'text-error'">
+                {{ cred.tokenExpiry }}
+              </span>
+            </div>
+            <div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-700"
+                :class="cred.status === 'active' ? 'bg-primary' : 'bg-error'"
+                :style="`width: ${cred.tokenPercent}%`"></div>
+            </div>
+          </div>
+
+          <!-- Configured Download Links Badges -->
+          <div class="space-y-xs pt-xs border-t border-outline-variant/20">
+            <span class="text-[10px] text-on-surface-variant uppercase tracking-wider block font-bold">Configured Play Links</span>
+            <div class="flex flex-wrap gap-xs">
+              <span v-if="cred.webLink" class="bg-primary/10 border border-primary/20 text-primary text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-gold-sm">
+                <span class="material-symbols-outlined text-xs">language</span> WEB
+              </span>
+              <span v-if="cred.androidLink" class="bg-secondary/10 border border-secondary/20 text-secondary text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-purple">
+                <span class="material-symbols-outlined text-xs">android</span> ANDROID
+              </span>
+              <span v-if="cred.iosLink" class="bg-tertiary/10 border border-tertiary/20 text-tertiary text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                <span class="material-symbols-outlined text-xs">phone_iphone</span> IOS
+              </span>
+              <span v-if="!cred.webLink && !cred.androidLink && !cred.iosLink" class="text-xs text-on-surface-variant italic">
+                No active links
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="px-lg pb-lg flex flex-col gap-sm">
+          <button @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
+            <span class="material-symbols-outlined text-sm">refresh</span> REFRESH TOKEN
+          </button>
+          <div class="flex gap-sm">
+            <button @click="editCredential(cred)" class="flex-1 bg-surface-container border border-outline-variant hover:border-primary/40 hover:text-primary text-on-surface text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
+              <span class="material-symbols-outlined text-sm">edit</span> EDIT
+            </button>
+            <button @click="deleteCredential(cred.id)" class="flex-1 bg-surface-container border border-outline-variant hover:border-error/40 hover:text-error text-on-surface-variant text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
+              <span class="material-symbols-outlined text-sm">delete</span> DELETE
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Table -->
+    <section class="glass rounded-xl overflow-hidden">
+      <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low">
+        <h3 class="font-display font-semibold text-xl text-on-surface">Token Summary</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left">
+          <thead>
+            <tr class="bg-surface-container-highest/20">
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Game</th>
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Game ID</th>
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Status</th>
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Token Expiry</th>
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Last Updated</th>
+              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-outline-variant/20">
+            <tr v-for="cred in credentials" :key="cred.id" class="hover:bg-surface-variant/20 transition-colors">
+              <td class="px-lg py-md">
+                <div class="flex items-center gap-sm">
+                  <span class="material-symbols-outlined text-primary text-sm">sports_esports</span>
+                  <span class="font-bold text-on-surface">{{ cred.displayName }}</span>
+                </div>
+              </td>
+              <td class="px-lg py-md font-mono text-xs text-on-surface-variant">{{ cred.gameId }}</td>
+              <td class="px-lg py-md">
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold uppercase"
+                  :class="cred.status === 'active' ? 'bg-primary/10 text-primary' : cred.status === 'expired' ? 'bg-error/10 text-error' : 'bg-on-surface-variant/10 text-on-surface-variant'">
+                  {{ cred.status }}
+                </span>
+              </td>
+              <td class="px-lg py-md text-sm text-on-surface-variant">{{ cred.tokenExpiry }}</td>
+              <td class="px-lg py-md text-sm text-on-surface-variant">{{ cred.updated }}</td>
+              <td class="px-lg py-md text-right">
+                <button @click="refreshToken(cred)" class="text-primary text-xs font-bold hover:underline">Refresh</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Add Credential Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showAddModal" @click.self="showAddModal = false"
+          class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-md p-md">
+          <div class="glass w-full max-w-lg rounded-2xl overflow-hidden">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-xl">Add Game Credential</h3>
+              <button @click="showAddModal = false">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <div class="p-lg space-y-md">
+              <select v-model="newCred.gameName" class="input-field">
+                <option value="">Select Game</option>
+                <option v-for="g in availableGameOptions" :key="g.id" :value="g.id">{{ g.displayName }}</option>
+              </select>
+              <input v-model="newCred.gameId" placeholder="Game ID (from provider)" class="input-field" />
+              <input v-model="newCred.loginUsername" placeholder="Login Username" class="input-field" />
+              <input v-model="newCred.loginPassword" type="password" placeholder="Login Password (re-enter to update)" class="input-field" />
+              <input v-model="newCred.apiBaseUrl" placeholder="API Base URL (optional)" class="input-field" />
+              <input v-model="newCred.webLink" placeholder="Web Play URL (optional)" class="input-field" />
+              <input v-model="newCred.androidLink" placeholder="Android Download URL (optional)" class="input-field" />
+              <input v-model="newCred.iosLink" placeholder="iOS App Download URL (optional)" class="input-field" />
+              <input v-model="newCred.token" placeholder="Manual API Session Token (Optional)" class="input-field" />
+              <div v-if="newCred.token" class="space-y-xs text-left">
+                <label class="text-[10px] text-on-surface-variant uppercase tracking-wider block font-bold">Token Expiry Date</label>
+                <input v-model="newCred.tokenExpiresAt" type="datetime-local" class="input-field" />
+              </div>
+              <button @click="addCredential" class="w-full btn-primary flex items-center justify-center gap-2" :disabled="actionLoading">
+                <LoadingSpinner v-if="actionLoading" class="w-4 h-4" />
+                {{ actionLoading ? 'SAVING...' : 'SAVE CREDENTIAL' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+  </AppLayout>
+</template>
+
+<script setup>
+import { ref, watch, computed, onMounted } from 'vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import api from '@/composables/useApi'
+import { useUiStore } from '@/store/ui'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+
+const ui = useUiStore()
+
+const showAddModal = ref(false)
+const newCred = ref({ gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '' })
+const credentials = ref([])
+const actionLoading = ref(false)
+
+const gameOptions = [
+  { id: 'fire_kirin', displayName: 'Fire Kirin' },
+  { id: 'orion_stars', displayName: 'Orion Stars' },
+  { id: 'juwa', displayName: 'Juwa' },
+  { id: 'juwa_2', displayName: 'Juwa 2.0' },
+  { id: 'game_vault', displayName: 'Game Vault' },
+  { id: 'vegas_sweep', displayName: 'Vegas Sweep' },
+  { id: 'panda_masters', displayName: 'Panda Masters' },
+  { id: 'golden_treasure', displayName: 'Golden Treasure' },
+  { id: 'vblink', displayName: 'Vblink' },
+  { id: 'milkyway', displayName: 'Milky Way' },
+  { id: 'ultra_panda', displayName: 'Ultra Panda' },
+  { id: 'egame', displayName: 'Egame' },
+  { id: 'acebook', displayName: 'Acebook' },
+  { id: 'cash_machine', displayName: 'Cash Machine' },
+  { id: 'game_room', displayName: 'Game Room' }
+]
+
+onMounted(async () => {
+  ui.startLoading('Loading Game Credentials...')
+  try {
+    await fetchCredentials()
+  } finally {
+    ui.stopLoading()
+  }
+})
+
+async function fetchCredentials() {
+  try {
+    const { data } = await api.get('/admin/credentials')
+    credentials.value = data.data.map(cred => {
+      let tokenPercent = 0
+      let tokenExpiry = 'EXPIRED'
+      let status = 'expired'
+      
+      if (cred.token && cred.tokenExpiresAt) {
+        const expires = new Date(cred.tokenExpiresAt)
+        const now = new Date()
+        const diffMs = expires - now
+        if (diffMs > 0) {
+          status = 'active'
+          const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
+          tokenExpiry = `Expires in ${diffDays} day${diffDays > 1 ? 's' : ''}`
+          tokenPercent = Math.min(100, Math.max(10, Math.round((diffMs / (30 * 24 * 60 * 60 * 1000)) * 100)))
+        }
+      }
+      
+      return {
+        id: cred._id || cred.id,
+        gameName: cred.gameName,
+        displayName: cred.gameDisplayName,
+        gameId: cred.gameId,
+        username: cred.loginUsername,
+        password: '***',
+        status: status,
+        tokenExpiry: tokenExpiry,
+        tokenPercent: tokenPercent,
+        showPass: false,
+        apiBaseUrl: cred.apiBaseUrl || '',
+        webLink: cred.webLink || '',
+        androidLink: cred.androidLink || '',
+        iosLink: cred.iosLink || '',
+        token: cred.token || '',
+        tokenExpiresAt: cred.tokenExpiresAt || '',
+        updated: new Date(cred.updatedAt).toLocaleDateString()
+      }
+    })
+  } catch (e) {
+    console.error("Failed to fetch credentials", e)
+  }
+}
+
+function copy(text) { navigator.clipboard.writeText(text).then(() => ui.success('Copied!', 2000)) }
+
+async function refreshToken(cred) {
+  try {
+    ui.info(`Token refresh check requested for ${cred.displayName}`)
+    await fetchCredentials()
+  } catch {}
+}
+
+async function addCredential() {
+  if (!newCred.value.gameName) { ui.warning('Please select a game'); return }
+  actionLoading.value = true
+  try {
+    await api.post('/admin/credentials', {
+      ...newCred.value,
+      gameDisplayName: gameOptions.find(g => g.id === newCred.value.gameName)?.displayName
+    })
+    showAddModal.value = false
+    newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '' }
+    await fetchCredentials()
+    ui.success('Credential saved!')
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to save')
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+// Dynamically filter out already-added game options to prevent duplicates
+const availableGameOptions = computed(() => {
+  return gameOptions.filter(opt => {
+    const hasCred = credentials.value.some(c => c.gameName === opt.id)
+    return !hasCred || newCred.value.gameName === opt.id
+  })
+})
+
+function editCredential(cred) {
+  newCred.value = {
+    gameName: cred.gameName || '',
+    gameId: cred.gameId || '',
+    loginUsername: cred.username || '',
+    loginPassword: '', // leave empty unless editing
+    apiBaseUrl: cred.apiBaseUrl || '',
+    webLink: cred.webLink || '',
+    androidLink: cred.androidLink || '',
+    iosLink: cred.iosLink || '',
+    token: cred.token || '',
+    tokenExpiresAt: cred.tokenExpiresAt ? new Date(cred.tokenExpiresAt).toISOString().slice(0, 16) : ''
+  }
+  showAddModal.value = true
+}
+
+async function deleteCredential(id) {
+  if (!confirm('Are you sure you want to permanently delete this game credential? This will disable dynamic player provisioning and play links.')) return
+  try {
+    await api.delete(`/admin/credentials/${id}`)
+    await fetchCredentials()
+    ui.success('Credential deleted successfully!')
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to delete credential')
+  }
+}
+
+// Watch dropdown game selection to pre-populate form for editing
+watch(() => newCred.value.gameName, (newVal) => {
+  if (newVal) {
+    const existing = credentials.value.find(c => c.gameName === newVal || c.gameId === newVal)
+    if (existing) {
+      newCred.value.gameId = existing.gameId || ''
+      newCred.value.loginUsername = existing.username || ''
+      newCred.value.loginPassword = '' // keep blank unless admin re-enters to change
+      newCred.value.apiBaseUrl = existing.apiBaseUrl || ''
+      newCred.value.webLink = existing.webLink || ''
+      newCred.value.androidLink = existing.androidLink || ''
+      newCred.value.iosLink = existing.iosLink || ''
+    } else {
+      newCred.value.gameId = newVal
+      newCred.value.loginUsername = ''
+      newCred.value.loginPassword = ''
+      newCred.value.apiBaseUrl = ''
+      newCred.value.webLink = ''
+      newCred.value.androidLink = ''
+      newCred.value.iosLink = ''
+    }
+  }
+})
+</script>
+
+<style scoped>
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+</style>

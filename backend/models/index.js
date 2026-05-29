@@ -1,0 +1,121 @@
+const mongoose = require('mongoose');
+
+// ─── Spin Reward ─────────────────────────────────────────────────────────────
+const spinRewardSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  rewardType: { type: String, enum: ['points', 'freeplay', 'jackpot', 'bonus', 'no_prize'], default: 'points' },
+  rewardValue: { type: Number, required: true },
+  segmentLabel: { type: String },
+  spinDate: { type: Date, default: Date.now },
+  status: { type: String, enum: ['pending', 'credited', 'expired'], default: 'credited' }
+}, { timestamps: true });
+
+// ─── Score Transaction ────────────────────────────────────────────────────────
+const scoreTransactionSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  gameAccountId: { type: mongoose.Schema.Types.ObjectId, ref: 'GameAccount' },
+  gameName: { type: String },
+  amount: { type: Number, required: true },
+  type: { type: String, enum: ['deposit', 'withdrawal', 'win', 'loss', 'bonus', 'spin_reward'], required: true },
+  reference: { type: String },
+  status: { type: String, enum: ['pending', 'completed', 'failed', 'reversed'], default: 'completed' },
+  notes: { type: String },
+  processedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
+// ─── Game Credential (Admin) ──────────────────────────────────────────────────
+const gameCredentialSchema = new mongoose.Schema({
+  gameName: { type: String, required: true, unique: true },
+  gameDisplayName: { type: String, required: true },
+  gameId: { type: String, required: true, unique: true },
+  loginUsername: { type: String, required: true },
+  loginPassword: { type: String, required: true },
+  token: { type: String },
+  tokenExpiresAt: { type: Date },
+  cookie: { type: String },
+  status: { type: String, enum: ['active', 'inactive', 'expiring', 'expired'], default: 'active' },
+  apiBaseUrl: { type: String },
+  webLink: { type: String, default: '' },
+  androidLink: { type: String, default: '' },
+  iosLink: { type: String, default: '' },
+  updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
+gameCredentialSchema.methods.isTokenValid = function () {
+  if (!this.token || !this.tokenExpiresAt) return false;
+  return new Date() < new Date(this.tokenExpiresAt);
+};
+
+// ─── Chat Thread ──────────────────────────────────────────────────────────────
+const chatThreadSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  assignedAgentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  subject: { type: String },
+  status: { type: String, enum: ['open', 'assigned', 'resolved', 'closed'], default: 'open' },
+  priority: { type: String, enum: ['low', 'standard', 'high', 'urgent'], default: 'standard' },
+  caseNumber: { type: String, unique: true },
+  lastMessageAt: { type: Date, default: Date.now },
+  unreadCount: { type: Number, default: 0 }
+}, { timestamps: true });
+
+// ─── Chat Message ─────────────────────────────────────────────────────────────
+const chatMessageSchema = new mongoose.Schema({
+  threadId: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatThread', required: true },
+  senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  senderRole: { type: String, enum: ['user', 'agent', 'admin', 'system'] },
+  message: { type: String, required: true },
+  attachments: [{ type: String }],
+  isRead: { type: Boolean, default: false },
+  readAt: { type: Date }
+}, { timestamps: true });
+
+// ─── Payment Confirmation ─────────────────────────────────────────────────────
+const paymentConfirmationSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  ticketId: { type: String, unique: true, required: true },
+  amount: { type: Number, required: true },
+  currency: { type: String, default: 'USD' },
+  method: { type: String, enum: ['usdt_erc20', 'usdt_trc20', 'bitcoin', 'mastercard', 'visa', 'bank_transfer'], required: true },
+  proofUrl: { type: String },
+  status: { type: String, enum: ['pending', 'approved', 'rejected', 'under_review'], default: 'pending' },
+  priority: { type: String, enum: ['standard', 'urgent'], default: 'standard' },
+  internalNotes: { type: String },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: { type: Date },
+  kycVerified: { type: Boolean, default: false },
+  riskLevel: { type: String, enum: ['low', 'medium', 'high'], default: 'low' }
+}, { timestamps: true });
+
+// ─── Audit Log ────────────────────────────────────────────────────────────────
+const auditLogSchema = new mongoose.Schema({
+  actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  actorEmail: { type: String },
+  action: { type: String, required: true },
+  entityType: { type: String },
+  entityId: { type: mongoose.Schema.Types.ObjectId },
+  metadata: { type: mongoose.Schema.Types.Mixed },
+  ipAddress: { type: String },
+  userAgent: { type: String },
+  status: { type: String, enum: ['success', 'failure'], default: 'success' }
+}, { timestamps: true });
+
+// ─── Wheel Segment (Spin Prize) ────────────────────────────────────────────────
+const wheelSegmentSchema = new mongoose.Schema({
+  label: { type: String, required: true },       // e.g. "$1", "$3", "$5", "$0"
+  value: { type: Number, required: true },       // e.g. 1, 3, 5, 0
+  type: { type: String, enum: ['freeplay', 'points', 'no_prize'], default: 'freeplay' },
+  color: { type: String, default: '#2A203D' },   // Color code
+  probability: { type: Number, default: 10 },    // Weighting
+  isActive: { type: Boolean, default: true }
+}, { timestamps: true });
+
+module.exports = {
+  SpinReward: mongoose.model('SpinReward', spinRewardSchema),
+  ScoreTransaction: mongoose.model('ScoreTransaction', scoreTransactionSchema),
+  GameCredential: mongoose.model('GameCredential', gameCredentialSchema),
+  ChatThread: mongoose.model('ChatThread', chatThreadSchema),
+  ChatMessage: mongoose.model('ChatMessage', chatMessageSchema),
+  PaymentConfirmation: mongoose.model('PaymentConfirmation', paymentConfirmationSchema),
+  AuditLog: mongoose.model('AuditLog', auditLogSchema),
+  WheelSegment: mongoose.model('WheelSegment', wheelSegmentSchema)
+};

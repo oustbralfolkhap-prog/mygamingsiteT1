@@ -1,0 +1,26 @@
+const mongoose = require('mongoose');
+
+const gameAccountSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  gameName: {
+    type: String,
+    required: true,
+    enum: ['fire_kirin', 'orion_stars', 'juwa', 'juwa_2', 'game_vault',
+           'vegas_sweep', 'panda_masters', 'golden_treasure', 'vblink',
+           'milkyway', 'ultra_panda', 'egame', 'acebook', 'cash_machine', 'game_room']
+  },
+  gameDisplayName: { type: String, required: true },
+  username: { type: String, required: true },
+  nickname: { type: String },
+  password: { type: String, required: true },
+  balance: { type: Number, default: 0 },
+  externalId: { type: String },
+  activeWalletSource: { type: String, enum: ['deposit', 'freeplay', null], default: null },
+  lastChargedAmount: { type: Number, default: 0 },
+  status: { type: String, enum: ['active', 'suspended', 'closed'], default: 'active' },
+  totalWins: { type: Number, default: 0 },
+  totalPlayTime: { type: Number, default: 0 }, // minutes
+  notes: { type: String }
+}, { timestamps: true });
+
+module.exports = mongoose.model('GameAccount', gameAccountSchema);

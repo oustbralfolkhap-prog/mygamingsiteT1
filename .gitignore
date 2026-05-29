@@ -1,0 +1,19 @@
+# Node dependencies and build outputs
+**/node_modules/
+**/dist/
+**/.env
+**/.env.*
+**/*.log
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# IDE configuration files
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
