@@ -148,7 +148,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
@@ -156,6 +156,7 @@ import api from '@/composables/useApi'
 const auth = useAuthStore()
 const ui = useUiStore()
 const router = useRouter()
+const route = useRoute()
 
 const searchQuery = ref('')
 const showProfileModal = ref(false)
@@ -193,7 +194,11 @@ function doSearch() {
 }
 
 function loginGoogle() {
-  auth.loginWithGoogle()
+  let redirectPath = ''
+  if (route.path && route.path !== '/login') {
+    redirectPath = `/auth/callback?redirect=${encodeURIComponent(route.fullPath)}`
+  }
+  auth.loginWithGoogle(redirectPath)
 }
 
 function openProfileModal() {

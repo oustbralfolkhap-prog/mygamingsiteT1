@@ -120,7 +120,12 @@ function loginGoogle() {
     return
   }
   loading.value = true
-  const redirect = route.query.redirect || ''
-  auth.loginWithGoogle(redirect)
+  
+  let redirectPath = ''
+  if (route.query.redirect) {
+    redirectPath = `/auth/callback?redirect=${encodeURIComponent(route.query.redirect)}`
+  }
+  
+  auth.loginWithGoogle(redirectPath)
 }
 </script>
