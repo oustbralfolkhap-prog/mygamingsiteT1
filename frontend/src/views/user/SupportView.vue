@@ -77,7 +77,16 @@
                   :class="isMessageFromMe(msg)
                     ? 'gold-gradient border-primary/20 text-on-primary rounded-tr-xs'
                     : 'bg-surface-container border-outline-variant/30 text-on-surface rounded-tl-xs'">
-                  <p class="text-sm whitespace-pre-wrap leading-relaxed">{{ msg.message }}</p>
+                  <p v-if="msg.message" class="text-sm whitespace-pre-wrap leading-relaxed">{{ msg.message }}</p>
+                  
+                  <!-- Message attachments -->
+                  <div v-if="msg.attachments && msg.attachments.length" class="mt-sm space-y-sm">
+                    <div v-for="(img, idx) in msg.attachments" :key="idx" 
+                      class="relative rounded-xl overflow-hidden border border-white/10 shadow cursor-pointer hover:opacity-90 transition-opacity max-w-full"
+                      @click="openLightbox(img)">
+                      <img :src="img" class="max-h-64 w-auto max-w-full object-contain rounded-xl" />
+                    </div>
+                  </div>
                 </div>
                 <div class="flex items-center gap-xs mt-1" :class="isMessageFromMe(msg) ? 'justify-end' : 'justify-start'">
                   <span class="text-[10px] text-on-surface-variant/60 font-semibold">{{ formatTime(msg.createdAt) }}</span>
@@ -96,16 +105,35 @@
           </div>
         </div>
 
+        <!-- Attachment Preview Area -->
+        <div v-if="attachmentPreview" class="px-lg py-xs bg-surface-container border-t border-outline-variant flex items-center justify-between">
+          <div class="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-primary/30 shadow-purple">
+            <img :src="attachmentPreview" class="w-full h-full object-cover" />
+            <button @click="clearAttachment" class="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity text-error cursor-pointer">
+              <span class="material-symbols-outlined text-md font-bold">delete</span>
+            </button>
+          </div>
+          <button @click="clearAttachment" class="text-on-surface-variant hover:text-error text-xs flex items-center gap-xs cursor-pointer">
+            <span class="material-symbols-outlined text-sm">close</span>
+            Remove Image
+          </button>
+        </div>
+
         <!-- Message Input box -->
         <div class="p-lg border-t border-outline-variant bg-surface-container">
           <div class="flex gap-md items-end bg-surface-container-low rounded-2xl border border-outline-variant/60 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 transition-all p-sm pl-md">
+            <button @click="triggerFileInput" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center pb-1">
+              <span class="material-symbols-outlined">image</span>
+            </button>
+            <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
+
             <textarea v-model="reply" @keydown.enter.exact.prevent="sendReply"
               placeholder="Type your message to VIP support... (Enter to send)" 
               class="flex-grow bg-transparent border-none outline-none focus:ring-0 text-sm text-on-surface resize-none max-h-32 min-h-[2.5rem] placeholder:text-on-surface-variant leading-relaxed"
               rows="1"></textarea>
             <button
               @click="sendReply"
-              :disabled="sendingReply || !reply.trim()"
+              :disabled="sendingReply || (!reply.trim() && !attachmentPreview)"
               class="w-10 h-10 gold-gradient rounded-xl flex items-center justify-center shadow-gold active:scale-95 transition-transform flex-shrink-0 disabled:opacity-40 cursor-pointer"
             >
               <LoadingSpinner v-if="sendingReply" size="sm" color="#ffffff" />
@@ -115,6 +143,18 @@
         </div>
       </div>
     </div>
+
+    <!-- Lightbox Modal -->
+    <Transition name="fade">
+      <div v-if="lightboxImage" 
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-lg"
+        @click="lightboxImage = null">
+        <button class="absolute top-6 right-6 text-white/80 hover:text-white transition-colors cursor-pointer bg-white/10 hover:bg-white/20 p-2 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-lg">close</span>
+        </button>
+        <img :src="lightboxImage" class="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl border border-white/10 animate-scale-in" />
+      </div>
+    </Transition>
   </AppLayout>
 </template>
 
@@ -133,6 +173,10 @@ const reply            = ref('')
 const chatEl           = ref(null)
 const selectedMessages = ref([])
 const sendingReply     = ref(false)
+
+const fileInput         = ref(null)
+const attachmentPreview = ref(null)
+const lightboxImage     = ref(null)
 
 let pollInterval = null
 
@@ -165,6 +209,12 @@ async function fetchActiveThread() {
   }
 }
 
+function playChime() {
+  const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+  audio.volume = 0.5
+  audio.play().catch(e => console.log('Audio autoplay blocked or failed', e))
+}
+
 async function loadMessages() {
   if (!activeThread.value) return
   const id = activeThread.value._id || activeThread.value.id
@@ -174,6 +224,14 @@ async function loadMessages() {
     
     // Only update and scroll if the message count has changed to prevent jerky scrolling
     if (msgs.length !== selectedMessages.value.length) {
+      // If messages increased and the last message is NOT from me and not system, play chime
+      if (selectedMessages.value.length > 0 && msgs.length > selectedMessages.value.length) {
+        const lastMsg = msgs[msgs.length - 1]
+        if (!isMessageFromMe(lastMsg) && lastMsg.senderRole !== 'system') {
+          playChime()
+        }
+      }
+      
       selectedMessages.value = msgs
       await nextTick()
       if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
@@ -183,14 +241,51 @@ async function loadMessages() {
   }
 }
 
+function triggerFileInput() {
+  if (fileInput.value) {
+    fileInput.value.click()
+  }
+}
+
+function onFileSelected(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  
+  if (file.size > 5 * 1024 * 1024) {
+    ui.error('Image size must be less than 5MB')
+    return
+  }
+  
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    attachmentPreview.value = e.target.result
+  }
+  reader.readAsDataURL(file)
+}
+
+function clearAttachment() {
+  attachmentPreview.value = null
+  if (fileInput.value) {
+    fileInput.value.value = ''
+  }
+}
+
 async function sendReply() {
-  if (!reply.value.trim() || !activeThread.value) return
+  if ((!reply.value.trim() && !attachmentPreview.value) || !activeThread.value) return
   const text = reply.value.trim()
+  const imageBase64 = attachmentPreview.value
+  
   reply.value = ''
+  clearAttachment()
+  
   const id = activeThread.value._id || activeThread.value.id
   sendingReply.value = true
   try {
-    const { data } = await api.post(`/support/threads/${id}/messages`, { message: text })
+    const payload = { message: text }
+    if (imageBase64) {
+      payload.attachments = [imageBase64]
+    }
+    const { data } = await api.post(`/support/threads/${id}/messages`, payload)
     selectedMessages.value.push(data.data)
     await nextTick()
     if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
@@ -206,6 +301,10 @@ function isMessageFromMe(msg) {
   return senderIdVal === auth.user?.id || msg.senderRole === 'user'
 }
 
+function openLightbox(img) {
+  lightboxImage.value = img
+}
+
 function formatTime(date) {
   if (!date) return 'Just now'
   const d = new Date(date)
@@ -215,3 +314,29 @@ function formatTime(date) {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 </script>
+
+<style scoped>
+.glass {
+  background: rgba(42, 32, 61, 0.6);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+.animate-scale-in {
+  animation: scaleIn 0.3s ease-out;
+}
+
+@keyframes scaleIn {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+</style>

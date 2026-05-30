@@ -62,8 +62,8 @@ const chatThreadSchema = new mongoose.Schema({
 const chatMessageSchema = new mongoose.Schema({
   threadId: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatThread', required: true },
   senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  senderRole: { type: String, enum: ['user', 'agent', 'admin', 'system'] },
-  message: { type: String, required: true },
+  senderRole: { type: String, enum: ['user', 'agent', 'admin', 'superadmin', 'system'] },
+  message: { type: String, default: '' },
   attachments: [{ type: String }],
   isRead: { type: Boolean, default: false },
   readAt: { type: Date }

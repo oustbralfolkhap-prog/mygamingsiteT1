@@ -86,7 +86,7 @@
                   'border-on-surface-variant/30 text-on-surface-variant': selectedThread.status === 'resolved',
                 }">{{ selectedThread.status }}</span>
               <button
-                class="btn-secondary text-xs px-md py-sm flex items-center justify-center gap-1.5"
+                class="btn-secondary text-xs px-md py-sm flex items-center justify-center gap-1.5 animate-pulse"
                 @click="claimThread"
                 :disabled="claiming"
               >
@@ -106,17 +106,40 @@
                 <span class="material-symbols-outlined text-sm">{{ isStaffSender(msg) ? 'support_agent' : 'person' }}</span>
               </div>
               <div class="max-w-[70%]">
-                <div class="rounded-2xl px-lg py-md"
+                <div class="rounded-2xl px-lg py-md shadow"
                   :class="isStaffSender(msg)
                     ? 'gold-gradient text-on-primary rounded-tr-sm'
                     : 'bg-surface-container text-on-surface rounded-tl-sm border border-outline-variant/30'">
-                  <p class="text-sm">{{ msg.message }}</p>
+                  <p v-if="msg.message" class="text-sm whitespace-pre-wrap leading-relaxed">{{ msg.message }}</p>
+                  
+                  <!-- Message attachments -->
+                  <div v-if="msg.attachments && msg.attachments.length" class="mt-sm space-y-sm">
+                    <div v-for="(img, idx) in msg.attachments" :key="idx" 
+                      class="relative rounded-xl overflow-hidden border border-white/10 shadow cursor-pointer hover:opacity-90 transition-opacity max-w-full"
+                      @click="openLightbox(img)">
+                      <img :src="img" class="max-h-64 w-auto max-w-full object-contain rounded-xl" />
+                    </div>
+                  </div>
                 </div>
                 <p class="text-xs text-on-surface-variant mt-1" :class="isStaffSender(msg) ? 'text-right' : ''">
                   {{ formatTime(msg.createdAt) }}
                 </p>
               </div>
             </div>
+          </div>
+
+          <!-- Attachment Preview Area -->
+          <div v-if="attachmentPreview" class="px-lg py-xs bg-surface-container border-t border-outline-variant flex items-center justify-between">
+            <div class="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-primary/30 shadow-purple">
+              <img :src="attachmentPreview" class="w-full h-full object-cover" />
+              <button @click="clearAttachment" class="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity text-error cursor-pointer">
+                <span class="material-symbols-outlined text-md font-bold">delete</span>
+              </button>
+            </div>
+            <button @click="clearAttachment" class="text-on-surface-variant hover:text-error text-xs flex items-center gap-xs cursor-pointer">
+              <span class="material-symbols-outlined text-sm">close</span>
+              Remove Image
+            </button>
           </div>
 
           <!-- Input Area -->
@@ -129,19 +152,17 @@
                   rows="1"></textarea>
                 <div class="flex justify-between items-center mt-sm pt-sm border-t border-outline-variant/30">
                   <div class="flex gap-sm">
-                    <button class="text-on-surface-variant hover:text-primary transition-colors">
+                    <button @click="triggerFileInput" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center">
                       <span class="material-symbols-outlined text-lg">attach_file</span>
                     </button>
-                    <button class="text-on-surface-variant hover:text-primary transition-colors">
-                      <span class="material-symbols-outlined text-lg">emoji_emotions</span>
-                    </button>
+                    <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
                   </div>
                   <span class="text-xs text-on-surface-variant">{{ messageInput.length }}/500</span>
                 </div>
               </div>
               <button
                 @click="sendMessage"
-                :disabled="sending"
+                :disabled="sending || (!messageInput.trim() && !attachmentPreview)"
                 class="w-12 h-12 gold-gradient rounded-2xl flex items-center justify-center shadow-gold active:scale-95 transition-transform flex-shrink-0 disabled:opacity-50"
               >
                 <LoadingSpinner v-if="sending" size="sm" color="#ffffff" />
@@ -179,11 +200,23 @@
         </div>
       </div>
     </div>
+
+    <!-- Lightbox Modal -->
+    <Transition name="fade">
+      <div v-if="lightboxImage" 
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-lg"
+        @click="lightboxImage = null">
+        <button class="absolute top-6 right-6 text-white/80 hover:text-white transition-colors cursor-pointer bg-white/10 hover:bg-white/20 p-2 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-lg">close</span>
+        </button>
+        <img :src="lightboxImage" class="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl border border-white/10 animate-scale-in" />
+      </div>
+    </Transition>
   </AppLayout>
 </template>
 
 <script setup>
-import { ref, onMounted, computed, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import api from '@/composables/useApi'
@@ -204,19 +237,58 @@ const tabs           = ['All', 'Open', 'Mine']
 const claiming       = ref(false)
 const sending        = ref(false)
 
+const fileInput         = ref(null)
+const attachmentPreview = ref(null)
+const lightboxImage     = ref(null)
+
+let pollInterval = null
+
 onMounted(async () => {
   ui.startLoading('Loading Support Inbox...')
   try {
     await fetchThreads()
+    
+    // Set up a background polling loop every 4 seconds
+    pollInterval = setInterval(async () => {
+      await fetchThreads()
+      if (selectedThread.value) {
+        await loadMessages()
+      }
+    }, 4000)
   } finally {
     ui.stopLoading()
   }
 })
 
+onUnmounted(() => {
+  if (pollInterval) {
+    clearInterval(pollInterval)
+  }
+})
+
+function playChime() {
+  const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+  audio.volume = 0.5
+  audio.play().catch(e => console.log('Audio autoplay blocked or failed', e))
+}
+
 async function fetchThreads() {
   try {
     const { data } = await api.get('/support/threads')
-    threads.value = data.data
+    const oldThreads = threads.value
+    const newThreads = data.data
+    
+    // Monitor for incoming player message alerts to play sound chime
+    if (oldThreads.length > 0) {
+      const oldUnreadSum = oldThreads.reduce((sum, t) => sum + (t.unreadCount || 0), 0)
+      const newUnreadSum = newThreads.reduce((sum, t) => sum + (t.unreadCount || 0), 0)
+      
+      if (newUnreadSum > oldUnreadSum) {
+        playChime()
+      }
+    }
+    
+    threads.value = newThreads
   } catch (e) {
     console.error("Failed to load threads", e)
   }
@@ -224,6 +296,8 @@ async function fetchThreads() {
 
 async function selectThread(thread) {
   selectedThread.value = thread
+  // Clear local unread status for UI responsiveness
+  thread.unreadCount = 0
   await loadMessages()
 }
 
@@ -232,9 +306,21 @@ async function loadMessages() {
   const id = selectedThread.value._id || selectedThread.value.id
   try {
     const { data } = await api.get(`/support/threads/${id}/messages`)
-    currentMessages.value = data.data.messages
-    await nextTick()
-    if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
+    const msgs = data.data.messages
+    
+    if (msgs.length !== currentMessages.value.length) {
+      // If we are looking at the thread, and a new message arrives from client, play chime
+      if (currentMessages.value.length > 0 && msgs.length > currentMessages.value.length) {
+        const lastMsg = msgs[msgs.length - 1]
+        if (lastMsg.senderRole === 'user') {
+          playChime()
+        }
+      }
+      
+      currentMessages.value = msgs
+      await nextTick()
+      if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
+    }
   } catch (e) {
     console.error("Failed to load thread messages", e)
   }
@@ -277,14 +363,51 @@ async function claimThread() {
   }
 }
 
+function triggerFileInput() {
+  if (fileInput.value) {
+    fileInput.value.click()
+  }
+}
+
+function onFileSelected(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  
+  if (file.size > 5 * 1024 * 1024) {
+    ui.error('Image size must be less than 5MB')
+    return
+  }
+  
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    attachmentPreview.value = e.target.result
+  }
+  reader.readAsDataURL(file)
+}
+
+function clearAttachment() {
+  attachmentPreview.value = null
+  if (fileInput.value) {
+    fileInput.value.value = ''
+  }
+}
+
 async function sendMessage() {
-  if (!messageInput.value.trim() || !selectedThread.value) return
+  if ((!messageInput.value.trim() && !attachmentPreview.value) || !selectedThread.value) return
   const text = messageInput.value.trim()
+  const imageBase64 = attachmentPreview.value
+  
   messageInput.value = ''
+  clearAttachment()
+  
   const id = selectedThread.value._id || selectedThread.value.id
   sending.value = true
   try {
-    const { data } = await api.post(`/support/threads/${id}/messages`, { message: text })
+    const payload = { message: text }
+    if (imageBase64) {
+      payload.attachments = [imageBase64]
+    }
+    const { data } = await api.post(`/support/threads/${id}/messages`, payload)
     currentMessages.value.push(data.data)
     await nextTick()
     if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
@@ -298,6 +421,10 @@ async function sendMessage() {
 
 function isStaffSender(msg) {
   return ['agent', 'admin', 'superadmin'].includes(msg.senderRole || msg.senderId?.role)
+}
+
+function openLightbox(img) {
+  lightboxImage.value = img
 }
 
 function formatTime(date) {
@@ -315,5 +442,23 @@ function formatTime(date) {
   background: rgba(42, 32, 61, 0.6);
   backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+.animate-scale-in {
+  animation: scaleIn 0.3s ease-out;
+}
+
+@keyframes scaleIn {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 </style>

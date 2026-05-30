@@ -118,7 +118,7 @@ router.get('/threads/:id/messages', protect, async (req, res) => {
 // ─── Send Message ─────────────────────────────────────────────────────────────
 router.post('/threads/:id/messages', protect, async (req, res) => {
   try {
-    const { message } = req.body;
+    const { message, attachments } = req.body;
     const thread = await ChatThread.findById(req.params.id);
     if (!thread) return res.status(404).json({ success: false, message: 'Thread not found' });
 
@@ -126,7 +126,8 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
       threadId: thread._id,
       senderId: req.user._id,
       senderRole: req.user.role,
-      message
+      message: message || '',
+      attachments: attachments || []
     });
 
     thread.lastMessageAt = new Date();

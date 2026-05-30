@@ -50,7 +50,16 @@
                   :class="isMessageFromMe(msg)
                     ? 'gold-gradient border-primary/20 text-on-primary rounded-tr-xs'
                     : 'bg-surface-container border-outline-variant/30 text-on-surface rounded-tl-xs'">
-                  <p class="whitespace-pre-wrap leading-relaxed">{{ msg.message }}</p>
+                  <p v-if="msg.message" class="whitespace-pre-wrap leading-relaxed">{{ msg.message }}</p>
+                  
+                  <!-- Message attachments -->
+                  <div v-if="msg.attachments && msg.attachments.length" class="mt-xs space-y-xs">
+                    <div v-for="(img, idx) in msg.attachments" :key="idx" 
+                      class="relative rounded-lg overflow-hidden border border-white/10 shadow cursor-pointer hover:opacity-90 transition-opacity max-w-full"
+                      @click="openLightbox(img)">
+                      <img :src="img" class="max-h-40 w-auto max-w-full object-contain rounded-lg" />
+                    </div>
+                  </div>
                 </div>
                 <p class="text-[8px] text-on-surface-variant/60 mt-0.5" :class="isMessageFromMe(msg) ? 'text-right' : ''">
                   {{ formatTime(msg.createdAt) }}
@@ -70,15 +79,34 @@
           </div>
         </div>
 
+        <!-- Attachment Preview Area -->
+        <div v-if="attachmentPreview" class="px-md py-xs bg-surface-container border-t border-outline-variant flex items-center justify-between">
+          <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-primary/30 shadow">
+            <img :src="attachmentPreview" class="w-full h-full object-cover" />
+            <button @click="clearAttachment" class="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity text-error cursor-pointer">
+              <span class="material-symbols-outlined text-sm font-bold">delete</span>
+            </button>
+          </div>
+          <button @click="clearAttachment" class="text-on-surface-variant hover:text-error text-[10px] flex items-center gap-xs cursor-pointer">
+            <span class="material-symbols-outlined text-xs">close</span>
+            Remove Image
+          </button>
+        </div>
+
         <!-- Input Area -->
         <div class="p-md border-t border-outline-variant bg-surface-container">
           <div class="flex gap-sm items-center bg-surface-container-low rounded-xl border border-outline-variant/60 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 transition-all p-xs px-sm">
+            <button @click="triggerFileInput" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center p-xs">
+              <span class="material-symbols-outlined text-sm">image</span>
+            </button>
+            <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
+
             <input v-model="reply" @keyup.enter="sendReply"
               placeholder="Send message to VIP support..." 
               class="flex-grow bg-transparent border-none outline-none focus:ring-0 text-xs text-on-surface py-xs placeholder:text-on-surface-variant" />
             <button
               @click="sendReply"
-              :disabled="sending || !reply.trim()"
+              :disabled="sending || (!reply.trim() && !attachmentPreview)"
               class="w-8 h-8 gold-gradient rounded-lg flex items-center justify-center shadow-gold active:scale-95 transition-transform flex-shrink-0 disabled:opacity-40 cursor-pointer"
             >
               <span v-if="sending" class="w-3.5 h-3.5 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
@@ -95,17 +123,29 @@
              flex items-center justify-center transition-all hover:scale-110 active:scale-95 cursor-pointer relative"
       style="box-shadow: 0 0 15px rgba(93,3,202,0.4)">
       <!-- Unread Indicator (pulsing dot) -->
-      <span v-if="hasUnread" class="absolute top-0 right-0 w-3 h-3 bg-primary rounded-full border border-background shadow animate-pulse"></span>
+      <span v-if="hasUnread" class="absolute top-0 right-0 w-3.5 h-3.5 bg-primary rounded-full border border-background shadow animate-pulse"></span>
       
       <span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">
         {{ open ? 'close' : 'chat' }}
       </span>
     </button>
+
+    <!-- Lightbox Modal -->
+    <Transition name="fade">
+      <div v-if="lightboxImage" 
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-lg"
+        @click="lightboxImage = null">
+        <button class="absolute top-6 right-6 text-white/80 hover:text-white transition-colors cursor-pointer bg-white/10 hover:bg-white/20 p-2 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-lg">close</span>
+        </button>
+        <img :src="lightboxImage" class="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl border border-white/10 animate-scale-in" />
+      </div>
+    </Transition>
   </div>
 </template>
 
 <script setup>
-import { ref, watch, onUnmounted, nextTick } from 'vue'
+import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
@@ -121,29 +161,61 @@ const selectedMessages = ref([])
 const chatEl           = ref(null)
 const hasUnread        = ref(false)
 
+const fileInput         = ref(null)
+const attachmentPreview = ref(null)
+const lightboxImage     = ref(null)
+
 let pollInterval = null
 
-// Watch the open state. If opened, load messages and start polling. If closed, stop polling.
-watch(open, async (newVal) => {
-  if (newVal) {
-    hasUnread.value = false
-    loading.value = true
-    try {
-      await fetchActiveThread()
-      await loadMessages()
-      // Start 3-second poll loop
-      pollInterval = setInterval(loadMessages, 3000)
-    } finally {
-      loading.value = false
-    }
-  } else {
-    stopPolling()
+// Initialize widget features based on login state
+onMounted(() => {
+  if (auth.isLoggedIn) {
+    initWidget()
   }
 })
 
 onUnmounted(() => {
   stopPolling()
 })
+
+// Monitor authentication state changes
+watch(() => auth.isLoggedIn, (newVal) => {
+  if (newVal) {
+    initWidget()
+  } else {
+    stopPolling()
+    activeThread.value = null
+    selectedMessages.value = []
+    hasUnread.value = false
+  }
+})
+
+// Watch the open state. If opened, load messages and speed up polling. If closed, slow down polling.
+watch(open, async (newVal) => {
+  if (newVal) {
+    hasUnread.value = false
+    if (!activeThread.value) {
+      loading.value = true
+      try {
+        await fetchActiveThread()
+      } finally {
+        loading.value = false
+      }
+    }
+    await loadMessages()
+    await nextTick()
+    if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
+  }
+  resetPoll()
+})
+
+async function initWidget() {
+  await fetchActiveThread()
+  if (activeThread.value) {
+    await loadMessages()
+  }
+  resetPoll()
+}
 
 function stopPolling() {
   if (pollInterval) {
@@ -152,11 +224,19 @@ function stopPolling() {
   }
 }
 
+function resetPoll() {
+  stopPolling()
+  if (!auth.isLoggedIn) return
+  const intervalTime = open.value ? 3000 : 6000
+  pollInterval = setInterval(loadMessages, intervalTime)
+}
+
 async function toggleChat() {
   open.value = !open.value
 }
 
 async function fetchActiveThread() {
+  if (!auth.isLoggedIn) return
   try {
     const { data } = await api.get('/support/active')
     activeThread.value = data.data
@@ -165,8 +245,19 @@ async function fetchActiveThread() {
   }
 }
 
+function playChime() {
+  const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+  audio.volume = 0.4
+  audio.play().catch(e => console.log('Audio autoplay blocked or failed', e))
+}
+
 async function loadMessages() {
-  if (!activeThread.value) return
+  if (!activeThread.value) {
+    if (auth.isLoggedIn) {
+      await fetchActiveThread()
+    }
+    return
+  }
   const id = activeThread.value._id || activeThread.value.id
   try {
     const { data } = await api.get(`/support/threads/${id}/messages`)
@@ -174,9 +265,15 @@ async function loadMessages() {
     
     // Only update and scroll if the message count has changed
     if (msgs.length !== selectedMessages.value.length) {
-      // If the chat is closed and we receive a new message, trigger unread indicator!
-      if (!open.value && selectedMessages.value.length > 0 && msgs.length > selectedMessages.value.length) {
-        hasUnread.value = true
+      // Check for incoming responses from support (excluding self and system initial alerts)
+      if (selectedMessages.value.length > 0 && msgs.length > selectedMessages.value.length) {
+        const lastMsg = msgs[msgs.length - 1]
+        if (!isMessageFromMe(lastMsg) && lastMsg.senderRole !== 'system') {
+          playChime()
+          if (!open.value) {
+            hasUnread.value = true
+          }
+        }
       }
       
       selectedMessages.value = msgs
@@ -188,19 +285,57 @@ async function loadMessages() {
   }
 }
 
+function triggerFileInput() {
+  if (fileInput.value) {
+    fileInput.value.click()
+  }
+}
+
+function onFileSelected(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  
+  if (file.size > 5 * 1024 * 1024) {
+    ui.error('Image size must be less than 5MB')
+    return
+  }
+  
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    attachmentPreview.value = e.target.result
+  }
+  reader.readAsDataURL(file)
+}
+
+function clearAttachment() {
+  attachmentPreview.value = null
+  if (fileInput.value) {
+    fileInput.value.value = ''
+  }
+}
+
 async function sendReply() {
-  if (!reply.value.trim() || !activeThread.value) return
+  if ((!reply.value.trim() && !attachmentPreview.value) || !activeThread.value) return
   const text = reply.value.trim()
+  const imageBase64 = attachmentPreview.value
+  
   reply.value = ''
+  clearAttachment()
+  
   const id = activeThread.value._id || activeThread.value.id
   sending.value = true
   try {
-    const { data } = await api.post(`/support/threads/${id}/messages`, { message: text })
+    const payload = { message: text }
+    if (imageBase64) {
+      payload.attachments = [imageBase64]
+    }
+    const { data } = await api.post(`/support/threads/${id}/messages`, payload)
     selectedMessages.value.push(data.data)
     await nextTick()
     if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
   } catch (e) {
     console.error("Failed to send message from widget", e)
+    ui.error('Failed to send message')
   } finally {
     sending.value = false
   }
@@ -209,6 +344,10 @@ async function sendReply() {
 function isMessageFromMe(msg) {
   const senderIdVal = msg.senderId?._id || msg.senderId
   return senderIdVal === auth.user?.id || msg.senderRole === 'user'
+}
+
+function openLightbox(img) {
+  lightboxImage.value = img
 }
 
 function formatTime(date) {
@@ -225,8 +364,26 @@ function formatTime(date) {
 .slide-up-enter-active, .slide-up-leave-active { transition: all 0.3s ease; }
 .slide-up-enter-from, .slide-up-leave-to { opacity: 0; transform: translateY(16px); }
 
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+.animate-scale-in {
+  animation: scaleIn 0.3s ease-out;
+}
+
+@keyframes scaleIn {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 .glass-purple {
-  background: rgba(22, 19, 31, 0.85);
+  background: rgba(22, 19, 31, 0.9);
   backdrop-filter: blur(20px);
   border: 1px solid rgba(199, 170, 255, 0.15);
 }
