@@ -75,7 +75,9 @@ const paymentConfirmationSchema = new mongoose.Schema({
   ticketId: { type: String, unique: true, required: true },
   amount: { type: Number, required: true },
   currency: { type: String, default: 'USD' },
-  method: { type: String, enum: ['usdt_erc20', 'usdt_trc20', 'bitcoin', 'mastercard', 'visa', 'bank_transfer'], required: true },
+  method: { type: String, enum: ['chime', 'paypal', 'usdt_erc20', 'usdt_trc20', 'bitcoin', 'mastercard', 'visa', 'bank_transfer'], required: true },
+  senderTag: { type: String },
+  receivingAccountId: { type: mongoose.Schema.Types.ObjectId, ref: 'ReceivingAccount' },
   proofUrl: { type: String },
   status: { type: String, enum: ['pending', 'approved', 'rejected', 'under_review'], default: 'pending' },
   priority: { type: String, enum: ['standard', 'urgent'], default: 'standard' },
@@ -84,6 +86,15 @@ const paymentConfirmationSchema = new mongoose.Schema({
   reviewedAt: { type: Date },
   kycVerified: { type: Boolean, default: false },
   riskLevel: { type: String, enum: ['low', 'medium', 'high'], default: 'low' }
+}, { timestamps: true });
+
+// ─── Receiving Account ────────────────────────────────────────────────────────
+const receivingAccountSchema = new mongoose.Schema({
+  type: { type: String, enum: ['chime', 'paypal'], required: true },
+  name: { type: String, required: true },
+  tag: { type: String, required: true },
+  qrCodeUrl: { type: String }, // Base64 data URL
+  isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 
 // ─── Audit Log ────────────────────────────────────────────────────────────────
@@ -116,6 +127,7 @@ module.exports = {
   ChatThread: mongoose.model('ChatThread', chatThreadSchema),
   ChatMessage: mongoose.model('ChatMessage', chatMessageSchema),
   PaymentConfirmation: mongoose.model('PaymentConfirmation', paymentConfirmationSchema),
+  ReceivingAccount: mongoose.model('ReceivingAccount', receivingAccountSchema),
   AuditLog: mongoose.model('AuditLog', auditLogSchema),
   WheelSegment: mongoose.model('WheelSegment', wheelSegmentSchema)
 };

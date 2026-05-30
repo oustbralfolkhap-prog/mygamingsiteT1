@@ -1,8 +1,15 @@
 <template>
   <AppLayout>
-    <div class="mb-xl">
-      <h1 class="font-display font-bold text-5xl text-on-surface">Payment Queue</h1>
-      <p class="text-on-surface-variant text-lg mt-1">Review, verify and process all player deposit confirmations.</p>
+    <div class="mb-xl flex justify-between items-end">
+      <div>
+        <h1 class="font-display font-bold text-5xl text-on-surface">Payment Queue</h1>
+        <p class="text-on-surface-variant text-lg mt-1">Review, verify and process all player deposit confirmations.</p>
+      </div>
+      <!-- Configure Gateway Button -->
+      <button @click="openGatewayModal" class="btn-secondary px-lg py-md flex items-center justify-center gap-2 cursor-pointer shadow-purple">
+        <span class="material-symbols-outlined text-sm">settings</span>
+        <span>CONFIGURE GATEWAYS</span>
+      </button>
     </div>
 
     <!-- Stats Bar -->
@@ -16,7 +23,7 @@
     <!-- Queue Table -->
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-lg">
       <div class="xl:col-span-7">
-        <div class="glass rounded-xl overflow-hidden">
+        <div class="glass rounded-xl overflow-hidden bg-[#1e192d]/40">
           <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low flex justify-between items-center">
             <h3 class="font-display font-semibold text-xl text-on-surface">Pending Confirmations</h3>
             <div class="flex gap-sm">
@@ -28,8 +35,8 @@
           </div>
           <div class="divide-y divide-outline-variant/20">
             <div v-for="p in filteredPayments" :key="p.id"
-              @click="selectedPayment = p"
-              class="p-md flex items-center justify-between cursor-pointer transition-all"
+              @click="selectPayment(p)"
+              class="p-md flex items-center justify-between cursor-pointer transition-all border-b border-outline-variant/10"
               :class="selectedPayment?.id === p.id ? 'bg-primary/5 border-l-2 border-primary' : 'hover:bg-surface-variant/20'">
               <div class="flex items-center gap-md">
                 <div class="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center">
@@ -65,7 +72,7 @@
 
       <!-- Detail Panel -->
       <div class="xl:col-span-5">
-        <div class="glass rounded-xl overflow-hidden sticky top-24">
+        <div class="glass rounded-xl overflow-hidden sticky top-24 bg-[#1e192d]/40">
           <template v-if="selectedPayment">
             <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low flex justify-between">
               <h3 class="font-display font-semibold text-xl text-on-surface">Verification Detail</h3>
@@ -92,50 +99,61 @@
                 </div>
               </div>
 
+              <!-- Verification Editable Amount Received -->
+              <div class="bg-surface-container-low p-md rounded-xl border border-outline-variant/30 space-y-xs">
+                <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Verify & Confirm Amount Received</label>
+                <div class="relative">
+                  <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
+                  <input v-model="overrideAmount" type="number" placeholder="0.00"
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-primary outline-none font-bold" />
+                </div>
+                <p class="text-[10px] text-on-surface-variant leading-relaxed">Default matches user's input. You can adjust this value if you received a different amount in Chime/PayPal.</p>
+              </div>
+
               <!-- Proof Preview -->
               <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
-                <p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-md">Payment Proof</p>
-                <div class="aspect-video bg-surface-container rounded-lg flex items-center justify-center border border-outline-variant/30 overflow-hidden">
-                  <a v-if="selectedPayment.proofUrl" :href="selectedPayment.proofUrl" target="_blank" class="w-full h-full flex flex-col items-center justify-center p-xs hover:bg-white/5 transition-all">
-                    <span class="material-symbols-outlined text-primary text-4xl block mb-sm">link</span>
-                    <p class="text-xs text-primary font-bold underline break-all text-center px-md">{{ selectedPayment.proofUrl }}</p>
-                  </a>
+                <p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-md">Payment Proof Screenshot</p>
+                <div class="aspect-video bg-surface-container rounded-lg flex items-center justify-center border border-outline-variant/30 overflow-hidden relative group">
+                  <template v-if="selectedPayment.proofUrl">
+                    <img :src="selectedPayment.proofUrl" 
+                      class="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
+                      @click="openLightbox(selectedPayment.proofUrl)" />
+                    <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                      <span class="material-symbols-outlined text-white text-2xl">zoom_in</span>
+                    </div>
+                  </template>
                   <div v-else class="text-center">
                     <span class="material-symbols-outlined text-on-surface-variant text-5xl block mb-sm">image</span>
-                    <p class="text-xs text-on-surface-variant">No screenshot URL provided</p>
+                    <p class="text-xs text-on-surface-variant">No screenshot provided</p>
                   </div>
                 </div>
               </div>
 
-              <!-- Notes -->
-              <textarea v-model="reviewNotes" placeholder="Internal review notes..."
-                class="input-field resize-none h-20 text-sm"></textarea>
+              <!-- Notes / Decline Comments -->
+              <div class="space-y-xs">
+                <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Internal Review Notes / Rejection Comment</label>
+                <textarea v-model="reviewNotes" placeholder="Explain why payment is approved/rejected... (Required for rejection)"
+                  class="input-field resize-none h-20 text-sm"></textarea>
+              </div>
 
               <!-- Action Buttons -->
               <div class="flex gap-md">
                 <button
                   @click="processPayment('approved')"
                   :disabled="processingPayment"
-                  class="flex-1 gold-gradient text-on-primary font-bold py-md rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-transform shadow-gold text-xs disabled:opacity-50"
+                  class="flex-grow gold-gradient text-on-primary font-bold py-md rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-transform shadow-gold text-xs disabled:opacity-50 cursor-pointer"
                 >
-                  <LoadingSpinner v-if="processingPayment" size="sm" color="#ffffff" />
+                  <LoadingSpinner v-slot:loading v-if="processingPayment" size="sm" color="#ffffff" />
                   <template v-else>
                     <span class="material-symbols-outlined text-sm">check_circle</span> APPROVE
                   </template>
                 </button>
                 <button
-                  @click="processPayment('under_review')"
-                  :disabled="processingPayment"
-                  class="flex-1 bg-secondary-container text-on-secondary-container font-bold py-md rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-transform text-xs disabled:opacity-50"
-                >
-                  <span class="material-symbols-outlined text-sm">search</span> REVIEW
-                </button>
-                <button
                   @click="processPayment('rejected')"
                   :disabled="processingPayment"
-                  class="flex-1 bg-error-container text-on-error-container font-bold py-md rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-transform text-xs disabled:opacity-50"
+                  class="flex-grow bg-error/20 text-error border border-error/30 font-bold py-md rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-transform text-xs disabled:opacity-50 cursor-pointer hover:bg-error/30"
                 >
-                  <span class="material-symbols-outlined text-sm">cancel</span> REJECT
+                  <span class="material-symbols-outlined text-sm">cancel</span> DECLINE
                 </button>
               </div>
             </div>
@@ -147,11 +165,127 @@
         </div>
       </div>
     </div>
+
+    <!-- Configure Gateways Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showGatewayModal" @click.self="showGatewayModal = false"
+          class="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-sm p-md overflow-y-auto">
+          <div class="glass-gold w-full max-w-2xl rounded-2xl overflow-hidden shadow-gold border border-primary/20 text-on-surface my-auto bg-[#1e192d]">
+            <!-- Header -->
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-xl text-primary flex items-center gap-sm">
+                <span class="material-symbols-outlined">settings_suggest</span>
+                Configure Receiving Accounts (Chime / PayPal)
+              </h3>
+              <button @click="showGatewayModal = false" class="cursor-pointer text-on-surface-variant hover:text-error">
+                <span class="material-symbols-outlined text-lg">close</span>
+              </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-lg grid grid-cols-1 md:grid-cols-2 gap-lg max-h-[75vh] overflow-y-auto" style="scrollbar-width: thin;">
+              <!-- Left Side: Configured List -->
+              <div class="space-y-md">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-primary">Active Receiving Accounts</h4>
+                
+                <div v-if="loadingGateways" class="p-lg text-center flex flex-col items-center justify-center space-y-sm">
+                  <div class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+                </div>
+                <div v-else-if="gateways.length > 0" class="space-y-sm overflow-y-auto max-h-[350px] pr-xs" style="scrollbar-width: thin;">
+                  <div v-for="g in gateways" :key="g._id"
+                    class="p-md rounded-xl bg-surface-container border border-outline-variant/30 flex justify-between items-center">
+                    <div class="flex items-center gap-sm">
+                      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
+                        :class="g.type === 'chime' ? 'bg-green-500/10 text-green-400' : 'bg-blue-500/10 text-blue-400'">
+                        {{ g.type === 'chime' ? 'CH' : 'PP' }}
+                      </div>
+                      <div>
+                        <p class="font-bold text-xs">{{ g.name }}</p>
+                        <p class="text-[10px] text-on-surface-variant font-mono">{{ g.tag }}</p>
+                      </div>
+                    </div>
+                    <button @click="deleteGateway(g._id)" class="text-on-surface-variant hover:text-error cursor-pointer flex items-center">
+                      <span class="material-symbols-outlined text-sm">delete</span>
+                    </button>
+                  </div>
+                </div>
+                <div v-else class="text-center p-lg bg-surface-container-low rounded-xl border border-dashed border-outline-variant/30">
+                  <span class="material-symbols-outlined text-on-surface-variant text-3xl block mb-xs">payments</span>
+                  <p class="text-xs text-on-surface-variant">No accounts configured yet</p>
+                </div>
+              </div>
+
+              <!-- Right Side: Add Form -->
+              <div class="space-y-md border-t md:border-t-0 md:border-l border-outline-variant/30 pt-lg md:pt-0 md:pl-lg">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-primary">Add New Account</h4>
+                
+                <div class="space-y-sm">
+                  <div>
+                    <label class="text-[10px] font-bold uppercase text-on-surface-variant block mb-1">Gateway Type</label>
+                    <select v-model="gatewayForm.type"
+                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-sm text-xs text-on-surface focus:border-primary outline-none">
+                      <option value="chime">Chime</option>
+                      <option value="paypal">PayPal</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="text-[10px] font-bold uppercase text-on-surface-variant block mb-1">Account Display Name</label>
+                    <input v-model="gatewayForm.name" placeholder="e.g. Hammad Maqsood"
+                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-sm text-xs text-on-surface focus:border-primary outline-none" />
+                  </div>
+                  <div>
+                    <label class="text-[10px] font-bold uppercase text-on-surface-variant block mb-1">Account Tag / Email</label>
+                    <input v-model="gatewayForm.tag" :placeholder="gatewayForm.type === 'chime' ? 'e.g. $chimetag' : 'e.g. paypal@email.com'"
+                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-sm text-xs text-on-surface focus:border-primary outline-none font-mono" />
+                  </div>
+                  
+                  <!-- Base64 QR Selector -->
+                  <div>
+                    <label class="text-[10px] font-bold uppercase text-on-surface-variant block mb-1">QR Code Image</label>
+                    <div class="flex gap-sm items-center">
+                      <div v-if="gatewayForm.qrCodeUrl" class="relative w-12 h-12 rounded border overflow-hidden bg-white/5 flex items-center justify-center">
+                        <img :src="gatewayForm.qrCodeUrl" class="w-full h-full object-contain" />
+                        <button @click="gatewayForm.qrCodeUrl = ''" class="absolute inset-0 bg-black/60 flex items-center justify-center text-error cursor-pointer opacity-0 hover:opacity-100 transition-opacity">
+                          <span class="material-symbols-outlined text-xs">delete</span>
+                        </button>
+                      </div>
+                      <button @click="triggerQrFileInput" class="btn-secondary text-[10px] px-sm py-1.5 cursor-pointer">
+                        {{ gatewayForm.qrCodeUrl ? 'Change Image' : 'Choose QR File' }}
+                      </button>
+                      <input type="file" ref="qrFileInput" class="hidden" accept="image/*" @change="onQrFileSelected" />
+                    </div>
+                  </div>
+
+                  <button @click="createGateway" :disabled="submittingGateway || !gatewayForm.name || !gatewayForm.tag"
+                    class="w-full btn-primary py-sm text-xs rounded-lg uppercase tracking-wider flex items-center justify-center gap-xs cursor-pointer disabled:opacity-50">
+                    <span v-if="submittingGateway" class="w-3.5 h-3.5 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
+                    <span>ADD ACCOUNT</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- Global Image Lightbox -->
+    <Transition name="fade">
+      <div v-if="lightboxImage" 
+        class="fixed inset-0 z-[200] flex items-center justify-center bg-black/95 backdrop-blur-md p-lg"
+        @click="lightboxImage = null">
+        <button class="absolute top-6 right-6 text-white/80 hover:text-white transition-colors cursor-pointer bg-white/10 hover:bg-white/20 p-2 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-lg">close</span>
+        </button>
+        <img :src="lightboxImage" class="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl border border-white/10 animate-scale-in" />
+      </div>
+    </Transition>
   </AppLayout>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -159,11 +293,26 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 
 const ui = useUiStore()
 
-const filter          = ref('All')
-const selectedPayment = ref(null)
-const reviewNotes     = ref('')
-const payments        = ref([])
+const filter            = ref('All')
+const selectedPayment   = ref(null)
+const overrideAmount    = ref('')
+const reviewNotes       = ref('')
+const payments          = ref([])
 const processingPayment = ref(false)
+
+const showGatewayModal  = ref(false)
+const loadingGateways   = ref(false)
+const submittingGateway = ref(false)
+const gateways          = ref([])
+const qrFileInput       = ref(null)
+const lightboxImage     = ref(null)
+
+const gatewayForm = ref({
+  type: 'chime',
+  name: '',
+  tag: '',
+  qrCodeUrl: ''
+})
 
 onMounted(async () => {
   ui.startLoading('Loading Payments Queue...')
@@ -171,6 +320,17 @@ onMounted(async () => {
     await fetchPayments()
   } finally {
     ui.stopLoading()
+  }
+})
+
+// Synced selection tracking for amount overrides
+watch(selectedPayment, (newVal) => {
+  if (newVal) {
+    overrideAmount.value = Number(newVal.amount.replace(/,/g, ''))
+    reviewNotes.value = newVal.internalNotes || ''
+  } else {
+    overrideAmount.value = ''
+    reviewNotes.value = ''
   }
 })
 
@@ -190,11 +350,18 @@ async function fetchPayments() {
       ticketId: p.ticketId,
       riskLevel: p.riskLevel || 'Low',
       kycVerified: p.kycVerified,
-      proofUrl: p.proofUrl
+      proofUrl: p.proofUrl,
+      senderTag: p.senderTag,
+      receivingAccount: p.receivingAccountId,
+      internalNotes: p.internalNotes
     }))
   } catch (e) {
     console.error("Failed to fetch payments queue", e)
   }
+}
+
+function selectPayment(payment) {
+  selectedPayment.value = payment
 }
 
 const stats = computed(() => {
@@ -218,36 +385,162 @@ const filteredPayments = computed(() => {
   return payments.value
 })
 
-const paymentDetails = computed(() => selectedPayment.value ? [
-  { label: 'Amount',       value: `$${selectedPayment.value.amount}`,         color: 'text-primary' },
-  { label: 'Method',       value: selectedPayment.value.method,               color: 'text-on-surface' },
-  { label: 'Risk Level',   value: selectedPayment.value.riskLevel,
-    color: selectedPayment.value.riskLevel === 'High' ? 'text-error' : selectedPayment.value.riskLevel === 'Medium' ? 'text-secondary' : 'text-primary' },
-  { label: 'KYC Status',   value: selectedPayment.value.kycVerified ? '✓ Verified' : '✗ Pending',
-    color: selectedPayment.value.kycVerified ? 'text-primary' : 'text-error' },
-  { label: 'Ticket ID',    value: selectedPayment.value.ticketId,             color: 'text-on-surface-variant' },
-  { label: 'VIP Tier',     value: selectedPayment.value.vipTier,              color: 'text-secondary' },
-] : [])
+const paymentDetails = computed(() => {
+  if (!selectedPayment.value) return []
+  const list = [
+    { label: 'Amount Claimed', value: `$${selectedPayment.value.amount}`,         color: 'text-primary' },
+    { label: 'Method',         value: selectedPayment.value.method,               color: 'text-on-surface' },
+    { label: 'Risk Level',     value: selectedPayment.value.riskLevel,
+      color: selectedPayment.value.riskLevel === 'High' ? 'text-error' : selectedPayment.value.riskLevel === 'Medium' ? 'text-secondary' : 'text-primary' },
+    { label: 'KYC Status',     value: selectedPayment.value.kycVerified ? '✓ Verified' : '✗ Pending',
+      color: selectedPayment.value.kycVerified ? 'text-primary' : 'text-error' },
+    { label: 'Ticket ID',      value: selectedPayment.value.ticketId,             color: 'text-on-surface-variant' },
+    { label: 'VIP Tier',       value: selectedPayment.value.vipTier,              color: 'text-secondary' },
+  ]
+  if (selectedPayment.value.senderTag) {
+    list.push({ label: 'Sender Tag / Email', value: selectedPayment.value.senderTag, color: 'text-primary' })
+  }
+  if (selectedPayment.value.receivingAccount) {
+    const acc = selectedPayment.value.receivingAccount
+    list.push({ label: 'Target Account', value: `${acc.name} (${acc.tag})`, color: 'text-secondary' })
+  }
+  return list
+})
 
 async function processPayment(status) {
   if (!selectedPayment.value) return
+  if (status === 'rejected' && !reviewNotes.value.trim()) {
+    ui.warning('Please input review/rejection notes explaining why this deposit is declined.')
+    return
+  }
+  if (status === 'approved' && (!overrideAmount.value || isNaN(Number(overrideAmount.value)) || Number(overrideAmount.value) <= 0)) {
+    ui.warning('Please enter a valid amount received to approve.')
+    return
+  }
+
   const id = selectedPayment.value.id
   processingPayment.value = true
   try {
-    await api.patch(`/admin/payments/${id}`, { status, internalNotes: reviewNotes.value })
+    const payload = { status, internalNotes: reviewNotes.value }
+    if (status === 'approved') {
+      payload.amount = Number(overrideAmount.value)
+    }
+    await api.patch(`/admin/payments/${id}`, payload)
     selectedPayment.value.status = status
+    selectedPayment.value.internalNotes = reviewNotes.value
+    if (status === 'approved') {
+      selectedPayment.value.amount = Number(overrideAmount.value).toLocaleString('en-US', { minimumFractionDigits: 2 })
+    }
     await fetchPayments()
+    selectedPayment.value = null
     reviewNotes.value = ''
-    ui.success(`Payment ${status}!`)
+    ui.success(`Payment successfully ${status === 'approved' ? 'approved' : status === 'rejected' ? 'declined' : 'reviewed'}!`)
   } catch (e) {
     ui.error(e.response?.data?.message || 'Failed to update payment')
   } finally {
     processingPayment.value = false
   }
 }
+
+// Configuration Gateway Accounts Operations
+async function openGatewayModal() {
+  showGatewayModal.value = true
+  await fetchGateways()
+}
+
+async function fetchGateways() {
+  loadingGateways.value = true
+  try {
+    const { data } = await api.get('/admin/receiving-accounts')
+    gateways.value = data.data
+  } catch (e) {
+    console.error("Failed to load gateways", e)
+  } finally {
+    loadingGateways.value = false
+  }
+}
+
+function triggerQrFileInput() {
+  if (qrFileInput.value) {
+    qrFileInput.value.click()
+  }
+}
+
+function onQrFileSelected(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  if (file.size > 3 * 1024 * 1024) {
+    ui.error('QR Image size must be less than 3MB')
+    return
+  }
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    gatewayForm.value.qrCodeUrl = e.target.result
+  }
+  reader.readAsDataURL(file)
+}
+
+async function createGateway() {
+  if (!gatewayForm.value.name.trim() || !gatewayForm.value.tag.trim()) return
+  submittingGateway.value = true
+  try {
+    await api.post('/admin/receiving-accounts', {
+      type: gatewayForm.value.type,
+      name: gatewayForm.value.name.trim(),
+      tag: gatewayForm.value.tag.trim(),
+      qrCodeUrl: gatewayForm.value.qrCodeUrl
+    })
+    
+    gatewayForm.value.name = ''
+    gatewayForm.value.tag = ''
+    gatewayForm.value.qrCodeUrl = ''
+    ui.success('Receiving account added successfully!')
+    await fetchGateways()
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to add receiving account')
+  } finally {
+    submittingGateway.value = false
+  }
+}
+
+async function deleteGateway(id) {
+  if (!confirm('Are you sure you want to delete this receiving account?')) return
+  try {
+    await api.delete(`/admin/receiving-accounts/${id}`)
+    ui.success('Account deleted successfully!')
+    await fetchGateways()
+  } catch (e) {
+    ui.error('Failed to delete account')
+  }
+}
+
+function openLightbox(img) {
+  lightboxImage.value = img
+}
 </script>
 
 <style scoped>
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+.animate-scale-in {
+  animation: scaleIn 0.3s ease-out;
+}
+
+@keyframes scaleIn {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.glass-gold {
+  background: rgba(30, 25, 45, 0.98);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 215, 0, 0.15);
+}
 </style>

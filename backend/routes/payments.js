@@ -1,27 +1,43 @@
 const express = require('express');
 const { protect } = require('../middleware/auth');
-const { PaymentConfirmation } = require('../models/index');
+const { PaymentConfirmation, ReceivingAccount } = require('../models/index');
 const router = express.Router();
 
+// Get all active receiving accounts configured by admin for players to select
+router.get('/receiving-accounts', protect, async (req, res) => {
+  try {
+    const accounts = await ReceivingAccount.find({ isActive: true }).sort({ createdAt: -1 });
+    res.json({ success: true, data: accounts });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Submit a new deposit confirmation (card, crypto, or P2P Chime/PayPal with proof)
 router.post('/submit', protect, async (req, res) => {
   try {
-    const { amount, method, proofUrl } = req.body;
+    const { amount, method, proofUrl, senderTag, receivingAccountId } = req.body;
     const ticketId = `TRX-${Date.now().toString().slice(-6)}`;
+    
     const confirmation = await PaymentConfirmation.create({
       userId: req.user._id,
       ticketId,
       amount: Number(amount),
       method,
       proofUrl: proofUrl || '',
-      priority: Number(amount) >= 10000 ? 'urgent' : 'standard',
+      senderTag: senderTag || '',
+      receivingAccountId: receivingAccountId || null,
+      priority: Number(amount) >= 1000 ? 'urgent' : 'standard',
       kycVerified: true
     });
+    
     res.status(201).json({ success: true, data: confirmation });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
+// Get user's personal payment confirmation history
 router.get('/my', protect, async (req, res) => {
   try {
     const payments = await PaymentConfirmation.find({ userId: req.user._id })

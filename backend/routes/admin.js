@@ -1,7 +1,7 @@
 const express = require('express');
 const { protect, requireRole } = require('../middleware/auth');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount } = require('../models/index');
 const router = express.Router();
 
 // All admin routes require auth + admin role
@@ -204,6 +204,61 @@ router.delete('/credentials/:id', async (req, res) => {
   }
 });
 
+// ─── Receiving Accounts Configuration (Admin) ──────────────────────────────────
+router.get('/receiving-accounts', async (req, res) => {
+  try {
+    const accounts = await ReceivingAccount.find().sort({ createdAt: -1 });
+    res.json({ success: true, data: accounts });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/receiving-accounts', async (req, res) => {
+  try {
+    const { type, name, tag, qrCodeUrl } = req.body;
+    if (!type || !name || !tag) {
+      return res.status(400).json({ success: false, message: 'Type, Name and Tag are required.' });
+    }
+    const account = await ReceivingAccount.create({ type, name, tag, qrCodeUrl });
+    
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'CREATE_RECEIVING_ACCOUNT',
+      entityType: 'ReceivingAccount',
+      entityId: account._id,
+      metadata: { type, name, tag },
+      status: 'success'
+    });
+
+    res.status(201).json({ success: true, data: account });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.delete('/receiving-accounts/:id', async (req, res) => {
+  try {
+    const account = await ReceivingAccount.findByIdAndDelete(req.params.id);
+    if (!account) return res.status(404).json({ success: false, message: 'Account not found.' });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'DELETE_RECEIVING_ACCOUNT',
+      entityType: 'ReceivingAccount',
+      entityId: account._id,
+      metadata: { type: account.type, name: account.name, tag: account.tag },
+      status: 'success'
+    });
+
+    res.json({ success: true, message: 'Receiving account deleted successfully.' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // ─── Payment Confirmations ────────────────────────────────────────────────────
 router.get('/payments', async (req, res) => {
   try {
@@ -214,7 +269,8 @@ router.get('/payments', async (req, res) => {
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
-      .populate('userId', 'name email avatar vipTier');
+      .populate('userId', 'name email avatar vipTier')
+      .populate('receivingAccountId', 'name tag type qrCodeUrl');
 
     const total = await PaymentConfirmation.countDocuments(query);
     res.json({ success: true, data: payments, pagination: { page, limit, total } });
@@ -225,14 +281,23 @@ router.get('/payments', async (req, res) => {
 
 router.patch('/payments/:id', async (req, res) => {
   try {
-    const { status, internalNotes } = req.body;
-    const payment = await PaymentConfirmation.findByIdAndUpdate(
-      req.params.id,
-      { status, internalNotes, reviewedBy: req.user._id, reviewedAt: new Date() },
-      { new: true }
-    ).populate('userId', 'name email');
-
+    const { status, internalNotes, amount } = req.body;
+    
+    const payment = await PaymentConfirmation.findById(req.params.id);
     if (!payment) return res.status(404).json({ success: false, message: 'Payment not found' });
+
+    // Allow overriding the amount received on approval
+    if (amount !== undefined && !isNaN(Number(amount))) {
+      payment.amount = Number(amount);
+    }
+    
+    payment.status = status;
+    payment.internalNotes = internalNotes;
+    payment.reviewedBy = req.user._id;
+    payment.reviewedAt = new Date();
+    await payment.save();
+
+    const populated = await payment.populate('userId', 'name email');
 
     // If approved, credit user balance
     if (status === 'approved') {
@@ -259,7 +324,7 @@ router.patch('/payments/:id', async (req, res) => {
       status: 'success'
     });
 
-    res.json({ success: true, data: payment });
+    res.json({ success: true, data: populated });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
