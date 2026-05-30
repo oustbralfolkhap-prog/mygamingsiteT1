@@ -6,7 +6,8 @@ const {
   WithdrawalRequest, 
   PaymentConfirmation, 
   ScoreTransaction, 
-  AuditLog 
+  AuditLog,
+  SpinReward
 } = require('../models/index');
 const router = express.Router();
 
@@ -177,6 +178,35 @@ router.get('/admin/user-report/:userId', async (req, res) => {
       count: stat.count
     }));
 
+    // Calculate Spin Rewards aggregates
+    const spinAggregates = await SpinReward.aggregate([
+      { $match: { userId: user._id } },
+      {
+        $group: {
+          _id: '$rewardType',
+          totalValue: { $sum: '$rewardValue' },
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    // Fetch user's recent spin rewards
+    const recentSpins = await SpinReward.find({ userId: user._id })
+      .sort({ createdAt: -1 })
+      .limit(10);
+
+    // Fetch user's recent P2P deposits
+    const recentDeposits = await PaymentConfirmation.find({ userId: user._id })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .populate('reviewedBy', 'name email');
+
+    // Fetch user's recent P2P withdrawals
+    const recentWithdrawals = await WithdrawalRequest.find({ userId: user._id })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .populate('processedBy', 'name email');
+
     res.json({
       success: true,
       data: {
@@ -194,7 +224,13 @@ router.get('/admin/user-report/:userId', async (req, res) => {
           totalWithdrawals,
           netCashFlow: totalDeposits - totalWithdrawals
         },
-        gameRecords
+        gameRecords,
+        spins: {
+          aggregates: spinAggregates,
+          recent: recentSpins
+        },
+        recentDeposits,
+        recentWithdrawals
       }
     });
   } catch (error) {

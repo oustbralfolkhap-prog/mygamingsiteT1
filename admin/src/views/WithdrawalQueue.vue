@@ -211,10 +211,13 @@
 
                   <!-- Slot Game platform dossier dossier -->
                   <div class="space-y-sm">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-secondary">Slot Platform Records</p>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-secondary flex items-center gap-xs">
+                      <span class="material-symbols-outlined text-xs">sports_esports</span>
+                      Slot Platform Records
+                    </p>
                     
                     <div v-if="dossier.gameRecords.length > 0" class="border border-outline-variant/20 rounded-xl overflow-hidden divide-y divide-outline-variant/20 bg-background/30 text-xs">
-                      <div class="grid grid-cols-4 p-xs bg-surface-container font-bold text-[10px] text-on-surface-variant uppercase">
+                      <div class="grid grid-cols-4 p-xs bg-surface-container/60 font-bold text-[9px] text-on-surface-variant uppercase">
                         <div>Platform</div>
                         <div class="text-right">Loaded</div>
                         <div class="text-right">Redeemed</div>
@@ -230,6 +233,101 @@
                       </div>
                     </div>
                     <p v-else class="text-xs text-on-surface-variant text-center py-sm italic bg-background/20 rounded-xl">No gameplay records loaded yet.</p>
+                  </div>
+
+                  <!-- Free Spin Rewards & Streaks -->
+                  <div class="space-y-sm">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-secondary flex items-center gap-xs">
+                      <span class="material-symbols-outlined text-xs font-bold">casino</span>
+                      Free Spins Wins
+                    </p>
+                    
+                    <!-- Spin Stats Grid -->
+                    <div class="grid grid-cols-2 gap-xs">
+                      <div v-for="spinAgg in dossier.spins.aggregates" :key="spinAgg._id"
+                        class="bg-surface-container/40 p-xs rounded-lg border border-outline-variant/10 text-center">
+                        <p class="text-[8px] text-on-surface-variant uppercase font-bold tracking-wider">{{ spinAgg._id }} won</p>
+                        <p class="font-display font-bold text-xs text-primary mt-0.5">
+                          {{ spinAgg._id === 'points' ? `${fmtMoney(spinAgg.totalValue)} Pts` : `$${fmtMoney(spinAgg.totalValue)}` }}
+                        </p>
+                        <p class="text-[8px] text-on-surface-variant/70">{{ spinAgg.count }} spins</p>
+                      </div>
+                      <div v-if="!dossier.spins.aggregates || dossier.spins.aggregates.length === 0" class="col-span-2 bg-background/20 text-center p-sm rounded-lg text-xs italic text-on-surface-variant">
+                        No free spin wins recorded yet.
+                      </div>
+                    </div>
+
+                    <!-- Recent Spin Log -->
+                    <div v-if="dossier.spins.recent && dossier.spins.recent.length > 0" class="border border-outline-variant/20 rounded-xl overflow-hidden divide-y divide-outline-variant/20 bg-background/30 text-xs">
+                      <div class="grid grid-cols-3 p-xs bg-surface-container/60 font-bold text-[9px] text-on-surface-variant uppercase">
+                        <div>Date</div>
+                        <div>Segment</div>
+                        <div class="text-right">Prize</div>
+                      </div>
+                      <div v-for="s in dossier.spins.recent" :key="s._id" class="grid grid-cols-3 p-sm">
+                        <div class="text-on-surface-variant text-[10px]">{{ new Date(s.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) }}</div>
+                        <div class="text-on-surface truncate capitalize">{{ s.segmentLabel || s.rewardType }}</div>
+                        <div class="text-right font-bold text-primary">
+                          {{ s.rewardType === 'points' ? `${s.rewardValue} Pts` : `$${fmtMoney(s.rewardValue)}` }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Recent P2P Deposits -->
+                  <div class="space-y-sm">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-secondary flex items-center gap-xs">
+                      <span class="material-symbols-outlined text-xs">download_for_offline</span>
+                      Recent Deposits
+                    </p>
+                    <div v-if="dossier.recentDeposits && dossier.recentDeposits.length > 0" class="border border-outline-variant/20 rounded-xl overflow-hidden divide-y divide-outline-variant/20 bg-background/30 text-xs">
+                      <div class="grid grid-cols-4 p-xs bg-surface-container/60 font-bold text-[9px] text-on-surface-variant uppercase">
+                        <div>Ticket</div>
+                        <div>Method</div>
+                        <div class="text-right">Amount</div>
+                        <div class="text-right">Status</div>
+                      </div>
+                      <div v-for="dep in dossier.recentDeposits" :key="dep._id" class="grid grid-cols-4 p-sm items-center font-semibold">
+                        <div class="text-on-surface truncate font-mono text-[10px]">{{ dep.ticketId || dep._id.slice(-6) }}</div>
+                        <div class="text-on-surface-variant capitalize text-[10px]">{{ dep.paymentMethod }}</div>
+                        <div class="text-right text-primary font-bold">${{ fmtMoney(dep.amount) }}</div>
+                        <div class="text-right">
+                          <span class="text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase"
+                            :class="dep.status === 'approved' ? 'bg-primary/10 text-primary' : dep.status === 'rejected' ? 'bg-error/10 text-error' : 'bg-on-surface-variant/10 text-on-surface-variant'">
+                            {{ dep.status }}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <p v-else class="text-xs text-on-surface-variant text-center py-sm italic bg-background/20 rounded-xl">No deposits found.</p>
+                  </div>
+
+                  <!-- Recent P2P Withdrawals -->
+                  <div class="space-y-sm">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-secondary flex items-center gap-xs">
+                      <span class="material-symbols-outlined text-xs">upload_file</span>
+                      Recent Withdrawals
+                    </p>
+                    <div v-if="dossier.recentWithdrawals && dossier.recentWithdrawals.length > 0" class="border border-outline-variant/20 rounded-xl overflow-hidden divide-y divide-outline-variant/20 bg-background/30 text-xs">
+                      <div class="grid grid-cols-4 p-xs bg-surface-container/60 font-bold text-[9px] text-on-surface-variant uppercase">
+                        <div>Ticket</div>
+                        <div>Method</div>
+                        <div class="text-right">Amount</div>
+                        <div class="text-right">Status</div>
+                      </div>
+                      <div v-for="wd in dossier.recentWithdrawals" :key="wd._id" class="grid grid-cols-4 p-sm items-center font-semibold">
+                        <div class="text-on-surface truncate font-mono text-[10px]">{{ wd.ticketId || wd._id.slice(-6) }}</div>
+                        <div class="text-on-surface-variant capitalize text-[10px]">{{ wd.method }}</div>
+                        <div class="text-right text-error font-bold">${{ fmtMoney(wd.amount) }}</div>
+                        <div class="text-right">
+                          <span class="text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase"
+                            :class="wd.status === 'approved' ? 'bg-primary/10 text-primary' : wd.status === 'rejected' ? 'bg-error/10 text-error' : 'bg-on-surface-variant/10 text-on-surface-variant'">
+                            {{ wd.status }}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <p v-else class="text-xs text-on-surface-variant text-center py-sm italic bg-background/20 rounded-xl">No withdrawals found.</p>
                   </div>
                 </div>
               </div>

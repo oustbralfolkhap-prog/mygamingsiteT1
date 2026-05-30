@@ -220,30 +220,33 @@
               <div v-if="activeReceivingAccount" class="bg-surface-container-low rounded-2xl p-lg border border-outline-variant/30 space-y-md">
                 <p class="text-xs font-bold uppercase tracking-wider text-primary">Receiving Account Details</p>
                 
-                <div class="flex flex-col sm:flex-row gap-lg items-stretch">
-                  <div class="flex-1 space-y-md flex flex-col justify-center">
-                    <div>
-                      <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Account Name</p>
-                      <p class="font-bold text-base text-on-surface mt-0.5">{{ activeReceivingAccount.name }}</p>
-                    </div>
-                    <div class="mt-sm">
-                      <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Account Tag / Handle</p>
-                      <div class="flex items-center justify-between gap-xs mt-1 bg-[#0F0A1A] px-md py-2.5 rounded-xl border border-outline-variant/30">
-                        <span class="font-mono text-sm text-primary truncate select-all">{{ activeReceivingAccount.tag }}</span>
-                        <button @click="copy(activeReceivingAccount.tag)" class="text-primary hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-primary/10 rounded-lg">
-                          <span class="material-symbols-outlined text-sm">content_copy</span>
-                        </button>
-                      </div>
-                    </div>
+                <div class="flex flex-col gap-md bg-[#0F0A1A] p-lg rounded-2xl border border-outline-variant/30 items-center">
+                  <!-- QR Code Display (Massive Direct scanning frame) -->
+                  <div v-if="activeReceivingAccount.qrCodeUrl" class="flex flex-col items-center justify-center p-md bg-[#1B152A]/80 rounded-2xl border border-primary/20 w-full max-w-[280px]">
+                    <img :src="activeReceivingAccount.qrCodeUrl" class="w-56 h-56 object-contain rounded-xl border border-white/10 hover:scale-105 transition-transform duration-300" />
+                    <button @click="downloadQrCode(activeReceivingAccount.qrCodeUrl, activeReceivingAccount.name)" 
+                      class="mt-sm text-xs text-primary font-bold flex items-center gap-xs hover:text-white transition-colors cursor-pointer bg-primary/10 px-md py-2 rounded-xl w-full justify-center border border-primary/10">
+                      <span class="material-symbols-outlined text-sm">download</span> Download QR Code
+                    </button>
                   </div>
 
-                  <!-- QR Code Display (Larger for Scan-friendly view) -->
-                  <div v-if="activeReceivingAccount.qrCodeUrl" class="flex flex-col items-center justify-center p-md bg-[#0F0A1A] rounded-2xl border border-outline-variant/30 w-full sm:max-w-[180px] shrink-0 mx-auto">
-                    <img :src="activeReceivingAccount.qrCodeUrl" class="w-36 h-36 object-contain rounded-xl border border-white/10 hover:scale-105 transition-transform duration-300" />
-                    <button @click="downloadQrCode(activeReceivingAccount.qrCodeUrl, activeReceivingAccount.name)" 
-                      class="mt-sm text-xs text-primary font-bold flex items-center gap-xs hover:text-white transition-colors cursor-pointer bg-primary/10 px-md py-1.5 rounded-lg w-full justify-center">
-                      <span class="material-symbols-outlined text-sm">download</span> Download QR
-                    </button>
+                  <!-- Details Row -->
+                  <div class="w-full space-y-md text-left border-t border-outline-variant/20 pt-md mt-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                      <div>
+                        <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Account Name</p>
+                        <p class="font-bold text-base text-on-surface mt-0.5">{{ activeReceivingAccount.name }}</p>
+                      </div>
+                      <div>
+                        <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Account Tag / Handle</p>
+                        <div class="flex items-center justify-between gap-xs mt-1 bg-[#0F0A1A]/80 px-md py-2 rounded-xl border border-outline-variant/30">
+                          <span class="font-mono text-sm text-primary truncate select-all">{{ activeReceivingAccount.tag }}</span>
+                          <button @click="copy(activeReceivingAccount.tag)" class="text-primary hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-primary/10 rounded-lg">
+                            <span class="material-symbols-outlined text-sm">content_copy</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div class="text-[10px] text-on-surface-variant/80 border-t border-outline-variant/20 pt-sm leading-relaxed">
