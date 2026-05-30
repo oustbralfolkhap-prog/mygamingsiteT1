@@ -270,7 +270,8 @@ router.get('/payments', async (req, res) => {
       .skip((page - 1) * limit)
       .limit(Number(limit))
       .populate('userId', 'name email avatar vipTier')
-      .populate('receivingAccountId', 'name tag type qrCodeUrl');
+      .populate('receivingAccountId', 'name tag type qrCodeUrl')
+      .populate('reviewedBy', 'name email');
 
     const total = await PaymentConfirmation.countDocuments(query);
     res.json({ success: true, data: payments, pagination: { page, limit, total } });
@@ -297,7 +298,10 @@ router.patch('/payments/:id', async (req, res) => {
     payment.reviewedAt = new Date();
     await payment.save();
 
-    const populated = await payment.populate('userId', 'name email');
+    const populated = await payment.populate([
+      { path: 'userId', select: 'name email' },
+      { path: 'reviewedBy', select: 'name email' }
+    ]);
 
     // If approved, credit user balance based on the $5 minimum threshold
     if (status === 'approved') {
@@ -345,7 +349,8 @@ router.get('/payments/user-history/:userId', async (req, res) => {
     const payments = await PaymentConfirmation.find({ userId: req.params.userId })
       .sort({ createdAt: -1 })
       .limit(10)
-      .populate('receivingAccountId', 'name tag type');
+      .populate('receivingAccountId', 'name tag type')
+      .populate('reviewedBy', 'name email');
     res.json({ success: true, data: payments });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
