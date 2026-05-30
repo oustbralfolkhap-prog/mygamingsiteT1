@@ -327,7 +327,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -358,12 +358,72 @@ const gatewayForm = ref({
   qrCodeUrl: ''
 })
 
+const pollingInterval = ref(null)
+
+async function fetchPaymentsSilent() {
+  try {
+    const { data } = await api.get('/admin/payments')
+    const oldPendingCount = payments.value.filter(p => p.status === 'pending').length
+    
+    const newPaymentsList = data.data.map(p => ({
+      id: p._id || p.id,
+      userId: p.userId?._id,
+      user: p.userId?.name || 'Guest',
+      email: p.userId?.email || 'N/A',
+      vipTier: p.userId?.vipTier || 'Bronze',
+      method: p.method?.replace('_', ' ') || 'Deposit',
+      amount: p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
+      time: new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: p.status,
+      priority: p.priority,
+      ticketId: p.ticketId,
+      riskLevel: p.riskLevel || 'Low',
+      kycVerified: p.kycVerified,
+      proofUrl: p.proofUrl,
+      senderTag: p.senderTag,
+      receivingAccount: p.receivingAccountId,
+      internalNotes: p.internalNotes
+    }))
+
+    const newPendingCount = newPaymentsList.filter(p => p.status === 'pending').length
+    
+    if (newPendingCount > oldPendingCount) {
+      const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+      audio.volume = 0.5
+      audio.play().catch(() => {})
+      ui.success('New pending deposit confirmation received!')
+    }
+
+    payments.value = newPaymentsList
+
+    if (selectedPayment.value) {
+      const updatedSelected = newPaymentsList.find(p => p.id === selectedPayment.value.id)
+      if (updatedSelected && updatedSelected.status !== selectedPayment.value.status) {
+        selectedPayment.value.status = updatedSelected.status
+        selectedPayment.value.internalNotes = updatedSelected.internalNotes
+      }
+    }
+  } catch (e) {
+    console.error("Silent fetch of payments queue failed", e)
+  }
+}
+
 onMounted(async () => {
   ui.startLoading('Loading Payments Queue...')
   try {
     await fetchPayments()
   } finally {
     ui.stopLoading()
+  }
+  
+  pollingInterval.value = setInterval(() => {
+    fetchPaymentsSilent()
+  }, 5000)
+})
+
+onUnmounted(() => {
+  if (pollingInterval.value) {
+    clearInterval(pollingInterval.value)
   }
 })
 

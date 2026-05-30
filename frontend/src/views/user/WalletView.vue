@@ -95,6 +95,9 @@
               <div>
                 <p class="font-bold text-on-surface capitalize">{{ tx.method?.replace('_', ' ') || 'Deposit' }}</p>
                 <p class="text-xs text-on-surface-variant">{{ tx.ticketId }} · {{ formatDate(tx.createdAt) }}</p>
+                <p v-if="tx.internalNotes" class="text-[10px] text-error/90 italic mt-1 leading-normal max-w-[200px] sm:max-w-[300px] truncate" :title="tx.internalNotes">
+                  Feedback: "{{ tx.internalNotes }}"
+                </p>
               </div>
             </div>
             <div class="text-right">
@@ -247,7 +250,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
@@ -285,14 +288,31 @@ const filteredPayments = computed(() => {
   return payments.value.filter(p => p.status === txFilter.value.toLowerCase())
 })
 
-onMounted(async () => {
-  ui.startLoading('Loading history...')
+const pollingInterval = ref(null)
+
+async function fetchMyPayments(silent = false) {
+  if (!silent) ui.startLoading('Loading history...')
   try {
     const { data } = await api.get('/payments/my')
     payments.value = data.data
+    await auth.fetchMe()
   } catch {}
   finally {
-    ui.stopLoading()
+    if (!silent) ui.stopLoading()
+  }
+}
+
+onMounted(async () => {
+  await fetchMyPayments(false)
+  // Poll every 6 seconds to update payment statuses dynamically
+  pollingInterval.value = setInterval(() => {
+    fetchMyPayments(true)
+  }, 6000)
+})
+
+onUnmounted(() => {
+  if (pollingInterval.value) {
+    clearInterval(pollingInterval.value)
   }
 })
 
