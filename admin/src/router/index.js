@@ -30,6 +30,12 @@ const routes = [
     meta: { requiresAuth: true, requiresAdmin: true }
   },
   {
+    path: '/withdrawals',
+    name: 'WithdrawalQueue',
+    component: () => import('@/views/WithdrawalQueue.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true }
+  },
+  {
     path: '/support',
     name: 'AdminSupport',
     component: () => import('@/views/AdminSupport.vue'),

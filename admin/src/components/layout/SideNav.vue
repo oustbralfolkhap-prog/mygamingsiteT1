@@ -37,6 +37,7 @@ const adminItems = [
   { to: '/roles',       icon: 'manage_accounts',      label: 'Roles'       },
   { to: '/credentials', icon: 'key',                  label: 'Credentials' },
   { to: '/payments',    icon: 'payments',             label: 'Payments'    },
+  { to: '/withdrawals', icon: 'account_balance_wallet', label: 'Withdrawals' },
   { to: '/support',     icon: 'headset_mic',          label: 'Live Chat'   },
   { to: '/spin-prizes', icon: 'casino',               label: 'Spin Prizes' },
 ]

@@ -120,6 +120,29 @@ const wheelSegmentSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 
+// ─── Payout Method ────────────────────────────────────────────────────────────
+const payoutMethodSchema = new mongoose.Schema({
+  type: { type: String, enum: ['chime', 'paypal'], required: true },
+  name: { type: String, required: true },
+  isActive: { type: Boolean, default: true }
+}, { timestamps: true });
+
+// ─── Withdrawal Request ───────────────────────────────────────────────────────
+const withdrawalRequestSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  ticketId: { type: String, unique: true, required: true },
+  amount: { type: Number, required: true },
+  method: { type: String, enum: ['chime', 'paypal'], required: true },
+  receiverTag: { type: String, required: true },
+  receiverName: { type: String, required: true },
+  receiverQrUrl: { type: String }, // Optional Base64
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  proofUrl: { type: String }, // Admin payment proof Base64 uploader
+  adminNotes: { type: String },
+  processedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  processedAt: { type: Date }
+}, { timestamps: true });
+
 module.exports = {
   SpinReward: mongoose.model('SpinReward', spinRewardSchema),
   ScoreTransaction: mongoose.model('ScoreTransaction', scoreTransactionSchema),
@@ -129,5 +152,7 @@ module.exports = {
   PaymentConfirmation: mongoose.model('PaymentConfirmation', paymentConfirmationSchema),
   ReceivingAccount: mongoose.model('ReceivingAccount', receivingAccountSchema),
   AuditLog: mongoose.model('AuditLog', auditLogSchema),
-  WheelSegment: mongoose.model('WheelSegment', wheelSegmentSchema)
+  WheelSegment: mongoose.model('WheelSegment', wheelSegmentSchema),
+  PayoutMethod: mongoose.model('PayoutMethod', payoutMethodSchema),
+  WithdrawalRequest: mongoose.model('WithdrawalRequest', withdrawalRequestSchema)
 };
