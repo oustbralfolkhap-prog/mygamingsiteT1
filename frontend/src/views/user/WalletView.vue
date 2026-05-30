@@ -86,32 +86,34 @@
         <div v-else class="space-y-lg animate-fade-in">
           <!-- Withdrawal Methods Grid -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-lg mb-md">
-            <!-- Chime Cashout Card -->
-            <div @click="openWithdrawModal('chime')"
-              class="glass border border-secondary/20 hover:border-secondary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-purple group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-[#112419] border border-green-500/20 flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
-                <span class="material-symbols-outlined text-green-400 text-3xl">payments</span>
+            <!-- Dynamic Payout Card -->
+            <div v-for="method in activePayoutMethods" :key="method._id || method.id"
+              @click="openWithdrawModal(method.type)"
+              class="glass border rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-lg group active:scale-98"
+              :class="method.type === 'chime' ? 'border-green-500/20 hover:border-green-500/50 hover:shadow-green-500/15' : 'border-blue-500/20 hover:border-blue-500/50 hover:shadow-blue-500/15'">
+              <div class="w-16 h-16 rounded-full flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300"
+                :class="method.type === 'chime' ? 'bg-[#112419] border border-green-500/20' : 'bg-[#0a152e] border border-blue-500/20'">
+                <span class="material-symbols-outlined text-3xl"
+                  :class="method.type === 'chime' ? 'text-green-400' : 'text-blue-400'">
+                  {{ method.type === 'chime' ? 'payments' : 'credit_card' }}
+                </span>
               </div>
-              <h4 class="font-display font-bold text-lg text-on-surface">Payout to Chime</h4>
-              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Secure manual payout direct to your Chime tag address.</p>
-              <span class="mt-md text-xs font-bold text-secondary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
+              <h4 class="font-display font-bold text-lg text-on-surface capitalize">Payout to {{ method.name }}</h4>
+              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">
+                Secure manual payout direct to your {{ method.name }} details.
+              </p>
+              <span class="mt-md text-xs font-bold flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors"
+                :class="method.type === 'chime' ? 'text-green-400' : 'text-blue-400'">
                 REQUEST WITHDRAWAL
                 <span class="material-symbols-outlined text-xs">arrow_forward</span>
               </span>
             </div>
 
-            <!-- PayPal Cashout Card -->
-            <div @click="openWithdrawModal('paypal')"
-              class="glass border border-primary/20 hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-[#0a152e] border border-blue-500/20 flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
-                <span class="material-symbols-outlined text-blue-400 text-3xl">credit_card</span>
-              </div>
-              <h4 class="font-display font-bold text-lg text-on-surface">Payout to PayPal</h4>
-              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Secure manual payout direct to your PayPal email or name handles.</p>
-              <span class="mt-md text-xs font-bold text-primary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
-                REQUEST WITHDRAWAL
-                <span class="material-symbols-outlined text-xs">arrow_forward</span>
-              </span>
+            <!-- Fallback if no withdrawal methods are enabled -->
+            <div v-if="activePayoutMethods.length === 0" class="col-span-2 text-center p-xl glass rounded-2xl border border-outline-variant/20">
+              <span class="material-symbols-outlined text-on-surface-variant text-5xl mb-sm block">money_off</span>
+              <p class="text-on-surface font-bold">No payout methods currently available</p>
+              <p class="text-xs text-on-surface-variant mt-xs">Please contact support or check back later.</p>
             </div>
           </div>
         </div>
@@ -151,6 +153,14 @@
                 <p v-if="tx.txType === 'withdrawal' && tx.adminNotes" class="text-[10px] text-error/90 italic mt-1 leading-normal max-w-[200px] sm:max-w-[300px] truncate" :title="tx.adminNotes">
                   Feedback: "{{ tx.adminNotes }}"
                 </p>
+
+                <!-- Payment Proof Receipt Image Visibility -->
+                <div v-if="tx.txType === 'withdrawal' && tx.status === 'approved' && tx.proofUrl" class="mt-1">
+                  <button @click="openLightbox(tx.proofUrl)" 
+                    class="text-[10px] text-primary font-bold flex items-center gap-xs hover:text-white transition-colors cursor-pointer bg-primary/10 px-2 py-1 rounded-md border border-primary/20">
+                    <span class="material-symbols-outlined text-[12px]">image</span> View Payout Receipt
+                  </button>
+                </div>
               </div>
             </div>
             <div class="text-right">
@@ -210,29 +220,29 @@
               <div v-if="activeReceivingAccount" class="bg-surface-container-low rounded-2xl p-lg border border-outline-variant/30 space-y-md">
                 <p class="text-xs font-bold uppercase tracking-wider text-primary">Receiving Account Details</p>
                 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
-                  <div class="space-y-sm">
+                <div class="flex flex-col sm:flex-row gap-lg items-stretch">
+                  <div class="flex-1 space-y-md flex flex-col justify-center">
                     <div>
                       <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Account Name</p>
-                      <p class="font-bold text-sm text-on-surface mt-0.5">{{ activeReceivingAccount.name }}</p>
+                      <p class="font-bold text-base text-on-surface mt-0.5">{{ activeReceivingAccount.name }}</p>
                     </div>
-                    <div>
-                      <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Account Tag</p>
-                      <div class="flex items-center gap-xs mt-1 bg-[#0F0A1A] px-sm py-1.5 rounded-lg border border-outline-variant/30">
-                        <span class="font-mono text-xs text-primary truncate">{{ activeReceivingAccount.tag }}</span>
-                        <button @click="copy(activeReceivingAccount.tag)" class="text-primary hover:text-white transition-colors cursor-pointer flex items-center p-0.5">
-                          <span class="material-symbols-outlined text-xs">content_copy</span>
+                    <div class="mt-sm">
+                      <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Account Tag / Handle</p>
+                      <div class="flex items-center justify-between gap-xs mt-1 bg-[#0F0A1A] px-md py-2.5 rounded-xl border border-outline-variant/30">
+                        <span class="font-mono text-sm text-primary truncate select-all">{{ activeReceivingAccount.tag }}</span>
+                        <button @click="copy(activeReceivingAccount.tag)" class="text-primary hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-primary/10 rounded-lg">
+                          <span class="material-symbols-outlined text-sm">content_copy</span>
                         </button>
                       </div>
                     </div>
                   </div>
 
-                  <!-- QR Code Display -->
-                  <div v-if="activeReceivingAccount.qrCodeUrl" class="flex flex-col items-center justify-center p-sm bg-[#0F0A1A] rounded-xl border border-outline-variant/30">
-                    <img :src="activeReceivingAccount.qrCodeUrl" class="w-24 h-24 object-contain rounded border border-white/10" />
+                  <!-- QR Code Display (Larger for Scan-friendly view) -->
+                  <div v-if="activeReceivingAccount.qrCodeUrl" class="flex flex-col items-center justify-center p-md bg-[#0F0A1A] rounded-2xl border border-outline-variant/30 w-full sm:max-w-[180px] shrink-0 mx-auto">
+                    <img :src="activeReceivingAccount.qrCodeUrl" class="w-36 h-36 object-contain rounded-xl border border-white/10 hover:scale-105 transition-transform duration-300" />
                     <button @click="downloadQrCode(activeReceivingAccount.qrCodeUrl, activeReceivingAccount.name)" 
-                      class="mt-xs text-[10px] text-primary font-bold flex items-center gap-xs hover:text-white transition-colors cursor-pointer">
-                      <span class="material-symbols-outlined text-xs">download</span> Download QR
+                      class="mt-sm text-xs text-primary font-bold flex items-center gap-xs hover:text-white transition-colors cursor-pointer bg-primary/10 px-md py-1.5 rounded-lg w-full justify-center">
+                      <span class="material-symbols-outlined text-sm">download</span> Download QR
                     </button>
                   </div>
                 </div>
@@ -387,6 +397,24 @@
         </div>
       </Transition>
     </Teleport>
+
+    <!-- Image Lightbox Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showLightbox" @click="closeLightbox"
+          class="fixed inset-0 z-[200] flex items-center justify-center bg-black/95 backdrop-blur-md p-md cursor-zoom-out animate-fade-in">
+          <div class="relative max-w-4xl max-h-[90vh] flex flex-col items-center justify-center" @click.stop>
+            <!-- Close Button -->
+            <button @click="closeLightbox" 
+              class="absolute -top-12 right-0 cursor-pointer text-white hover:text-error transition-colors flex items-center gap-xs font-bold text-xs bg-black/40 px-sm py-1.5 rounded-lg">
+              <span class="material-symbols-outlined text-sm">close</span> CLOSE
+            </button>
+            <img :src="lightboxImageUrl" class="max-w-full max-h-[80vh] object-contain rounded-xl border border-white/10 shadow-2xl" />
+            <p class="text-xs text-on-surface-variant mt-sm">Admin Payment Proof Receipt</p>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </AppLayout>
 </template>
 
@@ -455,17 +483,33 @@ const unifiedTransactions = computed(() => {
   return merged.filter(t => t.status === txFilter.value.toLowerCase())
 })
 
-const pollingInterval = ref(null)
+const pollingInterval       = ref(null)
+const activePayoutMethods   = ref([])
+const showLightbox          = ref(false)
+const lightboxImageUrl      = ref('')
+
+function openLightbox(url) {
+  if (!url) return
+  lightboxImageUrl.value = url
+  showLightbox.value = true
+}
+
+function closeLightbox() {
+  showLightbox.value = false
+  lightboxImageUrl.value = ''
+}
 
 async function fetchMyPayments(silent = false) {
   if (!silent) ui.startLoading('Loading history...')
   try {
-    const [depRes, wdRes] = await Promise.all([
+    const [depRes, wdRes, payoutRes] = await Promise.all([
       api.get('/payments/my'),
-      api.get('/withdrawals/my')
+      api.get('/withdrawals/my'),
+      api.get('/withdrawals/payout-methods')
     ])
     payments.value = depRes.data.data
     withdrawalRequests.value = wdRes.data.data
+    activePayoutMethods.value = payoutRes.data.data
     await auth.fetchMe()
   } catch {}
   finally {
