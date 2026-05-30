@@ -369,7 +369,7 @@ const pollingInterval = ref(null)
 
 async function fetchWithdrawalsSilent() {
   try {
-    const { data } = await api.get('/admin/withdrawals')
+    const { data } = await api.get('/withdrawals/admin/requests')
     const oldPendingCount = requests.value.filter(w => w.status === 'pending').length
     
     const newList = data.data.map(w => ({
@@ -416,7 +416,7 @@ async function fetchWithdrawalsSilent() {
 
 async function fetchWithdrawals() {
   try {
-    const { data } = await api.get('/admin/withdrawals')
+    const { data } = await api.get('/withdrawals/admin/requests')
     requests.value = data.data.map(w => ({
       id: w._id || w.id,
       userId: w.userId?._id,
@@ -443,7 +443,7 @@ async function fetchPlayerDossier(userId) {
   if (!userId) return
   loadingDossier.value = true
   try {
-    const { data } = await api.get(`/admin/withdrawals/user-report/${userId}`)
+    const { data } = await api.get(`/withdrawals/admin/user-report/${userId}`)
     dossier.value = data.data
   } catch (e) {
     console.error("Failed to fetch player dossier", e)
@@ -555,7 +555,7 @@ async function processWithdrawal(status) {
       payload.proofUrl = adminProofPreview.value
     }
     
-    await api.patch(`/admin/withdrawals/${id}`, payload)
+    await api.patch(`/withdrawals/admin/requests/${id}`, payload)
     
     selectedRequest.value.status = status
     selectedRequest.value.adminNotes = reviewNotes.value
@@ -586,7 +586,7 @@ async function openPayoutModal() {
 async function fetchPayoutMethods() {
   loadingPayoutMethods.value = true
   try {
-    const { data } = await api.get('/admin/payout-methods')
+    const { data } = await api.get('/withdrawals/admin/payout-methods')
     payoutMethods.value = data.data
   } catch (e) {
     console.error("Failed to load payout methods", e)
@@ -599,7 +599,7 @@ async function createPayoutMethod() {
   if (!payoutForm.value.name.trim()) return
   submittingPayout.value = true
   try {
-    const { data } = await api.post('/admin/payout-methods', {
+    const { data } = await api.post('/withdrawals/admin/payout-methods', {
       type: payoutForm.value.type,
       name: payoutForm.value.name.trim()
     })
@@ -615,7 +615,7 @@ async function createPayoutMethod() {
 
 async function deletePayoutMethod(id) {
   try {
-    await api.delete(`/admin/payout-methods/${id}`)
+    await api.delete(`/withdrawals/admin/payout-methods/${id}`)
     payoutMethods.value = payoutMethods.value.filter(p => p._id !== id)
     ui.success('Payout channel removed successfully.')
   } catch (e) {
