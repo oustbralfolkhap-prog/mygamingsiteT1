@@ -15,30 +15,23 @@
 
       <!-- Right Side -->
       <div class="flex items-center gap-md">
-        <!-- Search (desktop) -->
-        <div class="hidden sm:flex items-center bg-surface-container-low px-md py-xs rounded-full border border-outline-variant">
-          <span class="material-symbols-outlined text-on-surface-variant mr-xs text-sm">search</span>
-          <input class="bg-transparent border-none focus:ring-0 text-sm w-36 outline-none text-on-surface placeholder:text-on-surface-variant"
-            placeholder="Search games..." v-model="searchQuery" @keyup.enter="doSearch" />
-        </div>
-
         <template v-if="auth.isLoggedIn">
           <!-- Balances (Deposit Cash and Freeplay Promo credit) -->
-          <div class="flex items-center gap-sm">
+          <div class="flex items-center gap-md">
             <!-- Deposit Cash Wallet -->
-            <div class="flex items-center gap-xs bg-[#1f1b13] px-sm py-1 rounded-lg border border-primary/20 shadow-gold-sm">
-              <span class="material-symbols-outlined text-primary text-sm" style="font-variation-settings:'FILL' 1">payments</span>
+            <div class="flex items-center gap-sm bg-[#1f1b13] px-md py-2 rounded-xl border border-primary/25 shadow-gold-sm hover:scale-102 transition-transform duration-300">
+              <span class="material-symbols-outlined text-primary text-base" style="font-variation-settings:'FILL' 1">payments</span>
               <div class="flex flex-col leading-none">
-                <span class="text-[8px] text-on-surface-variant uppercase tracking-wider font-semibold">Deposit</span>
-                <span class="text-xs font-bold text-primary">${{ formatBalance(auth.user?.depositBalance) }}</span>
+                <span class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Deposit</span>
+                <span class="text-sm font-black text-primary">${{ formatBalance(auth.user?.depositBalance) }}</span>
               </div>
             </div>
             <!-- Freeplay Wallet -->
-            <div class="flex items-center gap-xs bg-[#190a2e] px-sm py-1 rounded-lg border border-secondary/20 shadow-purple">
-              <span class="material-symbols-outlined text-secondary text-sm" style="font-variation-settings:'FILL' 1">stars</span>
+            <div class="flex items-center gap-sm bg-[#190a2e] px-md py-2 rounded-xl border border-secondary/25 shadow-purple hover:scale-102 transition-transform duration-300">
+              <span class="material-symbols-outlined text-secondary text-base" style="font-variation-settings:'FILL' 1">stars</span>
               <div class="flex flex-col leading-none">
-                <span class="text-[8px] text-on-surface-variant uppercase tracking-wider font-semibold">Freeplay</span>
-                <span class="text-xs font-bold text-secondary">${{ formatBalance(auth.user?.freeplayBalance) }}</span>
+                <span class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Freeplay</span>
+                <span class="text-sm font-black text-secondary">${{ formatBalance(auth.user?.freeplayBalance) }}</span>
               </div>
             </div>
           </div>
@@ -158,7 +151,6 @@ const ui = useUiStore()
 const router = useRouter()
 const route = useRoute()
 
-const searchQuery = ref('')
 const showProfileModal = ref(false)
 const saving = ref(false)
 
@@ -187,11 +179,7 @@ function formatBalance(val = 0) {
   return Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-function doSearch() {
-  if (searchQuery.value.trim()) {
-    router.push({ path: '/games', query: { search: searchQuery.value }})
-  }
-}
+
 
 function loginGoogle() {
   let redirectPath = ''
