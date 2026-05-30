@@ -4,27 +4,30 @@ const { GameCredential } = require('../models/index');
 class GameOrchestrator {
   /**
    * Provisions a player account on the external game server.
-   * @param {string} gameName - Name of the game, e.g. 'game_vault'
+   * @param {string} gameName - Name of the game, e.g. 'game_vault' or 'vegas_sweep'
    * @param {object} user - The platform user model
    * @param {string} requestedUsername - The player username to register
    * @param {string} requestedPassword - The player password to set
    */
   static async createExternalAccount(gameName, user, requestedUsername, requestedPassword) {
-    if (gameName !== 'game_vault') {
+    if (gameName !== 'game_vault' && gameName !== 'vegas_sweep') {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
-    // 1. Fetch GameVault credentials from the database
-    let credential = await GameCredential.findOne({ gameName: 'game_vault' });
+    // 1. Fetch credentials from the database for the specific game
+    let credential = await GameCredential.findOne({ gameName });
     if (!credential) {
-      throw new Error("GameVault API credentials (GameCredential) not found in database.");
+      throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
     }
 
     // 2. Resolve a valid API session token
     const token = await this.getValidToken(credential);
 
-    // 3. Post user registration to GameVault server
-    const url = 'https://agent.gamevault999.com/api/user/addUser';
+    // 3. Post user registration to external server
+    const fallbackUrl = gameName === 'vegas_sweep' ? 'https://agent.lasvegassweeps.com' : 'https://agent.gamevault999.com';
+    const baseUrl = credential.apiBaseUrl || fallbackUrl;
+    const url = `${baseUrl}/api/user/addUser`;
+
     const payload = {
       account: requestedUsername,
       nickname: requestedUsername,
@@ -38,7 +41,7 @@ class GameOrchestrator {
       timezone: "cst"
     };
 
-    console.log(`[GameOrchestrator] Requesting GameVault account creation for ${requestedUsername}...`);
+    console.log(`[GameOrchestrator] Requesting account creation for ${requestedUsername} on ${gameName}...`);
     
     try {
       const response = await axios.post(url, payload, {
@@ -47,13 +50,12 @@ class GameOrchestrator {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json, text/plain, */*',
           'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
-          'Referer': 'https://agent.gamevault999.com/userManagement'
+          'Referer': `${baseUrl}/userManagement`
         }
       });
 
-      console.log("[GameOrchestrator] GameVault Response:", response.data);
+      console.log(`[GameOrchestrator] ${gameName} Response:`, response.data);
 
-      // Check standard response success flags (e.g. code: 200, status: 1, etc.)
       const resData = response.data || {};
       if (resData.code === 200 || resData.code === 0 || resData.msg === 'success' || resData.status === 'success') {
         return {
@@ -65,8 +67,8 @@ class GameOrchestrator {
       }
     } catch (error) {
       const errorMsg = error.response?.data?.msg || error.response?.data?.message || error.message;
-      console.error("[GameOrchestrator] GameVault API Error:", errorMsg);
-      throw new Error(`GameVault API Error: ${errorMsg}`);
+      console.error(`[GameOrchestrator] ${gameName} API Error:`, errorMsg);
+      throw new Error(`${gameName === 'vegas_sweep' ? 'VegasSweep' : 'GameVault'} API Error: ${errorMsg}`);
     }
   }
 
@@ -78,18 +80,20 @@ class GameOrchestrator {
       return credential.token;
     }
 
-    console.log("[GameOrchestrator] Session token is invalid or expired. Renewing session...");
-    return await this.loginGameVault(credential);
+    console.log(`[GameOrchestrator] Session token is invalid or expired for ${credential.gameName}. Renewing session...`);
+    return await this.loginExternalGame(credential);
   }
 
   /**
-   * Logs in to the external GameVault API to renew token.
+   * Logs in to the external API to renew token.
    */
-  static async loginGameVault(credential) {
-    // If the user hasn't provided the login endpoint details yet, 
-    // we use the configured apiBaseUrl or fallback to agent URL.
-    const baseUrl = credential.apiBaseUrl || 'https://agent.gamevault999.com';
-    const loginUrl = `${baseUrl}/api/login`; // Placeholder login path
+  static async loginExternalGame(credential) {
+    const fallbackUrl = credential.gameName === 'vegas_sweep' 
+      ? 'https://agent.lasvegassweeps.com' 
+      : 'https://agent.gamevault999.com';
+      
+    const baseUrl = credential.apiBaseUrl || fallbackUrl;
+    const loginUrl = `${baseUrl}/api/login`;
     
     try {
       const payload = {
@@ -106,18 +110,18 @@ class GameOrchestrator {
         // Expire token in 6 hours (standard safety margin)
         credential.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
         await credential.save();
-        console.log("[GameOrchestrator] Session token renewed and cached.");
+        console.log(`[GameOrchestrator] Session token for ${credential.gameName} renewed and cached.`);
         return credential.token;
       }
     } catch (e) {
-      console.warn(`[GameOrchestrator] Automated login failed: ${e.message}. Attempting to use existing token as fallback.`);
+      console.warn(`[GameOrchestrator] Automated login for ${credential.gameName} failed: ${e.message}. Attempting to use existing token.`);
     }
 
     if (credential.token) {
       return credential.token; // Fallback to current token if login API fails
     }
     
-    throw new Error("Unable to authenticate with GameVault API. Please configure a valid Bearer token manually in the Admin Credentials panel.");
+    throw new Error(`Unable to authenticate with ${credential.gameName === 'vegas_sweep' ? 'VegasSweep' : 'GameVault'} API. Please configure a valid Bearer token manually in the Admin Credentials panel.`);
   }
 
   /**
@@ -126,31 +130,34 @@ class GameOrchestrator {
   static isPlaceholder(credential) {
     return !credential || 
            credential.loginPassword === 'YOUR_GAMEVAULT_LOGIN_PASSWORD' || 
+           credential.loginPassword === 'YOUR_VEGASSWEEP_LOGIN_PASSWORD' ||
            !credential.token || 
            credential.token.includes('YOUR_') ||
            credential.token === '';
   }
 
   /**
-   * Fetches the user details (user_id, balance) from the live GameVault API.
+   * Fetches the user details (user_id, balance) from the live external API.
    * Runs simulation fallback on failure.
    */
-  static async fetchExternalUserDetails(username, cachedAccount = null) {
+  static async fetchExternalUserDetails(gameName, username, cachedAccount = null) {
     try {
-      const credential = await GameCredential.findOne({ gameName: 'game_vault' });
+      const credential = await GameCredential.findOne({ gameName });
       if (!credential) {
-        throw new Error("GameVault credentials not found.");
+        throw new Error(`Credentials not found for ${gameName}.`);
       }
 
       const token = await this.getValidToken(credential);
-      const url = `${credential.apiBaseUrl || 'https://agent.gamevault999.com'}/api/user/userList`;
+      const fallbackUrl = gameName === 'vegas_sweep' ? 'https://agent.lasvegassweeps.com' : 'https://agent.gamevault999.com';
+      const baseUrl = credential.apiBaseUrl || fallbackUrl;
+      const url = `${baseUrl}/api/user/userList`;
 
       const headers = {
         'Content-Type': 'application/json;charset=UTF-8',
         'Authorization': `Bearer ${token}`,
         'Accept': 'application/json, text/plain, */*',
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
-        'Referer': `${credential.apiBaseUrl || 'https://agent.gamevault999.com'}/userManagement`
+        'Referer': `${baseUrl}/userManagement`
       };
 
       if (credential.cookie) {
@@ -167,7 +174,7 @@ class GameOrchestrator {
         timezone: "cst"
       };
 
-      console.log(`[GameOrchestrator] Fetching user details for ${username} from live GameVault...`);
+      console.log(`[GameOrchestrator] Fetching user details for ${username} from live ${gameName}...`);
       const response = await axios.post(url, payload, { headers, timeout: 5000 });
       const resData = response.data || {};
 
@@ -175,16 +182,16 @@ class GameOrchestrator {
         const list = resData.data?.list || [];
         const found = list.find(u => u.login_name === username || u.account === username || String(u.user_id) === username);
         if (found) {
-          console.log(`[GameOrchestrator] Found live GameVault user:`, found);
+          console.log(`[GameOrchestrator] Found live ${gameName} user:`, found);
           return {
             user_id: String(found.user_id),
             balance: Number(found.balance || 0)
           };
         }
       }
-      throw new Error("User not found in GameVault userList response.");
+      throw new Error(`User not found in ${gameName} userList response.`);
     } catch (error) {
-      console.warn(`[GameOrchestrator] Live user details fetch failed: ${error.message}. Running simulation fallback.`);
+      console.warn(`[GameOrchestrator] Live user details fetch failed for ${gameName}: ${error.message}. Running simulation fallback.`);
       const simulatedId = cachedAccount?.externalId || String(14000000 + Math.floor(Math.random() * 900000));
       const simulatedBalance = cachedAccount ? cachedAccount.balance : 0.0;
       return {
@@ -195,25 +202,27 @@ class GameOrchestrator {
   }
 
   /**
-   * Recharges the user's score on live GameVault.
+   * Recharges the user's score on live external API.
    */
-  static async rechargeExternalScore(externalId, username, currentBalance, amount) {
+  static async rechargeExternalScore(gameName, externalId, username, currentBalance, amount) {
     let credential;
     try {
-      credential = await GameCredential.findOne({ gameName: 'game_vault' });
+      credential = await GameCredential.findOne({ gameName });
       if (!credential) {
-        throw new Error("GameVault credentials not found.");
+        throw new Error(`Credentials not found for ${gameName}.`);
       }
 
       const token = await this.getValidToken(credential);
-      const url = `${credential.apiBaseUrl || 'https://agent.gamevault999.com'}/api/user/rechargeRedeem`;
+      const fallbackUrl = gameName === 'vegas_sweep' ? 'https://agent.lasvegassweeps.com' : 'https://agent.gamevault999.com';
+      const baseUrl = credential.apiBaseUrl || fallbackUrl;
+      const url = `${baseUrl}/api/user/rechargeRedeem`;
 
       const headers = {
         'Content-Type': 'application/json;charset=UTF-8',
         'Authorization': `Bearer ${token}`,
         'Accept': 'application/json, text/plain, */*',
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
-        'Referer': `${credential.apiBaseUrl || 'https://agent.gamevault999.com'}/userManagement`
+        'Referer': `${baseUrl}/userManagement`
       };
 
       if (credential.cookie) {
@@ -232,45 +241,47 @@ class GameOrchestrator {
         timezone: "cst"
       };
 
-      console.log(`[GameOrchestrator] Sending live GameVault recharge for ${username} (+$${amount})...`);
+      console.log(`[GameOrchestrator] Sending live ${gameName} recharge for ${username} (+$${amount})...`);
       const response = await axios.post(url, payload, { headers, timeout: 10000 });
       const resData = response.data || {};
 
       if (resData.code === 200 || resData.code === 0 || resData.msg === 'success') {
-        console.log(`[GameOrchestrator] Live GameVault recharge successful!`);
+        console.log(`[GameOrchestrator] Live ${gameName} recharge successful!`);
         return true;
       }
       throw new Error(resData.msg || "External recharge request failed.");
     } catch (error) {
-      console.warn(`[GameOrchestrator] Live recharge failed: ${error.message}`);
+      console.warn(`[GameOrchestrator] Live recharge failed for ${gameName}: ${error.message}`);
       if (credential && this.isPlaceholder(credential)) {
-        console.warn("[GameOrchestrator] Placeholder credentials detected. Running simulation fallback.");
+        console.warn(`[GameOrchestrator] Placeholder credentials detected for ${gameName}. Running simulation fallback.`);
         return true;
       }
-      throw new Error(`GameVault Recharge Error: ${error.response?.data?.msg || error.message}`);
+      throw new Error(`${gameName === 'vegas_sweep' ? 'VegasSweep' : 'GameVault'} Recharge Error: ${error.response?.data?.msg || error.message}`);
     }
   }
 
   /**
-   * Redeems (withdraws) the user's score on live GameVault.
+   * Redeems (withdraws) the user's score on live external API.
    */
-  static async redeemExternalScore(externalId, username, currentBalance, amount) {
+  static async redeemExternalScore(gameName, externalId, username, currentBalance, amount) {
     let credential;
     try {
-      credential = await GameCredential.findOne({ gameName: 'game_vault' });
+      credential = await GameCredential.findOne({ gameName });
       if (!credential) {
-        throw new Error("GameVault credentials not found.");
+        throw new Error(`Credentials not found for ${gameName}.`);
       }
 
       const token = await this.getValidToken(credential);
-      const url = `${credential.apiBaseUrl || 'https://agent.gamevault999.com'}/api/user/rechargeRedeem`;
+      const fallbackUrl = gameName === 'vegas_sweep' ? 'https://agent.lasvegassweeps.com' : 'https://agent.gamevault999.com';
+      const baseUrl = credential.apiBaseUrl || fallbackUrl;
+      const url = `${baseUrl}/api/user/rechargeRedeem`;
 
       const headers = {
         'Content-Type': 'application/json;charset=UTF-8',
         'Authorization': `Bearer ${token}`,
         'Accept': 'application/json, text/plain, */*',
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
-        'Referer': `${credential.apiBaseUrl || 'https://agent.gamevault999.com'}/userManagement`
+        'Referer': `${baseUrl}/userManagement`
       };
 
       if (credential.cookie) {
@@ -289,22 +300,22 @@ class GameOrchestrator {
         timezone: "cst"
       };
 
-      console.log(`[GameOrchestrator] Sending live GameVault redeem for ${username} (-$${amount})...`);
+      console.log(`[GameOrchestrator] Sending live ${gameName} redeem for ${username} (-$${amount})...`);
       const response = await axios.post(url, payload, { headers, timeout: 10000 });
       const resData = response.data || {};
 
       if (resData.code === 200 || resData.code === 0 || resData.msg === 'success') {
-        console.log(`[GameOrchestrator] Live GameVault redeem successful!`);
+        console.log(`[GameOrchestrator] Live ${gameName} redeem successful!`);
         return true;
       }
       throw new Error(resData.msg || "External redeem request failed.");
     } catch (error) {
-      console.warn(`[GameOrchestrator] Live redeem failed: ${error.message}`);
+      console.warn(`[GameOrchestrator] Live redeem failed for ${gameName}: ${error.message}`);
       if (credential && this.isPlaceholder(credential)) {
-        console.warn("[GameOrchestrator] Placeholder credentials detected. Running simulation fallback.");
+        console.warn(`[GameOrchestrator] Placeholder credentials detected for ${gameName}. Running simulation fallback.`);
         return true;
       }
-      throw new Error(`GameVault Redeem Error: ${error.response?.data?.msg || error.message}`);
+      throw new Error(`${gameName === 'vegas_sweep' ? 'VegasSweep' : 'GameVault'} Redeem Error: ${error.response?.data?.msg || error.message}`);
     }
   }
 }

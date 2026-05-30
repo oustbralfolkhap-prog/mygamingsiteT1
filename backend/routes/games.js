@@ -67,14 +67,14 @@ router.get('/accounts/my', protect, async (req, res) => {
   try {
     const accounts = await GameAccount.find({ userId: req.user._id, status: { $ne: 'closed' } });
     for (let acc of accounts) {
-      if (acc.gameName === 'game_vault') {
+      if (acc.gameName === 'game_vault' || acc.gameName === 'vegas_sweep') {
         try {
-          const liveDetails = await GameOrchestrator.fetchExternalUserDetails(acc.username, acc);
+          const liveDetails = await GameOrchestrator.fetchExternalUserDetails(acc.gameName, acc.username, acc);
           acc.externalId = liveDetails.user_id;
           acc.balance = liveDetails.balance;
           await acc.save();
         } catch (e) {
-          console.warn("[GameAccount] Failed to auto-sync balance on fetch list:", e.message);
+          console.warn(`[GameAccount] Failed to auto-sync balance on fetch list for ${acc.gameName}:`, e.message);
         }
       }
     }
@@ -118,14 +118,15 @@ router.post('/accounts', protect, async (req, res) => {
       while (!success && attempts < maxAttempts) {
         attempts++;
         
-        // Generate compliant username: first name or first 5 letters + 3 digit random + 'gv'
+        // Generate compliant username: first name or first 5 letters + 3 digit random + suffix
         const rawName = req.user.name || 'player';
         const cleanedName = rawName.split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
         const nameBase = cleanedName.slice(0, 5) || 'play';
         const randNum = Math.floor(100 + Math.random() * 900); // 3 digit number (100-999)
-        finalUsername = `${nameBase}${randNum}gv`;
+        const suffix = gameName === 'vegas_sweep' ? 'vs' : (gameName === 'game_vault' ? 'gv' : 'acc');
+        finalUsername = `${nameBase}${randNum}${suffix}`;
 
-        if (gameName === 'game_vault') {
+        if (gameName === 'game_vault' || gameName === 'vegas_sweep') {
           try {
             const externalAcc = await GameOrchestrator.createExternalAccount(
               gameName,
@@ -169,7 +170,7 @@ router.post('/accounts', protect, async (req, res) => {
         return res.status(400).json({ success: false, message: 'Username and password are required for manual setup.' });
       }
 
-      if (gameName === 'game_vault') {
+      if (gameName === 'game_vault' || gameName === 'vegas_sweep') {
         try {
           const externalAcc = await GameOrchestrator.createExternalAccount(
             gameName,
@@ -217,14 +218,14 @@ router.get('/accounts/:id', protect, async (req, res) => {
     const account = await GameAccount.findOne({ _id: req.params.id, userId: req.user._id });
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
-    if (account.gameName === 'game_vault') {
+    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
       try {
-        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.username, account);
+        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
         account.balance = liveDetails.balance;
         await account.save();
       } catch (e) {
-        console.warn("[GameAccount] Failed to auto-sync balance on fetch single:", e.message);
+        console.warn(`[GameAccount] Failed to auto-sync balance on fetch single for ${account.gameName}:`, e.message);
       }
     }
 
@@ -261,14 +262,14 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
     // Sync live balance first
-    if (account.gameName === 'game_vault') {
+    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
       try {
-        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.username, account);
+        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
         account.balance = liveDetails.balance;
         await account.save();
       } catch (e) {
-        console.warn("[GameAccount] Balance sync failed before add-score:", e.message);
+        console.warn(`[GameAccount] Balance sync failed before add-score for ${account.gameName}:`, e.message);
       }
     }
 
@@ -297,20 +298,21 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
     }
 
     // Call game external API recharge
-    if (account.gameName === 'game_vault') {
+    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
       if (!account.externalId) {
-        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.username, account);
+        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
       }
       
       const success = await GameOrchestrator.rechargeExternalScore(
+        account.gameName,
         account.externalId,
         account.username,
         account.balance,
         amount
       );
       if (!success) {
-        return res.status(500).json({ success: false, message: 'GameVault server recharge transaction failed.' });
+        return res.status(500).json({ success: false, message: `${account.gameDisplayName} server recharge transaction failed.` });
       }
     }
 
@@ -347,14 +349,14 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
     // Sync live balance first
-    if (account.gameName === 'game_vault') {
+    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
       try {
-        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.username, account);
+        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
         account.balance = liveDetails.balance;
         await account.save();
       } catch (e) {
-        console.warn("[GameAccount] Balance sync failed before withdraw:", e.message);
+        console.warn(`[GameAccount] Balance sync failed before withdraw for ${account.gameName}:`, e.message);
       }
     }
 
@@ -386,20 +388,21 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
     }
 
     // Call game external API redeem
-    if (account.gameName === 'game_vault') {
+    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
       if (!account.externalId) {
-        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.username, account);
+        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
       }
 
       const success = await GameOrchestrator.redeemExternalScore(
+        account.gameName,
         account.externalId,
         account.username,
         account.balance,
         amount
       );
       if (!success) {
-        return res.status(500).json({ success: false, message: 'GameVault server redeem transaction failed.' });
+        return res.status(500).json({ success: false, message: `${account.gameDisplayName} server redeem transaction failed.` });
       }
     }
 
