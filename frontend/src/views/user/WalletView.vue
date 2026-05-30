@@ -200,6 +200,10 @@
                       <input v-model="depositAmount" type="number" placeholder="0.00"
                         class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-primary outline-none font-bold" />
                     </div>
+                    <p class="text-[10px] text-primary/95 leading-normal mt-1 flex items-center gap-xs">
+                      <span class="material-symbols-outlined text-xs text-primary">info</span>
+                      Deposits under $5.00 are considered promo/free and credited as Freeplay instead of Cash upon approval.
+                    </p>
                   </div>
                 </div>
 

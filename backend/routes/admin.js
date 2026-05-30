@@ -299,17 +299,26 @@ router.patch('/payments/:id', async (req, res) => {
 
     const populated = await payment.populate('userId', 'name email');
 
-    // If approved, credit user balance
+    // If approved, credit user balance based on the $5 minimum threshold
     if (status === 'approved') {
-      await User.findByIdAndUpdate(payment.userId._id, {
-        $inc: { depositBalance: payment.amount }
-      });
+      const isFreeplay = payment.amount < 5;
+      if (isFreeplay) {
+        await User.findByIdAndUpdate(payment.userId._id, {
+          $inc: { freeplayBalance: payment.amount }
+        });
+      } else {
+        await User.findByIdAndUpdate(payment.userId._id, {
+          $inc: { depositBalance: payment.amount }
+        });
+      }
+
       await ScoreTransaction.create({
         userId: payment.userId._id,
         amount: payment.amount,
-        type: 'deposit',
+        type: isFreeplay ? 'bonus' : 'deposit',
         reference: payment.ticketId,
         status: 'completed',
+        notes: isFreeplay ? 'P2P Deposit below $5 credited as Freeplay' : 'Chime/PayPal P2P Deposit',
         processedBy: req.user._id
       });
     }
@@ -325,6 +334,19 @@ router.patch('/payments/:id', async (req, res) => {
     });
 
     res.json({ success: true, data: populated });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Get a specific user's payment confirmation history for admin auditing
+router.get('/payments/user-history/:userId', async (req, res) => {
+  try {
+    const payments = await PaymentConfirmation.find({ userId: req.params.userId })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .populate('receivingAccountId', 'name tag type');
+    res.json({ success: true, data: payments });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

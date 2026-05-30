@@ -91,6 +91,48 @@
                 </div>
               </div>
 
+              <!-- User's Recent Deposits History Audit Panel -->
+              <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 space-y-sm">
+                <div class="flex justify-between items-center">
+                  <p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">User's Recent Deposits</p>
+                  <div class="flex items-center gap-xs">
+                    <span v-if="loadingHistory" class="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
+                    <span class="text-[10px] text-on-surface-variant font-medium">(Last 10 attempts)</span>
+                  </div>
+                </div>
+
+                <div v-if="userHistory.length > 0" class="space-y-sm max-h-48 overflow-y-auto pr-xs" style="scrollbar-width: thin;">
+                  <div v-for="h in userHistory" :key="h._id" 
+                    class="p-sm bg-background/40 rounded-lg border border-outline-variant/10 flex justify-between items-center gap-sm">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-sm">
+                        <span class="font-bold text-primary font-mono text-[10px]">{{ h.ticketId }}</span>
+                        <span class="text-on-surface capitalize font-semibold text-[10px]">{{ h.method?.replace('_', ' ') }}</span>
+                      </div>
+                      <p class="text-[9px] text-on-surface-variant mt-0.5">
+                        {{ new Date(h.createdAt).toLocaleDateString() }} · {{ new Date(h.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }}
+                      </p>
+                      <p v-if="h.internalNotes" class="text-[9px] text-error/80 italic mt-0.5 max-w-[200px] truncate" :title="h.internalNotes">
+                        Note: {{ h.internalNotes }}
+                      </p>
+                    </div>
+                    <div class="text-right flex-shrink-0">
+                      <p class="font-bold text-primary text-[11px]">${{ h.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}</p>
+                      <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full inline-block mt-0.5"
+                        :class="{
+                          'bg-primary/10 text-primary': h.status === 'approved',
+                          'bg-error/10 text-error': h.status === 'rejected',
+                          'bg-on-surface-variant/10 text-on-surface-variant': h.status === 'pending',
+                          'bg-secondary/10 text-secondary': h.status === 'under_review'
+                        }">{{ h.status }}</span>
+                    </div>
+                  </div>
+                </div>
+                <p v-else-if="!loadingHistory" class="text-xs text-on-surface-variant/70 text-center py-xs italic">
+                  No previous deposits found for this user.
+                </p>
+              </div>
+
               <!-- Details Grid -->
               <div class="grid grid-cols-2 gap-md">
                 <div v-for="d in paymentDetails" :key="d.label" class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20">
@@ -299,6 +341,8 @@ const overrideAmount    = ref('')
 const reviewNotes       = ref('')
 const payments          = ref([])
 const processingPayment = ref(false)
+const userHistory       = ref([])
+const loadingHistory    = ref(false)
 
 const showGatewayModal  = ref(false)
 const loadingGateways   = ref(false)
@@ -323,14 +367,32 @@ onMounted(async () => {
   }
 })
 
+async function fetchUserHistory(userId) {
+  if (!userId) return
+  loadingHistory.value = true
+  try {
+    const { data } = await api.get(`/admin/payments/user-history/${userId}`)
+    userHistory.value = data.data
+  } catch (e) {
+    console.error("Failed to fetch user payment history", e)
+  } finally {
+    loadingHistory.value = false
+  }
+}
+
 // Synced selection tracking for amount overrides
 watch(selectedPayment, (newVal) => {
   if (newVal) {
     overrideAmount.value = Number(newVal.amount.replace(/,/g, ''))
     reviewNotes.value = newVal.internalNotes || ''
+    userHistory.value = []
+    if (newVal.userId) {
+      fetchUserHistory(newVal.userId)
+    }
   } else {
     overrideAmount.value = ''
     reviewNotes.value = ''
+    userHistory.value = []
   }
 })
 
@@ -339,6 +401,7 @@ async function fetchPayments() {
     const { data } = await api.get('/admin/payments')
     payments.value = data.data.map(p => ({
       id: p._id || p.id,
+      userId: p.userId?._id,
       user: p.userId?.name || 'Guest',
       email: p.userId?.email || 'N/A',
       vipTier: p.userId?.vipTier || 'Bronze',
