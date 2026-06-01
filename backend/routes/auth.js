@@ -391,6 +391,128 @@ router.get('/me', protect, async (req, res) => {
   }
 });
 
+// ─── Forgot Password ──────────────────────────────────────────────────────────
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Email address is required.' });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    
+    // Security practice: do not leak if email exists or not
+    if (!user) {
+      return res.json({
+        success: true,
+        message: 'If this email address is registered, we have sent a password reset OTP code.'
+      });
+    }
+
+    // Generate forgot password OTP
+    const otp = user.generateEmailOtp();
+    await user.save();
+
+    // Print to logs for local developer comfort
+    console.log('\n==================================================');
+    console.log(`👑 [OTP SERVICE] PASSWORD RESET OTP FOR ${email.toUpperCase()}: ${otp}`);
+    console.log('==================================================\n');
+
+    // NodeMailer Send code
+    if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port: parseInt(process.env.SMTP_PORT || '587'),
+          secure: process.env.SMTP_PORT === '465',
+          auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS
+          }
+        });
+
+        const mailOptions = {
+          from: process.env.SMTP_FROM || `"Lucky Crown VIP Lounge" <${process.env.SMTP_USER}>`,
+          to: user.email,
+          subject: `👑 Reset Your Lucky Crown Password — Code: ${otp}`,
+          html: `
+            <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 28px; border-radius: 16px; border: 1px solid #ffd700; max-width: 500px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
+              <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">LUCKY CROWN</h2>
+              <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Elite Nightlife Gaming</p>
+              <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
+                <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Forgot your password, VIP?</p>
+                <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Use the secure One-Time Password (OTP) below to reset your password. If you did not request a password reset, you can safely ignore this email.</p>
+                <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
+                  <span style="font-family: monospace; font-size: 36px; font-weight: bold; color: #ffd700; letter-spacing: 6px;">${otp}</span>
+                </div>
+                <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes.</p>
+              </div>
+              <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
+                <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Lucky Crown VIP Lounge</p>
+              </div>
+            </div>
+          `
+        };
+        await transporter.sendMail(mailOptions);
+      } catch (err) {
+        console.error('❌ Forgot password email delivery failed:', err.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: 'If this email address is registered, we have sent a password reset OTP code.'
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Reset Password ───────────────────────────────────────────────────────────
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { email, otp, password } = req.body;
+    if (!email || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Email address is required.' });
+    }
+    if (!otp || otp.trim().length !== 6) {
+      return res.status(400).json({ success: false, message: '6-digit reset code is required.' });
+    }
+    if (!password || password.length < 6) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 6 characters.' });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    if (!user) {
+      return res.status(400).json({ success: false, message: 'Invalid email address or expired reset code.' });
+    }
+
+    if (user.emailOtp !== otp || !user.emailOtpExpires || user.emailOtpExpires < Date.now()) {
+      return res.status(400).json({ success: false, message: 'Invalid or expired password reset OTP code.' });
+    }
+
+    // Set new password (Mongoose pre-save hook automatically hashes it!)
+    user.password = password;
+    user.isEmailVerified = true; // resets verified email status
+    user.emailOtp = undefined;
+    user.emailOtpExpires = undefined;
+    await user.save();
+
+    await AuditLog.create({
+      actorId: user._id,
+      actorEmail: user.email,
+      action: 'USER_PASSWORD_RESET',
+      entityType: 'User',
+      entityId: user._id,
+      status: 'success'
+    });
+
+    res.json({ success: true, message: 'Password has been reset successfully. You can now log in.' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // ─── Logout ───────────────────────────────────────────────────────────────────
 router.post('/logout', protect, async (req, res) => {
   await AuditLog.create({

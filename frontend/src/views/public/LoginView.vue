@@ -28,7 +28,7 @@
         <div class="p-lg md:p-xl space-y-lg">
           
           <!-- Mode Tabs (Only when not in Verify Mode) -->
-          <div v-if="viewMode !== 'verify'" class="flex gap-sm border-b border-outline-variant/20 pb-xs justify-center">
+          <div v-if="['login', 'register'].includes(viewMode)" class="flex gap-sm border-b border-outline-variant/20 pb-xs justify-center">
             <button @click="viewMode = 'login'" 
               :class="viewMode === 'login' ? 'text-secondary border-b-2 border-secondary font-black scale-102' : 'text-on-surface-variant hover:text-white'"
               class="pb-xs font-display font-bold text-sm uppercase cursor-pointer transition-all duration-300">
@@ -56,7 +56,7 @@
           </div>
 
           <!-- Google OAuth (Always present in Login/Register modes) -->
-          <div v-if="viewMode !== 'verify'" class="space-y-md animate-fade-in">
+          <div v-if="['login', 'register'].includes(viewMode)" class="space-y-md animate-fade-in">
             <button @click="loginGoogle"
               :disabled="loading"
               class="w-full gold-gradient text-on-primary py-md px-lg rounded-xl font-bold flex items-center justify-center gap-md
@@ -147,6 +147,14 @@
                 </button>
               </div>
 
+              <!-- Forgot Password link -->
+              <div class="text-right -mt-sm animate-fade-in">
+                <button @click="viewMode = 'forgot'; passwordInput = ''" type="button"
+                  class="text-[10px] text-primary font-bold hover:underline cursor-pointer bg-transparent border-none p-0 inline">
+                  Forgot Password?
+                </button>
+              </div>
+
               <!-- Terms Checkbox (Simple reminder check) -->
               <div class="flex items-start gap-md pt-xs">
                 <input v-model="termsAccepted" type="checkbox" id="login-terms"
@@ -165,7 +173,7 @@
             </div>
 
             <!-- Register View -->
-            <div v-else class="space-y-md animate-fade-in">
+            <div v-else-if="viewMode === 'register'" class="space-y-md animate-fade-in">
               <!-- Name Input -->
               <div class="relative">
                 <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">VIP NICKNAME</label>
@@ -207,6 +215,96 @@
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
                 <span>{{ loading ? 'Creating Account...' : 'Sign Up with Email' }}</span>
               </button>
+            </div>
+
+            <!-- Forgot Password View -->
+            <div v-else-if="viewMode === 'forgot'" class="space-y-md animate-fade-in text-center">
+              <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
+                <span class="material-symbols-outlined text-primary text-3xl">lock_reset</span>
+              </div>
+              <h2 class="font-display font-bold text-xl text-on-surface">Recover VIP Password</h2>
+              <p class="text-xs text-on-surface-variant leading-relaxed px-md">
+                Enter your registered VIP email address below and we'll send you a 6-digit One-Time reset code.
+              </p>
+
+              <!-- Email Input -->
+              <div class="relative text-left pt-sm">
+                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">REGISTERED VIP EMAIL</label>
+                <input v-model="emailInput" type="email" placeholder="crown@elite.com" required
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+              </div>
+
+              <!-- Submit Request -->
+              <button type="submit" :disabled="loading"
+                class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
+                <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
+                <span>{{ loading ? 'Sending Reset Code...' : 'Send Password Reset Code' }}</span>
+              </button>
+
+              <!-- Back to Login Link -->
+              <div class="pt-xs">
+                <button @click="viewMode = 'login'" type="button"
+                  class="text-[10px] text-on-surface-variant/80 hover:text-white cursor-pointer bg-transparent border-none">
+                  ← Back to Sign In
+                </button>
+              </div>
+            </div>
+
+            <!-- Reset Password View -->
+            <div v-else-if="viewMode === 'reset'" class="space-y-md animate-fade-in text-center">
+              <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
+                <span class="material-symbols-outlined text-primary text-3xl">lock_open</span>
+              </div>
+              <h2 class="font-display font-bold text-xl text-on-surface">Set New VIP Password</h2>
+              <p class="text-xs text-on-surface-variant leading-relaxed px-md">
+                We sent a 6-digit verification reset code to:<br />
+                <strong class="text-primary font-mono">{{ emailInput }}</strong>
+              </p>
+
+              <!-- OTP 6-Digit input -->
+              <div class="relative max-w-xs mx-auto pt-sm text-left">
+                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">6-DIGIT RESET CODE</label>
+                <input v-model="otpInput" type="text" maxlength="6" placeholder="e.g. 123456" required
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
+              </div>
+
+              <!-- New Password Input -->
+              <div class="relative text-left">
+                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">NEW SECURE PASSWORD</label>
+                <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="Min. 6 characters" required
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                <button @click="showPassword = !showPassword" type="button"
+                  class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
+                  <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
+                </button>
+              </div>
+
+              <!-- Submit Reset -->
+              <button type="submit" :disabled="loading || otpInput.trim().length !== 6 || passwordInput.length < 6"
+                class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
+                <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
+                <span>{{ loading ? 'Updating Password...' : 'Save New VIP Password' }}</span>
+              </button>
+
+              <!-- Resend code drawer -->
+              <div class="text-xs text-on-surface-variant pt-sm">
+                Didn't get the code?
+                <button v-if="resendCooldown === 0" @click="handleSendForgotOtp" type="button"
+                  class="text-primary font-bold hover:underline cursor-pointer bg-transparent border-none p-0 inline">
+                  Resend Code
+                </button>
+                <span v-else class="text-on-surface-variant/70 font-semibold font-mono">
+                  Resend available in {{ resendCooldown }}s
+                </span>
+              </div>
+
+              <!-- Back to Sign In link -->
+              <div class="pt-xs">
+                <button @click="viewMode = 'login'" type="button"
+                  class="text-[10px] text-on-surface-variant/80 hover:text-white cursor-pointer bg-transparent border-none">
+                  ← Cancel & Back to Sign In
+                </button>
+              </div>
             </div>
           </form>
 
@@ -274,6 +372,10 @@ async function handleSubmit() {
     await registerEmail()
   } else if (viewMode.value === 'verify') {
     await verifyOtpCode()
+  } else if (viewMode.value === 'forgot') {
+    await handleSendForgotOtp()
+  } else if (viewMode.value === 'reset') {
+    await handleResetPassword()
   }
 }
 
@@ -395,6 +497,56 @@ function startResendCooldown() {
       clearInterval(resendTimer)
     }
   }, 1000)
+}
+
+async function handleSendForgotOtp() {
+  if (!emailInput.value.trim()) {
+    ui.warning('Please enter your VIP email address.')
+    return
+  }
+
+  loading.value = true
+  try {
+    const { data } = await api.post('/auth/forgot-password', {
+      email: emailInput.value.trim()
+    })
+    ui.success(data.message || 'OTP reset code sent successfully!')
+    viewMode.value = 'reset'
+    otpInput.value = ''
+    passwordInput.value = ''
+    startResendCooldown()
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to send password reset code.')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleResetPassword() {
+  if (otpInput.value.trim().length !== 6) {
+    ui.warning('Please enter the 6-digit verification code.')
+    return
+  }
+  if (!passwordInput.value || passwordInput.value.length < 6) {
+    ui.warning('Password must be at least 6 characters.')
+    return
+  }
+
+  loading.value = true
+  try {
+    const { data } = await api.post('/auth/reset-password', {
+      email: emailInput.value.trim(),
+      otp: otpInput.value.trim(),
+      password: passwordInput.value
+    })
+    ui.success(data.message || 'Password reset successfully!')
+    viewMode.value = 'login'
+    passwordInput.value = ''
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to reset password.')
+  } finally {
+    loading.value = false
+  }
 }
 
 onUnmounted(() => {
