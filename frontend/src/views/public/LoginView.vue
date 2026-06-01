@@ -353,8 +353,12 @@ async function loginEmail() {
       auth.setToken(data.token)
       auth.user = data.user
       ui.success(`Welcome back, ${data.user.name}!`)
-      const redirect = route.query.redirect || '/'
-      router.push(redirect)
+      if (auth.isAgent) {
+        window.location.href = 'http://localhost:5174'
+      } else {
+        const redirect = route.query.redirect || '/'
+        router.push(redirect)
+      }
     }
   } catch (e) {
     ui.error(e.response?.data?.message || 'Invalid email or password.')
@@ -379,8 +383,12 @@ async function verifyOtpCode() {
     auth.setToken(data.token)
     auth.user = data.user
     ui.success(`Registration complete! Welcome, ${data.user.name}!`)
-    const redirect = route.query.redirect || '/'
-    router.push(redirect)
+    if (auth.isAgent) {
+      window.location.href = 'http://localhost:5174'
+    } else {
+      const redirect = route.query.redirect || '/'
+      router.push(redirect)
+    }
   } catch (e) {
     ui.error(e.response?.data?.message || 'Invalid or expired OTP code.')
   } finally {

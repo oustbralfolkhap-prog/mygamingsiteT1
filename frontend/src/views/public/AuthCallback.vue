@@ -22,7 +22,12 @@ onMounted(async () => {
   if (token) {
     auth.setToken(token)
     await auth.fetchMe()
-    router.push(route.query.redirect || '/')
+    
+    if (auth.isAgent) {
+      window.location.href = 'http://localhost:5174'
+    } else {
+      router.push(route.query.redirect || '/')
+    }
   } else {
     router.push('/login?error=no_token')
   }
