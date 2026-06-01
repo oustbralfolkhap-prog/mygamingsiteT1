@@ -48,7 +48,14 @@ router.get('/users', async (req, res) => {
   try {
     const { role, status, search, page = 1, limit = 20 } = req.query;
     const query = {};
-    if (role) query.role = role;
+    
+    if (role) {
+      query.role = role;
+    } else {
+      // Only list administrative/staff users in Role Management
+      query.role = { $in: ['agent', 'admin', 'superadmin'] };
+    }
+    
     if (status) query.status = status;
     if (search) query.$or = [
       { name: new RegExp(search, 'i') },
