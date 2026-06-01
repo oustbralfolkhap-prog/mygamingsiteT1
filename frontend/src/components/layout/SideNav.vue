@@ -41,24 +41,39 @@
       </a>
     </nav>
 
-    <!-- Deposit CTA -->
-    <router-link to="/wallet"
-      @click="ui.closeSidebar()"
-      class="mt-auto gold-gradient text-on-primary font-bold py-md rounded-xl text-center uppercase tracking-wider text-sm shadow-gold active:scale-95 transition-transform block">
-      DEPOSIT NOW
-    </router-link>
+    <!-- Deposit & Logout CTA Footer -->
+    <div class="mt-auto flex flex-col gap-sm">
+      <router-link v-if="auth.isLoggedIn" to="/wallet"
+        @click="ui.closeSidebar()"
+        class="gold-gradient text-on-primary font-bold py-md rounded-xl text-center uppercase tracking-wider text-sm shadow-gold active:scale-95 transition-transform block">
+        DEPOSIT NOW
+      </router-link>
+
+      <button v-if="auth.isLoggedIn" @click="handleLogout"
+        class="border border-outline-variant/30 text-on-surface-variant hover:text-error hover:bg-error/5 hover:border-error/30 font-bold py-sm rounded-xl text-center uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-xs">
+        <span class="material-symbols-outlined text-sm font-bold">logout</span>
+        <span>LOGOUT</span>
+      </button>
+    </div>
   </aside>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 
-const route = useRoute()
-const auth  = useAuthStore()
-const ui    = useUiStore()
+const route  = useRoute()
+const router = useRouter()
+const auth   = useAuthStore()
+const ui     = useUiStore()
+
+async function handleLogout() {
+  ui.closeSidebar()
+  await auth.logout()
+  router.push('/login')
+}
 
 const navItems = [
   { to: '/',          icon: 'home',              label: 'Home'      },

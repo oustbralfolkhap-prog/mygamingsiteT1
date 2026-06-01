@@ -47,6 +47,11 @@
             <span class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors">notifications</span>
           </button>
 
+          <!-- Logout Button -->
+          <button @click="handleLogout" class="relative p-1 cursor-pointer animate-fade-in" title="Log Out">
+            <span class="material-symbols-outlined text-on-surface-variant hover:text-error transition-colors">logout</span>
+          </button>
+
           <!-- Avatar (Clickable to open profile edit modal) -->
           <div @click="openProfileModal" class="relative group cursor-pointer active:scale-95 transition-transform" title="Edit Profile">
             <img :src="auth.user?.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown'"
@@ -256,6 +261,11 @@ function openProfileModal() {
   profileForm.value.confirmPassword = ''
   showSecurityFields.value = false
   showProfileModal.value = true
+}
+
+async function handleLogout() {
+  await auth.logout()
+  router.push('/login')
 }
 
 async function saveProfile() {
