@@ -18,17 +18,11 @@ const auth   = useAuthStore()
 
 onMounted(async () => {
   const token  = route.query.token
-  const isNew  = route.query.isNew === 'true'
 
   if (token) {
     auth.setToken(token)
     await auth.fetchMe()
-
-    if (isNew) {
-      router.push('/spin')
-    } else {
-      router.push(route.query.redirect || '/dashboard')
-    }
+    router.push(route.query.redirect || '/')
   } else {
     router.push('/login?error=no_token')
   }
