@@ -28,7 +28,7 @@
         <div class="p-lg md:p-xl space-y-lg">
           
           <div class="text-center" v-if="viewMode === 'login'">
-            <h2 class="font-display font-bold text-2xl text-secondary uppercase tracking-wider mb-sm">Sign In to VIP Lounge</h2>
+            <h2 class="font-display font-bold text-2xl text-secondary uppercase tracking-wider mb-sm">Sign In to Lounge</h2>
             <p class="text-xs text-on-surface-variant">Log in to your elite profile and access your wallet</p>
           </div>
 
@@ -63,7 +63,7 @@
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
                 <span class="material-symbols-outlined text-primary text-3xl">mark_email_unread</span>
               </div>
-              <h2 class="font-display font-bold text-xl text-on-surface">Verify Your VIP Account</h2>
+              <h2 class="font-display font-bold text-xl text-on-surface">Verify Your Account</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
                 We sent a secure One-Time Verification Code (OTP) to:
                 <br /><strong class="text-primary font-mono">{{ emailInput }}</strong>
@@ -108,7 +108,7 @@
             <div v-else-if="viewMode === 'login'" class="space-y-md animate-fade-in">
               <!-- Email Input -->
               <div class="relative">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">VIP EMAIL</label>
+                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">EMAIL</label>
                 <input v-model="emailInput" type="email" placeholder="crown@elite.com" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
               </div>
@@ -154,14 +154,14 @@
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
                 <span class="material-symbols-outlined text-primary text-3xl">lock_reset</span>
               </div>
-              <h2 class="font-display font-bold text-xl text-on-surface">Recover VIP Password</h2>
+              <h2 class="font-display font-bold text-xl text-on-surface">Recover Password</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
-                Enter your registered VIP email address below and we'll send you a 6-digit One-Time reset code.
+                Enter your registered email address below and we'll send you a 6-digit One-Time reset code.
               </p>
 
               <!-- Email Input -->
               <div class="relative text-left pt-sm">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">REGISTERED VIP EMAIL</label>
+                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">REGISTERED EMAIL</label>
                 <input v-model="emailInput" type="email" placeholder="crown@elite.com" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
               </div>
@@ -187,7 +187,7 @@
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
                 <span class="material-symbols-outlined text-primary text-3xl">lock_open</span>
               </div>
-              <h2 class="font-display font-bold text-xl text-on-surface">Set New VIP Password</h2>
+              <h2 class="font-display font-bold text-xl text-on-surface">Set New Password</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
                 We sent a 6-digit verification reset code to:<br />
                 <strong class="text-primary font-mono">{{ emailInput }}</strong>
@@ -226,7 +226,7 @@
               <button type="submit" :disabled="loading || otpInput.trim().length !== 6 || passwordInput.length < 6 || passwordInput !== confirmPasswordInput"
                 class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
-                <span>{{ loading ? 'Updating Password...' : 'Save New VIP Password' }}</span>
+                <span>{{ loading ? 'Updating Password...' : 'Save New Password' }}</span>
               </button>
 
               <!-- Resend code drawer -->
@@ -255,7 +255,7 @@
           <div v-if="viewMode === 'login'" class="text-center pt-md border-t border-outline-variant/10">
             <span class="text-xs text-on-surface-variant mr-xs">New to Lucky Crown?</span>
             <router-link to="/register" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
-              Create VIP Account
+              Create Account
             </router-link>
           </div>
 
@@ -414,7 +414,7 @@ function startResendCooldown() {
 
 async function handleSendForgotOtp() {
   if (!emailInput.value.trim()) {
-    ui.warning('Please enter your VIP email address.')
+    ui.warning('Please enter your email address.')
     return
   }
 

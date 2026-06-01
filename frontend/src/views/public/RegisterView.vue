@@ -28,7 +28,7 @@
         <div class="p-lg md:p-xl space-y-lg">
           
           <div class="text-center">
-            <h2 class="font-display font-bold text-2xl text-secondary uppercase tracking-wider mb-sm">Create VIP Account</h2>
+            <h2 class="font-display font-bold text-2xl text-secondary uppercase tracking-wider mb-sm">Create Account</h2>
             <p class="text-xs text-on-surface-variant">Establish your elite player profile and start winning</p>
           </div>
 
@@ -77,7 +77,7 @@
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
                 <span class="material-symbols-outlined text-primary text-3xl">mark_email_unread</span>
               </div>
-              <h2 class="font-display font-bold text-xl text-on-surface">Verify Your VIP Account</h2>
+              <h2 class="font-display font-bold text-xl text-on-surface">Verify Your Account</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
                 We sent a secure One-Time Verification Code (OTP) to:
                 <br /><strong class="text-primary font-mono">{{ emailInput }}</strong>
@@ -122,14 +122,14 @@
             <div v-else class="space-y-md animate-fade-in">
               <!-- Name Input -->
               <div class="relative">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">VIP NICKNAME</label>
+                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">NICKNAME</label>
                 <input v-model="nameInput" type="text" placeholder="e.g. LuckyJack" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
               </div>
 
               <!-- Email Input -->
               <div class="relative">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">VIP EMAIL</label>
+                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">EMAIL</label>
                 <input v-model="emailInput" type="email" placeholder="crown@elite.com" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
               </div>
@@ -162,7 +162,7 @@
                   class="mt-1 w-4 h-4 rounded border-outline-variant text-primary cursor-pointer" />
                 <label for="register-terms" class="text-[11px] text-on-surface-variant leading-tight cursor-pointer">
                   I accept the <a href="#" class="text-primary hover:underline">Terms of Service</a>
-                  and confirm I am over 21. I agree to receive exclusive VIP bonuses.
+                  and confirm I am over 21. I agree to receive exclusive bonuses.
                 </label>
               </div>
 
@@ -255,7 +255,7 @@ async function registerEmail() {
     return
   }
   if (!nameInput.value.trim()) {
-    ui.warning('Please choose a VIP nickname.')
+    ui.warning('Please choose a nickname.')
     return
   }
   if (!emailInput.value.trim() || !passwordInput.value) {
