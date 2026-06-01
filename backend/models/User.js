@@ -4,6 +4,10 @@ const userSchema = new mongoose.Schema({
   googleId: { type: String, sparse: true },
   name: { type: String, required: true },
   email: { type: String, required: true, unique: true, lowercase: true },
+  password: { type: String },
+  isEmailVerified: { type: Boolean, default: false },
+  emailOtp: { type: String },
+  emailOtpExpires: { type: Date },
   avatar: { type: String, default: '' },
   authProvider: { type: String, enum: ['google', 'email'], default: 'google' },
   role: { type: String, enum: ['user', 'agent', 'admin', 'superadmin'], default: 'user' },
@@ -57,5 +61,29 @@ userSchema.pre('save', function (next) {
   }
   next();
 });
+
+// Pre-save hook to securely hash passwords via bcryptjs
+const bcrypt = require('bcryptjs');
+userSchema.pre('save', async function (next) {
+  if (this.isModified('password') && this.password) {
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+  }
+  next();
+});
+
+// Verify credentials
+userSchema.methods.matchPassword = async function (enteredPassword) {
+  if (!this.password) return false;
+  return await bcrypt.compare(enteredPassword, this.password);
+};
+
+// Generate a random 6-digit numeric OTP
+userSchema.methods.generateEmailOtp = function () {
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  this.emailOtp = otp;
+  this.emailOtpExpires = Date.now() + 15 * 60 * 1000; // 15-minute validity window
+  return otp;
+};
 
 module.exports = mongoose.model('User', userSchema);

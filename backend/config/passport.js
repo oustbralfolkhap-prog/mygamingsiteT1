@@ -25,6 +25,7 @@ passport.use(new GoogleStrategy({
       email: profile.emails[0].value,
       avatar: profile.photos[0]?.value || '',
       authProvider: 'google',
+      isEmailVerified: true, // Google accounts are verified by default
       role: 'user',
       isNewUser: true
     });

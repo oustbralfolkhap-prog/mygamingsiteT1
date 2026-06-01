@@ -3,6 +3,8 @@ const passport = require('passport');
 const jwt = require('jsonwebtoken');
 const { protect } = require('../middleware/auth');
 const { AuditLog } = require('../models/index');
+const User = require('../models/User');
+const nodemailer = require('nodemailer');
 const router = express.Router();
 
 const generateToken = (userId) => {
@@ -10,6 +12,279 @@ const generateToken = (userId) => {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d'
   });
 };
+
+// ─── Professional Nodemailer OTP Service Transporter ──────────────────────────
+async function sendOtpEmail(email, otp) {
+  // Always log the OTP to the console first for frictionless local development and testing!
+  console.log('\n==================================================');
+  console.log(`👑 [OTP SERVICE] VERIFICATION CODE FOR ${email.toUpperCase()}: ${otp}`);
+  console.log('==================================================\n');
+
+  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    console.log('ℹ️ [OTP SERVICE] SMTP credentials not set in .env. Skipping real email delivery.');
+    return;
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT || '587'),
+      secure: process.env.SMTP_PORT === '465',
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
+      }
+    });
+
+    const mailOptions = {
+      from: process.env.SMTP_FROM || `"Lucky Crown VIP Lounge" <${process.env.SMTP_USER}>`,
+      to: email,
+      subject: `👑 Verify Your Lucky Crown VIP Account — Code: ${otp}`,
+      html: `
+        <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 28px; border-radius: 16px; border: 1px solid #ffd700; max-width: 500px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
+          <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">LUCKY CROWN</h2>
+          <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Elite Nightlife Gaming</p>
+          <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
+            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Welcome to the elite inner circle, VIP.</p>
+            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Please use the secure One-Time Password (OTP) below to verify your email and activate your account:</p>
+            <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
+              <span style="font-family: monospace; font-size: 36px; font-weight: bold; color: #ffd700; letter-spacing: 6px;">${otp}</span>
+            </div>
+            <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes. If you did not request this, you can safely ignore this email.</p>
+          </div>
+          <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
+            <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Lucky Crown VIP Lounge</p>
+          </div>
+        </div>
+      `
+    };
+
+    await transporter.sendMail(mailOptions);
+    console.log(`✉️ [OTP SERVICE] Real verification email successfully sent to ${email}`);
+  } catch (error) {
+    console.error('❌ [OTP SERVICE] SMTP email delivery failed:', error.message);
+  }
+}
+
+// ─── Register with Email & Password ──────────────────────────────────────────
+router.post('/register', async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: 'Nickname is required.' });
+    }
+    if (!email || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Email address is required.' });
+    }
+    if (!password || password.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+    }
+
+    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    if (existingUser) {
+      return res.status(400).json({ success: false, message: 'An account with this email address already exists.' });
+    }
+
+    // Create the unverified user
+    const user = new User({
+      name: name.trim(),
+      email: email.toLowerCase(),
+      password, // hashed dynamically in User.js pre-save hook
+      authProvider: 'email',
+      isEmailVerified: false
+    });
+
+    const otp = user.generateEmailOtp();
+    await user.save();
+
+    // Send/Print OTP
+    await sendOtpEmail(user.email, otp);
+
+    await AuditLog.create({
+      actorId: user._id,
+      actorEmail: user.email,
+      action: 'USER_REGISTER_PENDING',
+      entityType: 'User',
+      entityId: user._id,
+      metadata: { email: user.email },
+      status: 'success'
+    });
+
+    res.status(201).json({
+      success: true,
+      pendingVerification: true,
+      email: user.email,
+      message: 'Verification code sent to your email.'
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Verify OTP ──────────────────────────────────────────────────────────────
+router.post('/verify-otp', async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+      return res.status(400).json({ success: false, message: 'Email and verification code are required.' });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found.' });
+    }
+
+    if (user.isEmailVerified) {
+      return res.status(400).json({ success: false, message: 'This account has already been verified.' });
+    }
+
+    if (!user.emailOtp || user.emailOtp !== otp.trim()) {
+      return res.status(400).json({ success: false, message: 'Invalid verification code.' });
+    }
+
+    if (user.emailOtpExpires < Date.now()) {
+      return res.status(400).json({ success: false, message: 'Verification code has expired. Please request a new one.' });
+    }
+
+    // Verify user and clear OTP fields
+    user.isEmailVerified = true;
+    user.emailOtp = undefined;
+    user.emailOtpExpires = undefined;
+    await user.save();
+
+    const token = generateToken(user._id);
+
+    await AuditLog.create({
+      actorId: user._id,
+      actorEmail: user.email,
+      action: 'USER_REGISTER_VERIFIED',
+      entityType: 'User',
+      entityId: user._id,
+      status: 'success'
+    });
+
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar,
+        role: user.role,
+        vipTier: user.vipTier,
+        depositBalance: user.depositBalance,
+        freeplayBalance: user.freeplayBalance
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Resend OTP ──────────────────────────────────────────────────────────────
+router.post('/resend-otp', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ success: false, message: 'Email address is required.' });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found.' });
+    }
+
+    if (user.isEmailVerified) {
+      return res.status(400).json({ success: false, message: 'This account has already been verified.' });
+    }
+
+    const otp = user.generateEmailOtp();
+    await user.save();
+
+    // Send/Print OTP
+    await sendOtpEmail(user.email, otp);
+
+    res.json({ success: true, message: 'A new verification code has been sent.' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Login with Email & Password ─────────────────────────────────────────────
+router.post('/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ success: false, message: 'Email and password are required.' });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    if (!user) {
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    }
+
+    // Google-only signups who do not have a password configured yet
+    if (!user.password) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'This account signs in with Google. Please use Google Login, or upgrade your password in settings.' 
+      });
+    }
+
+    const isMatch = await user.matchPassword(password);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    }
+
+    // Enforce Rule: If email is not verified yet, block login and redirect to verify OTP!
+    if (!user.isEmailVerified) {
+      const otp = user.generateEmailOtp();
+      await user.save();
+      await sendOtpEmail(user.email, otp);
+
+      return res.status(200).json({
+        success: false,
+        pendingVerification: true,
+        email: user.email,
+        message: 'Please verify your email before logging in. A code was sent.'
+      });
+    }
+
+    const token = generateToken(user._id);
+
+    await AuditLog.create({
+      actorId: user._id,
+      actorEmail: user.email,
+      action: 'USER_LOGIN',
+      entityType: 'User',
+      entityId: user._id,
+      metadata: { provider: 'email' },
+      status: 'success'
+    });
+
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar,
+        role: user.role,
+        vipTier: user.vipTier,
+        depositBalance: user.depositBalance,
+        freeplayBalance: user.freeplayBalance
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
 
 // ─── Google OAuth ─────────────────────────────────────────────────────────────
 router.get('/google', (req, res, next) => {

@@ -15,7 +15,7 @@ router.get('/profile', protect, async (req, res) => {
 
 router.patch('/profile', protect, async (req, res) => {
   try {
-    const { name, avatar } = req.body;
+    const { name, avatar, password } = req.body;
     const user = await User.findById(req.user._id);
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found.' });
@@ -23,6 +23,13 @@ router.patch('/profile', protect, async (req, res) => {
 
     if (name !== undefined) user.name = name;
     if (avatar !== undefined) user.avatar = avatar;
+    
+    if (password !== undefined && password.trim()) {
+      if (password.length < 6) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+      }
+      user.password = password;
+    }
 
     await user.save();
 

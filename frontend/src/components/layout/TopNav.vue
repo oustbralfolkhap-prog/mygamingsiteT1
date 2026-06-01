@@ -127,6 +127,40 @@
               <input v-model="profileForm.avatar" placeholder="https://example.com/avatar.jpg" 
                 class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-sm text-xs text-on-surface outline-none focus:border-primary transition-all font-mono" />
             </div>
+
+            <!-- Collapsible Security Settings -->
+            <div class="border-t border-outline-variant/20 pt-md space-y-sm">
+              <button @click="showSecurityFields = !showSecurityFields" type="button"
+                class="flex items-center justify-between w-full text-left text-xs font-bold text-on-surface-variant uppercase tracking-wider bg-transparent border-none cursor-pointer hover:text-white transition-colors">
+                <span class="flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-sm text-primary">security</span>
+                  Manage Security Credentials
+                </span>
+                <span class="material-symbols-outlined text-base">
+                  {{ showSecurityFields ? 'expand_less' : 'expand_more' }}
+                </span>
+              </button>
+
+              <div v-if="showSecurityFields" class="space-y-sm pt-xs animate-fade-in">
+                <p class="text-[10px] text-on-surface-variant/80 italic leading-relaxed">
+                  🔒 Set or change your account password to enable direct Email & Password sign-in.
+                </p>
+                <div class="space-y-xs">
+                  <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">New Password</label>
+                  <input v-model="profileForm.password" type="password" placeholder="Min. 6 characters" 
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-sm text-xs text-on-surface outline-none focus:border-primary transition-all font-mono" />
+                </div>
+                <div class="space-y-xs">
+                  <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Confirm Password</label>
+                  <input v-model="profileForm.confirmPassword" type="password" placeholder="Confirm your password" 
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-sm text-xs text-on-surface outline-none focus:border-primary transition-all font-mono" />
+                  <p v-if="profileForm.password && profileForm.confirmPassword && profileForm.password !== profileForm.confirmPassword" 
+                    class="text-[9px] text-error font-semibold">
+                    ⚠️ Passwords do not match
+                  </p>
+                </div>
+              </div>
+            </div>
             
             <!-- Save Button -->
             <button @click="saveProfile" :disabled="saving"
@@ -156,10 +190,13 @@ const route = useRoute()
 const showProfileModal = ref(false)
 const saving = ref(false)
 const avatarFileInput = ref(null)
+const showSecurityFields = ref(false)
 
 const profileForm = ref({
   name: '',
-  avatar: ''
+  avatar: '',
+  password: '',
+  confirmPassword: ''
 })
 
 function triggerAvatarFileInput() {
@@ -215,6 +252,9 @@ function loginGoogle() {
 function openProfileModal() {
   profileForm.value.name = auth.user?.name || ''
   profileForm.value.avatar = auth.user?.avatar || ''
+  profileForm.value.password = ''
+  profileForm.value.confirmPassword = ''
+  showSecurityFields.value = false
   showProfileModal.value = true
 }
 
@@ -222,10 +262,26 @@ async function saveProfile() {
   if (!profileForm.value.name.trim()) { ui.warning('Name/Nickname cannot be empty'); return }
   saving.value = true
   try {
-    await api.patch('/users/profile', {
+    const payload = {
       name: profileForm.value.name,
       avatar: profileForm.value.avatar
-    })
+    }
+
+    if (showSecurityFields.value && profileForm.value.password.trim()) {
+      if (profileForm.value.password.length < 6) {
+        ui.warning('Password must be at least 6 characters.')
+        saving.value = false
+        return
+      }
+      if (profileForm.value.password !== profileForm.value.confirmPassword) {
+        ui.warning('Passwords do not match.')
+        saving.value = false
+        return
+      }
+      payload.password = profileForm.value.password
+    }
+
+    await api.patch('/users/profile', payload)
     await auth.fetchMe() // refresh central state
     showProfileModal.value = false
     ui.success('VIP profile updated successfully!')
