@@ -171,6 +171,10 @@
                   </label>
                 </div>
               </div>
+              <div>
+                <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Initial Password (Optional)</label>
+                <input v-model="newUser.password" type="password" class="input-field" placeholder="Min. 6 characters for direct credentials login" />
+              </div>
               <button
                 @click="createUser"
                 :disabled="creatingUser"
@@ -198,7 +202,7 @@ const ui = useUiStore()
 
 const showCreateModal = ref(false)
 const selectedRole    = ref('superadmin')
-const newUser = ref({ name: '', email: '', role: 'agent' })
+const newUser = ref({ name: '', email: '', role: 'agent', password: '' })
 const admins = ref([])
 const creatingUser = ref(false)
 
@@ -232,7 +236,7 @@ async function createUser() {
   try {
     await api.post('/admin/users', newUser.value)
     showCreateModal.value = false
-    newUser.value = { name: '', email: '', role: 'agent' }
+    newUser.value = { name: '', email: '', role: 'agent', password: '' }
     await fetchAdmins()
     ui.success('User created successfully!')
   } catch (e) {

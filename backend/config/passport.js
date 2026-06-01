@@ -8,7 +8,7 @@ passport.use(new GoogleStrategy({
   callbackURL: process.env.GOOGLE_CALLBACK_URL
 }, async (accessToken, refreshToken, profile, done) => {
   try {
-    // Check if user already exists
+    // Check if user already exists by googleId
     let user = await User.findOne({ googleId: profile.id });
 
     if (user) {
@@ -18,11 +18,28 @@ passport.use(new GoogleStrategy({
       return done(null, user);
     }
 
-    // Create new user
+    // Check if user already exists by email (pre-created by superadmin)
+    const email = profile.emails[0].value.toLowerCase();
+    user = await User.findOne({ email });
+
+    if (user) {
+      // Bind Google account to pre-created user
+      user.googleId = profile.id;
+      user.authProvider = 'google';
+      user.isEmailVerified = true;
+      user.lastLogin = new Date();
+      if (!user.avatar || user.avatar.startsWith('https://lh3.googleusercontent.com')) {
+        user.avatar = profile.photos[0]?.value || '';
+      }
+      await user.save();
+      return done(null, user);
+    }
+
+    // Create new customer
     user = await User.create({
       googleId: profile.id,
       name: profile.displayName,
-      email: profile.emails[0].value,
+      email: email,
       avatar: profile.photos[0]?.value || '',
       authProvider: 'google',
       isEmailVerified: true, // Google accounts are verified by default

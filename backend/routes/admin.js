@@ -71,19 +71,26 @@ router.get('/users', async (req, res) => {
 // ─── Create Admin User ────────────────────────────────────────────────────────
 router.post('/users', requireRole('superadmin'), async (req, res) => {
   try {
-    const { name, email, role } = req.body;
+    const { name, email, role, password } = req.body;
 
     // Prevent creating superadmin unless caller is superadmin
     if (role === 'superadmin' && req.user.role !== 'superadmin') {
       return res.status(403).json({ success: false, message: 'Cannot create superadmin' });
     }
 
-    const existing = await User.findOne({ email });
+    const existing = await User.findOne({ email: email.toLowerCase() });
     if (existing) {
       return res.status(400).json({ success: false, message: 'User already exists' });
     }
 
-    const user = await User.create({ name, email, role, authProvider: 'email' });
+    const user = await User.create({
+      name: name.trim(),
+      email: email.toLowerCase(),
+      role,
+      password,
+      authProvider: 'email',
+      isEmailVerified: true // Pre-verified since created by Super Admin
+    });
 
     await AuditLog.create({
       actorId: req.user._id,
