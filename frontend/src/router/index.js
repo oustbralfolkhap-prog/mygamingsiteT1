@@ -22,6 +22,15 @@ const routes = [
     }
   },
   { 
+    path: '/register',    
+    name: 'Register',      
+    component: () => import('@/views/public/RegisterView.vue'),
+    meta: { 
+      title: 'Sign Up — Lucky Crown VIP Member Registration', 
+      description: 'Create your elite VIP player profile securely. Sign up via Google or email and get 50 free daily spins.' 
+    }
+  },
+  { 
     path: '/games',    
     name: 'Games',      
     component: () => import('@/views/public/GamesView.vue'),
