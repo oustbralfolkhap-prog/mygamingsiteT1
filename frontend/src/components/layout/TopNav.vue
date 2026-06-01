@@ -64,10 +64,10 @@
         </template>
 
         <template v-else>
-          <button @click="loginGoogle"
-            class="gold-gradient text-on-primary px-lg py-sm rounded-lg font-bold text-xs uppercase active:scale-95 transition-transform cursor-pointer">
+          <router-link to="/login"
+            class="gold-gradient text-on-primary px-lg py-sm rounded-lg font-bold text-xs uppercase active:scale-95 transition-transform cursor-pointer no-underline">
             SIGN IN
-          </button>
+          </router-link>
         </template>
       </div>
     </div>
