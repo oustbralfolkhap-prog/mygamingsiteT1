@@ -83,25 +83,37 @@ router.get('/google/callback',
 
 // ─── Get Current User ─────────────────────────────────────────────────────────
 router.get('/me', protect, async (req, res) => {
-  res.json({
-    success: true,
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      avatar: req.user.avatar,
-      role: req.user.role,
-      vipTier: req.user.vipTier,
-      vipPoints: req.user.vipPoints,
-      depositBalance: req.user.depositBalance,
-      freeplayBalance: req.user.freeplayBalance,
-      dailySpinsUsed: req.user.dailySpinsUsed,
-      dailySpinsTotal: req.user.dailySpinsTotal,
-      spinStreak: req.user.spinStreak,
-      isNewUser: req.user.isNewUser,
-      createdAt: req.user.createdAt
+  try {
+    // Generate/Correct Gravatar fallback if avatar is not set or Google avatar is expired
+    if (!req.user.avatar || !req.user.avatar.trim() || req.user.avatar.startsWith('https://lh3.googleusercontent.com')) {
+      const crypto = require('crypto');
+      const md5Hash = crypto.createHash('md5').update(req.user.email.trim().toLowerCase()).digest('hex');
+      req.user.avatar = `https://www.gravatar.com/avatar/${md5Hash}?d=identicon&s=200`;
+      await req.user.save();
     }
-  });
+
+    res.json({
+      success: true,
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        avatar: req.user.avatar,
+        role: req.user.role,
+        vipTier: req.user.vipTier,
+        vipPoints: req.user.vipPoints,
+        depositBalance: req.user.depositBalance,
+        freeplayBalance: req.user.freeplayBalance,
+        dailySpinsUsed: req.user.dailySpinsUsed,
+        dailySpinsTotal: req.user.dailySpinsTotal,
+        spinStreak: req.user.spinStreak,
+        isNewUser: req.user.isNewUser,
+        createdAt: req.user.createdAt
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 });
 
 // ─── Logout ───────────────────────────────────────────────────────────────────

@@ -87,17 +87,19 @@
           
           <!-- Modal Body -->
           <div class="p-lg space-y-lg">
-            <!-- Current Avatar Preview -->
+            <!-- Current Avatar Preview (Clickable to Upload) -->
             <div class="flex flex-col items-center gap-md">
-              <div class="relative">
+              <div @click="triggerAvatarFileInput" class="relative group cursor-pointer hover:scale-105 active:scale-95 transition-all" title="Upload custom profile picture">
                 <img :src="profileForm.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown'"
                   alt="Profile Preview"
-                  class="w-24 h-24 rounded-full border-4 border-primary object-cover shadow-gold" />
-                <div class="absolute bottom-0 right-0 bg-primary text-on-primary p-1 rounded-full border-2 border-background shadow">
+                  class="w-24 h-24 rounded-full border-4 border-primary group-hover:border-secondary object-cover shadow-gold transition-colors" />
+                <div class="absolute bottom-0 right-0 bg-primary text-on-primary p-1 rounded-full border-2 border-background shadow group-hover:bg-secondary group-hover:text-primary transition-colors">
                   <span class="material-symbols-outlined text-sm">photo_camera</span>
                 </div>
+                <input type="file" ref="avatarFileInput" class="hidden" accept="image/*" @change="onAvatarFileSelected" />
               </div>
               <p class="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">VIP Avatar Profile Picture</p>
+              <p class="text-[10px] text-on-surface-variant/85 italic -mt-xs">💡 Click the photo or icon above to upload a picture from your device</p>
             </div>
             
             <!-- Nickname Input -->
@@ -153,11 +155,32 @@ const route = useRoute()
 
 const showProfileModal = ref(false)
 const saving = ref(false)
+const avatarFileInput = ref(null)
 
 const profileForm = ref({
   name: '',
   avatar: ''
 })
+
+function triggerAvatarFileInput() {
+  if (avatarFileInput.value) {
+    avatarFileInput.value.click()
+  }
+}
+
+function onAvatarFileSelected(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  if (file.size > 2 * 1024 * 1024) {
+    ui.error('Image must be less than 2MB')
+    return
+  }
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    profileForm.value.avatar = e.target.result // base64 representation
+  }
+  reader.readAsDataURL(file)
+}
 
 const navLinks = [
   { to: '/',      label: 'Home'       },

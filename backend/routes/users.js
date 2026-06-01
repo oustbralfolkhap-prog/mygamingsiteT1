@@ -16,12 +16,20 @@ router.get('/profile', protect, async (req, res) => {
 router.patch('/profile', protect, async (req, res) => {
   try {
     const { name, avatar } = req.body;
-    const updateData = {};
-    if (name !== undefined) updateData.name = name;
-    if (avatar !== undefined) updateData.avatar = avatar;
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
 
-    const user = await User.findByIdAndUpdate(req.user._id, updateData, { new: true }).select('-password');
-    res.json({ success: true, data: user });
+    if (name !== undefined) user.name = name;
+    if (avatar !== undefined) user.avatar = avatar;
+
+    await user.save();
+
+    const userObj = user.toObject();
+    delete userObj.password;
+
+    res.json({ success: true, data: userObj });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

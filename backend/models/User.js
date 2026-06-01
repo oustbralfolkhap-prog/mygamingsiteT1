@@ -48,4 +48,14 @@ userSchema.methods.getSpinsLeft = function () {
   return 5;
 };
 
+// Central pre-save hook to enforce permanent Gravatar URL fallback based on email
+const crypto = require('crypto');
+userSchema.pre('save', function (next) {
+  if (!this.avatar || !this.avatar.trim() || this.avatar.startsWith('https://lh3.googleusercontent.com')) {
+    const md5Hash = crypto.createHash('md5').update(this.email.trim().toLowerCase()).digest('hex');
+    this.avatar = `https://www.gravatar.com/avatar/${md5Hash}?d=identicon&s=200`;
+  }
+  next();
+});
+
 module.exports = mongoose.model('User', userSchema);
