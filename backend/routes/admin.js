@@ -157,7 +157,6 @@ router.post('/credentials', async (req, res) => {
       gameDisplayName, 
       gameId, 
       loginUsername, 
-      loginPassword, 
       apiBaseUrl, 
       webLink: webLink || '', 
       androidLink: androidLink || '', 
@@ -165,6 +164,10 @@ router.post('/credentials', async (req, res) => {
       updatedBy: req.user._id, 
       status: 'active' 
     };
+
+    if (loginPassword && loginPassword.trim() !== '') {
+      updateFields.loginPassword = loginPassword;
+    }
 
     if (token !== undefined) {
       updateFields.token = token;

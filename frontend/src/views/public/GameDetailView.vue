@@ -153,6 +153,14 @@
                       <span class="font-mono text-xs font-semibold text-[#8b9bb4]">{{ myAccount.externalId }}</span>
                     </div>
                   </div>
+
+                  <!-- Reset password button inside credentials card -->
+                  <div class="mt-sm mb-xs">
+                    <button @click="openResetPasswordModal" class="w-full bg-surface-container border border-outline-variant/30 hover:border-primary/50 hover:text-primary text-on-surface text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95 border-0">
+                      <span class="material-symbols-outlined text-sm text-[#ff9b26]">lock_reset</span>
+                      <span>RESET GAME PASSWORD</span>
+                    </button>
+                  </div>
                   
                   <div class="p-2 bg-[#2d1a0a]/35 border border-[#4d3215]/30 rounded-lg text-left">
                     <p class="text-[10px] text-[#ffba75] leading-relaxed">
@@ -678,6 +686,55 @@
         </div>
       </Transition>
     </Teleport>
+
+    <!-- Reset Password Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showResetPasswordModal" @click.self="showResetPasswordModal = false"
+          class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-md p-md">
+          <div class="glass w-full max-w-md rounded-2xl overflow-hidden border border-primary/20">
+            <div class="px-lg py-md border-b border-outline-variant/30 flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-xl">Reset Game Password</h3>
+              <button @click="showResetPasswordModal = false" class="bg-transparent border-0 cursor-pointer">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <div class="p-lg space-y-md">
+              <p class="text-xs text-on-surface-variant leading-relaxed">
+                Update your login password on the external slot game server. Please make sure the password is at least 6 characters.
+              </p>
+              
+              <div class="space-y-xs">
+                <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">New Password</label>
+                <div class="relative">
+                  <input v-model="resetPasswordForm.newPassword" :type="resetPasswordVisible ? 'text' : 'password'" placeholder="Enter new password (min. 6 chars)" class="input-field w-full pr-10" />
+                  <button @click="resetPasswordVisible = !resetPasswordVisible" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors bg-transparent border-0 cursor-pointer">
+                    <span class="material-symbols-outlined text-sm">{{ resetPasswordVisible ? 'visibility_off' : 'visibility' }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-xs">
+                <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Confirm Password</label>
+                <div class="relative">
+                  <input v-model="resetPasswordForm.confirmPassword" :type="resetPasswordVisible ? 'text' : 'password'" placeholder="Confirm new password" class="input-field w-full pr-10" />
+                </div>
+                <p v-if="resetPasswordError" class="text-xs text-error mt-1">⚠️ {{ resetPasswordError }}</p>
+              </div>
+
+              <button
+                @click="handleResetPassword"
+                :disabled="submittingReset || !!resetPasswordError || !resetPasswordForm.newPassword"
+                class="w-full btn-primary flex items-center justify-center gap-2 mt-md"
+              >
+                <LoadingSpinner v-if="submittingReset" size="sm" color="#ffffff" />
+                <span>{{ submittingReset ? 'UPDATING PASSWORD...' : 'RESET PASSWORD' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
     <AppFooter />
   </div>
 </template>
@@ -898,7 +955,14 @@ async function createAccount() {
     await syncLiveBalance()
   } catch (e) {
     const errMsg = e.response?.data?.message || 'Failed to create account'
-    if (errMsg.includes('login name have used')) {
+    const lowerMsg = errMsg.toLowerCase()
+    if (
+      lowerMsg.includes('login name have used') ||
+      lowerMsg.includes('code: 20') ||
+      lowerMsg.includes('already exists') ||
+      lowerMsg.includes('already taken') ||
+      lowerMsg.includes('unknownerrorcode')
+    ) {
       usernameError.value = 'Username already taken, please use a different one.'
       ui.error('Username already taken. Please try a different one.')
     } else {
@@ -965,6 +1029,46 @@ async function handleWithdraw() {
     ui.error(e.response?.data?.message || 'Failed to withdraw score')
   } finally {
     submittingWithdraw.value = false
+  }
+}
+
+// Reset Game Account Password
+const showResetPasswordModal = ref(false)
+const resetPasswordVisible = ref(false)
+const submittingReset = ref(false)
+const resetPasswordForm = ref({ newPassword: '', confirmPassword: '' })
+
+const resetPasswordError = computed(() => {
+  if (!resetPasswordForm.value.newPassword) return null
+  if (resetPasswordForm.value.newPassword.length < 6) return 'Password must be at least 6 characters.'
+  if (resetPasswordForm.value.newPassword !== resetPasswordForm.value.confirmPassword) {
+    return 'Passwords do not match.'
+  }
+  return null
+})
+
+function openResetPasswordModal() {
+  resetPasswordForm.value = { newPassword: '', confirmPassword: '' }
+  resetPasswordVisible.value = false
+  showResetPasswordModal.value = true
+}
+
+async function handleResetPassword() {
+  if (resetPasswordError.value) return
+  submittingReset.value = true
+  try {
+    const { data } = await api.post(`/games/accounts/${myAccount.value._id}/reset-password`, {
+      newPassword: resetPasswordForm.value.newPassword
+    })
+    if (data.success) {
+      myAccount.value.password = resetPasswordForm.value.newPassword
+      showResetPasswordModal.value = false
+      ui.success('Game account password reset successfully!')
+    }
+  } catch (err) {
+    ui.error(err.response?.data?.message || 'Failed to reset password')
+  } finally {
+    submittingReset.value = false
   }
 }
 </script>

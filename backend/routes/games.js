@@ -67,7 +67,7 @@ router.get('/accounts/my', protect, async (req, res) => {
   try {
     const accounts = await GameAccount.find({ userId: req.user._id, status: { $ne: 'closed' } });
     for (let acc of accounts) {
-      if (acc.gameName === 'game_vault' || acc.gameName === 'vegas_sweep') {
+      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(acc.gameName)) {
         try {
           const liveDetails = await GameOrchestrator.fetchExternalUserDetails(acc.gameName, acc.username, acc);
           acc.externalId = liveDetails.user_id;
@@ -99,6 +99,7 @@ router.post('/accounts', protect, async (req, res) => {
 
     let finalUsername = username;
     let finalPassword = password;
+    let finalExternalId = null;
 
     if (autoGenerate) {
       // 1. Generate strong secure random password
@@ -123,10 +124,16 @@ router.post('/accounts', protect, async (req, res) => {
         const cleanedName = rawName.split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
         const nameBase = cleanedName.slice(0, 5) || 'play';
         const randNum = Math.floor(100 + Math.random() * 900); // 3 digit number (100-999)
-        const suffix = gameName === 'vegas_sweep' ? 'vs' : (gameName === 'game_vault' ? 'gv' : 'acc');
+        const suffix = gameName === 'vegas_sweep' 
+          ? 'vs' 
+          : (gameName === 'game_vault' 
+            ? 'gv' 
+            : (gameName === 'juwa' 
+              ? 'jw' 
+              : (gameName === 'juwa_2' ? 'jw2' : 'acc')));
         finalUsername = `${nameBase}${randNum}${suffix}`;
 
-        if (gameName === 'game_vault' || gameName === 'vegas_sweep') {
+        if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
           try {
             const externalAcc = await GameOrchestrator.createExternalAccount(
               gameName,
@@ -136,11 +143,12 @@ router.post('/accounts', protect, async (req, res) => {
             );
             finalUsername = externalAcc.username;
             finalPassword = externalAcc.password;
+            finalExternalId = externalAcc.externalId || null;
             success = true;
           } catch (err) {
             lastError = err;
-            // Retry if the error indicates duplicate username ("login name have used")
-            if (err.message.includes('login name have used')) {
+            // Retry if the error indicates duplicate username
+            if (err.message.includes('login name have used') || err.message.includes('code: 20') || err.message.includes('already exists') || err.message.includes('unKnownErrorCode')) {
               console.log(`[GameAccount] Username conflict for ${finalUsername}, retrying... (Attempt ${attempts}/${maxAttempts})`);
               continue;
             } else {
@@ -170,7 +178,7 @@ router.post('/accounts', protect, async (req, res) => {
         return res.status(400).json({ success: false, message: 'Username and password are required for manual setup.' });
       }
 
-      if (gameName === 'game_vault' || gameName === 'vegas_sweep') {
+      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
         try {
           const externalAcc = await GameOrchestrator.createExternalAccount(
             gameName,
@@ -180,8 +188,19 @@ router.post('/accounts', protect, async (req, res) => {
           );
           finalUsername = externalAcc.username;
           finalPassword = externalAcc.password;
+          finalExternalId = externalAcc.externalId || null;
         } catch (err) {
-          return res.status(400).json({ success: false, message: err.message });
+          let errorMsg = err.message;
+          if (
+            err.message.includes('login name have used') ||
+            err.message.includes('code: 20') ||
+            err.message.includes('already exists') ||
+            err.message.includes('unKnownErrorCode') ||
+            err.message.includes('already taken')
+          ) {
+            errorMsg = 'Username already exists. Please choose a different username.';
+          }
+          return res.status(400).json({ success: false, message: errorMsg });
         }
       }
     }
@@ -193,6 +212,7 @@ router.post('/accounts', protect, async (req, res) => {
       username: finalUsername,
       nickname: nickname || finalUsername,
       password: finalPassword,
+      externalId: finalExternalId,
       notes
     });
 
@@ -218,7 +238,7 @@ router.get('/accounts/:id', protect, async (req, res) => {
     const account = await GameAccount.findOne({ _id: req.params.id, userId: req.user._id });
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
-    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(account.gameName)) {
       try {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
@@ -233,6 +253,59 @@ router.get('/accounts/:id', protect, async (req, res) => {
       .sort({ createdAt: -1 }).limit(20);
 
     res.json({ success: true, data: { account, transactions } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Reset Game Password ──────────────────────────────────────────────────────
+router.post('/accounts/:id/reset-password', protect, async (req, res) => {
+  try {
+    const { newPassword } = req.body;
+    if (!newPassword || newPassword.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+    }
+
+    const account = await GameAccount.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!account) return res.status(404).json({ success: false, message: 'Game account not found.' });
+
+    // Sync to external API if active integration
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(account.gameName)) {
+      if (!account.externalId) {
+        try {
+          const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
+          account.externalId = liveDetails.user_id;
+        } catch (e) {
+          console.warn(`[GameAccount] Failed to resolve external user_id before password reset:`, e.message);
+        }
+      }
+
+      if (account.externalId) {
+        await GameOrchestrator.resetExternalPassword(
+          account.gameName,
+          account.externalId,
+          account.username,
+          newPassword
+        );
+      } else {
+        console.warn(`[GameAccount] External ID not resolved, resetting password locally only.`);
+      }
+    }
+
+    account.password = newPassword;
+    await account.save();
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'RESET_GAME_PASSWORD',
+      entityType: 'GameAccount',
+      entityId: account._id,
+      metadata: { gameName: account.gameName, username: account.username },
+      status: 'success'
+    });
+
+    res.json({ success: true, message: 'Game password reset successfully.', data: account });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -262,7 +335,7 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
     // Sync live balance first
-    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(account.gameName)) {
       try {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
@@ -298,7 +371,7 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
     }
 
     // Call game external API recharge
-    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(account.gameName)) {
       if (!account.externalId) {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
@@ -349,7 +422,7 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
     // Sync live balance first
-    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(account.gameName)) {
       try {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
@@ -388,7 +461,7 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
     }
 
     // Call game external API redeem
-    if (account.gameName === 'game_vault' || account.gameName === 'vegas_sweep') {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(account.gameName)) {
       if (!account.externalId) {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
