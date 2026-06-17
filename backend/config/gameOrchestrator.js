@@ -209,7 +209,7 @@ class GameOrchestrator {
           }
 
           let errorMsg = resData.message || resData.msg || `Egame registration failed with code: ${resData.code}`;
-          if (resData.code === 20 || errorMsg.includes("exists") || errorMsg.includes("used")) {
+          if (resData.code === 8 || resData.code === 20 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用")) {
             errorMsg = `Username already exists on the Egame server.`;
           }
           throw new Error(`${errorMsg} (code: ${resData.code})`);
@@ -848,7 +848,7 @@ class GameOrchestrator {
     if (gameName === 'egame') {
       const token = await this.getValidToken(credential);
       const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
-      const url = `${baseUrl}/api/account/savePlayer`;
+      const url = `${baseUrl}/api/account/updatePlayer`;
       const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
 
       const playerAccount = externalId || username;
@@ -861,7 +861,11 @@ class GameOrchestrator {
         const payload = {
           account: playerAccount,
           pwd: newPassword,
-          score: "0",
+          name: "",
+          phone: "",
+          remark: "",
+          tel_area_code: "",
+          bind_name: "",
           token: token,
           stime: stime
         };

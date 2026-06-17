@@ -102,13 +102,31 @@ router.post('/accounts', protect, async (req, res) => {
     let finalExternalId = null;
 
     if (autoGenerate) {
-      // 1. Generate strong secure random password
-      const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-      let generatedPass = '';
-      for (let i = 0; i < 10; i++) {
-        generatedPass += chars.charAt(Math.floor(Math.random() * chars.length));
+      if (gameName === 'egame') {
+        // Egame password rules: 6-16 chars, mix of letters/numbers, allowed special characters
+        const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const numbers = '0123456789';
+        const specials = '!@#$%^/.,()';
+        const allChars = letters + numbers + specials;
+        
+        let pwd = '';
+        pwd += letters.charAt(Math.floor(Math.random() * letters.length));
+        pwd += numbers.charAt(Math.floor(Math.random() * numbers.length));
+        pwd += specials.charAt(Math.floor(Math.random() * specials.length));
+        for (let i = 3; i < 10; i++) {
+          pwd += allChars.charAt(Math.floor(Math.random() * allChars.length));
+        }
+        // Shuffle the characters
+        finalPassword = pwd.split('').sort(() => 0.5 - Math.random()).join('');
+      } else {
+        // 1. Generate strong secure random password
+        const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let generatedPass = '';
+        for (let i = 0; i < 10; i++) {
+          generatedPass += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        finalPassword = generatedPass;
       }
-      finalPassword = generatedPass;
 
       // 2. Retry loop for unique username generation
       let success = false;
@@ -150,7 +168,7 @@ router.post('/accounts', protect, async (req, res) => {
           } catch (err) {
             lastError = err;
             // Retry if the error indicates duplicate username
-            if (err.message.includes('login name have used') || err.message.includes('code: 20') || err.message.includes('already exists') || err.message.includes('unKnownErrorCode')) {
+            if (err.message.includes('login name have used') || err.message.includes('code: 20') || err.message.includes('code: 8') || err.message.includes('already exists') || err.message.includes('unKnownErrorCode') || err.message.includes('已被使用')) {
               console.log(`[GameAccount] Username conflict for ${finalUsername}, retrying... (Attempt ${attempts}/${maxAttempts})`);
               continue;
             } else {
@@ -178,6 +196,18 @@ router.post('/accounts', protect, async (req, res) => {
       // Manual entry validation
       if (!username || !password) {
         return res.status(400).json({ success: false, message: 'Username and password are required for manual setup.' });
+      }
+
+      if (gameName === 'egame') {
+        const hasLetter = /[a-zA-Z]/.test(password);
+        const hasNumber = /[0-9]/.test(password);
+        const allowedChars = /^[a-zA-Z0-9!@#\$%\^\/\.,\(\)]+$/.test(password);
+        if (password.length < 6 || password.length > 16 || !hasLetter || !hasNumber || !allowedChars) {
+          return res.status(400).json({
+            success: false,
+            message: 'Egame password must be 6-16 characters and contain a combination of letters and numbers (special characters allowed: !@#$%^/.,()).'
+          });
+        }
       }
 
       if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(gameName)) {
@@ -270,6 +300,19 @@ router.post('/accounts/:id/reset-password', protect, async (req, res) => {
 
     const account = await GameAccount.findOne({ _id: req.params.id, userId: req.user._id });
     if (!account) return res.status(404).json({ success: false, message: 'Game account not found.' });
+
+    // Validate password rules for Egame
+    if (account.gameName === 'egame') {
+      const hasLetter = /[a-zA-Z]/.test(newPassword);
+      const hasNumber = /[0-9]/.test(newPassword);
+      const allowedChars = /^[a-zA-Z0-9!@#\$%\^\/\.,\(\)]+$/.test(newPassword);
+      if (newPassword.length < 6 || newPassword.length > 16 || !hasLetter || !hasNumber || !allowedChars) {
+        return res.status(400).json({
+          success: false,
+          message: 'Egame password must be 6-16 characters and contain a combination of letters and numbers (special characters allowed: !@#$%^/.,()).'
+        });
+      }
+    }
 
     // Sync to external API if active integration
     if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(account.gameName)) {
