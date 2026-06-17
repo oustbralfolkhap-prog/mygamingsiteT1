@@ -168,7 +168,17 @@ router.post('/accounts', protect, async (req, res) => {
           } catch (err) {
             lastError = err;
             // Retry if the error indicates duplicate username
-            if (err.message.includes('login name have used') || err.message.includes('code: 20') || err.message.includes('code: 8') || err.message.includes('already exists') || err.message.includes('unKnownErrorCode') || err.message.includes('已被使用')) {
+            if (
+              err.message.includes('login name have used') ||
+              err.message.includes('code: 20') ||
+              err.message.includes('code: 8') ||
+              err.message.includes('code: 52') ||
+              err.message.includes('already exists') ||
+              err.message.includes('unKnownErrorCode') ||
+              err.message.includes('already taken') ||
+              err.message.includes('已被使用') ||
+              err.message.includes('没有权限')
+            ) {
               console.log(`[GameAccount] Username conflict for ${finalUsername}, retrying... (Attempt ${attempts}/${maxAttempts})`);
               continue;
             } else {
@@ -227,10 +237,12 @@ router.post('/accounts', protect, async (req, res) => {
             err.message.includes('login name have used') ||
             err.message.includes('code: 20') ||
             err.message.includes('code: 8') ||
+            err.message.includes('code: 52') ||
             err.message.includes('already exists') ||
             err.message.includes('unKnownErrorCode') ||
             err.message.includes('already taken') ||
-            err.message.includes('已被使用')
+            err.message.includes('已被使用') ||
+            err.message.includes('没有权限')
           ) {
             errorMsg = 'Username already exists. Please choose a different username.';
           }

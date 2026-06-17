@@ -209,7 +209,7 @@ class GameOrchestrator {
           }
 
           let errorMsg = resData.message || resData.msg || `Egame registration failed with code: ${resData.code}`;
-          if (resData.code === 8 || resData.code === 20 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用")) {
+          if (resData.code === 8 || resData.code === 20 || resData.code === 52 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用") || errorMsg.includes("没有权限")) {
             errorMsg = `Username already exists on the Egame server.`;
           }
           throw new Error(`${errorMsg} (code: ${resData.code})`);
@@ -226,7 +226,7 @@ class GameOrchestrator {
             continue;
           }
           let errorMsg = resData.message || resData.msg || error.message;
-          if (resData.code === 8 || resData.code === 20 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用")) {
+          if (resData.code === 8 || resData.code === 20 || resData.code === 52 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用") || errorMsg.includes("没有权限")) {
             errorMsg = `Username already exists on the Egame server. (code: ${resData.code || 8})`;
           }
           console.error(`[GameOrchestrator] Egame Account Creation Error:`, errorMsg);
