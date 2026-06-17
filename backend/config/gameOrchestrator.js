@@ -25,6 +25,69 @@ class GameOrchestrator {
   }
 
   /**
+   * Helper to encrypt data using AES-128-ECB.
+   */
+  static encryptEgameAES(text, keyString) {
+    const crypto = require('crypto');
+    const key = Buffer.from(keyString, 'utf8');
+    const cipher = crypto.createCipheriv('aes-128-ecb', key, null);
+    cipher.setAutoPadding(true);
+    let encrypted = cipher.update(text, 'utf8', 'base64');
+    encrypted += cipher.final('base64');
+    return encrypted;
+  }
+
+  /**
+   * Helper to sign Egame payloads.
+   */
+  static signEgamePayload(payload, salt) {
+    const crypto = require('crypto');
+    const sortedKeys = Object.keys(payload).sort();
+    let n = "";
+    sortedKeys.forEach(k => {
+      const val = payload[k];
+      if (val !== "" && val !== null && val !== undefined && k !== "stime" && k !== "sign") {
+        n += String(val);
+      }
+    });
+    const stime = payload.stime;
+    const concatStr = n + stime + salt;
+    return crypto.createHash('md5').update(concatStr).digest('hex');
+  }
+
+  /**
+   * Generates headers for Egame requests.
+   */
+  static getEgameHeaders(token = null, timeMs = null) {
+    const headers = {
+      'accept': 'application/json, text/plain, */*',
+      'accept-language': 'en-GB,en-US;q=0.9,en;q=0.8',
+      'content-type': 'application/json;charset=UTF-8',
+      'origin': 'https://pko.egame99.club',
+      'referer': 'https://pko.egame99.club/',
+      'sec-ch-ua': '"Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"',
+      'sec-ch-ua-mobile': '?0',
+      'sec-ch-ua-platform': '"macOS"',
+      'sec-fetch-dest': 'empty',
+      'sec-fetch-mode': 'cors',
+      'sec-fetch-site': 'cross-site',
+      'sec-fetch-storage-access': 'active',
+      'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
+      'x-fingerprint': '8ac07f405cae26e9d32738fe056b9174'
+    };
+
+    if (token && timeMs) {
+      const keyStr = "xtu" + timeMs;
+      const encryptedToken = this.encryptEgameAES(token, keyStr);
+      headers['x-time'] = String(timeMs);
+      headers['x-token'] = encodeURIComponent(encryptedToken);
+      headers['x-timezone'] = 'America/New_York';
+    }
+
+    return headers;
+  }
+
+  /**
    * Queries the player's external ID (user_id) using their login name.
    */
   static async getGameVaultPlayerId(credential, username) {
@@ -66,7 +129,7 @@ class GameOrchestrator {
    * @param {string} requestedPassword - The player password to set
    */
   static async createExternalAccount(gameName, user, requestedUsername, requestedPassword) {
-    if (!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
+    if (!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
@@ -74,6 +137,55 @@ class GameOrchestrator {
     let credential = await GameCredential.findOne({ gameName });
     if (!credential) {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
+    }
+
+    if (gameName === 'egame') {
+      const token = await this.getValidToken(credential);
+      const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
+      const url = `${baseUrl}/api/account/savePlayer`;
+      const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
+      const stime = Math.floor(Date.now() / 1000);
+
+      const payload = {
+        account: requestedUsername,
+        pwd: requestedPassword,
+        score: "0",
+        token: token,
+        stime: stime
+      };
+      
+      payload.sign = this.signEgamePayload(payload, salt);
+      const timeMs = Date.now();
+      const headers = this.getEgameHeaders(token, timeMs);
+
+      console.log(`[GameOrchestrator] Requesting Egame account creation for ${requestedUsername} via Axios...`);
+      try {
+        const response = await axios.post(url, payload, { headers, timeout: 10000 });
+        const resData = response.data || {};
+        console.log(`[GameOrchestrator] Egame Response:`, resData);
+
+        if (resData.code === 20000) {
+          return {
+            username: requestedUsername,
+            password: requestedPassword,
+            externalId: requestedUsername
+          };
+        } else {
+          let errorMsg = resData.message || resData.msg || `Egame registration failed with code: ${resData.code}`;
+          if (resData.code === 20 || errorMsg.includes("exists") || errorMsg.includes("used")) {
+            errorMsg = `Username already exists on the Egame server.`;
+          }
+          throw new Error(`${errorMsg} (code: ${resData.code})`);
+        }
+      } catch (error) {
+        if (error.message && (error.message.includes('Username already exists') || error.message.includes('code: 20'))) {
+          throw error;
+        }
+        const resData = error.response?.data || {};
+        const errorMsg = resData.message || resData.msg || error.message;
+        console.error(`[GameOrchestrator] Egame Account Creation Error:`, errorMsg);
+        throw new Error(errorMsg);
+      }
     }
 
     // Both GameVault and Vegas Sweep use signature-based API
@@ -153,6 +265,47 @@ class GameOrchestrator {
    * Logs in to the external API to renew token.
    */
   static async loginExternalGame(credential) {
+    if (credential.gameName === 'egame') {
+      const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
+      const loginUrl = `${baseUrl}/api/user/login`;
+      const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
+      
+      try {
+        const stime = Math.floor(Date.now() / 1000);
+        const loginKey = "123" + stime + "abc";
+        const encUsername = this.encryptEgameAES(credential.loginUsername, loginKey);
+        const encPassword = this.encryptEgameAES(credential.loginPassword, loginKey);
+        
+        const loginPayload = {
+          username: encUsername,
+          password: encPassword,
+          auth_code: ""
+        };
+        
+        loginPayload.stime = stime;
+        loginPayload.sign = this.signEgamePayload(loginPayload, salt);
+        const headers = this.getEgameHeaders();
+        
+        console.log(`[GameOrchestrator] Logging in to Egame via Axios...`);
+        const response = await axios.post(loginUrl, loginPayload, { headers, timeout: 10000 });
+        const loginData = response.data || {};
+        
+        if (loginData && loginData.code === 20000 && loginData.token) {
+          credential.token = loginData.token;
+          // Expire token in 6 hours (standard safety margin)
+          credential.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
+          await credential.save();
+          console.log(`[GameOrchestrator] Egame session token renewed and cached.`);
+          return credential.token;
+        } else {
+          throw new Error(loginData?.message || loginData?.msg || `Egame login returned code ${loginData?.code}`);
+        }
+      } catch (error) {
+        console.error(`[GameOrchestrator] Egame login failed:`, error.message);
+        throw new Error(`Unable to authenticate with Egame API: ${error.message}`);
+      }
+    }
+
     const fallbackUrl = credential.gameName === 'vegas_sweep' 
       ? 'https://agent.lasvegassweeps.com' 
       : (['juwa', 'juwa_2'].includes(credential.gameName) 
@@ -199,14 +352,16 @@ class GameOrchestrator {
    */
   static isPlaceholder(credential) {
     if (!credential) return true;
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(credential.gameName)) {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(credential.gameName)) {
       return !credential.loginPassword || 
              credential.loginPassword === 'YOUR_GAMEVAULT_SECRET_KEY' || 
              credential.loginPassword === 'YOUR_VEGASSWEEP_SECRET_KEY' ||
              credential.loginPassword === 'YOUR_JUWA_SECRET_KEY' ||
              credential.loginPassword === 'YOUR_JUWA2_SECRET_KEY' ||
+             credential.loginPassword === 'YOUR_EGAME_SECRET_KEY' ||
              credential.loginPassword === 'YOUR_GAMEVAULT_LOGIN_PASSWORD' ||
-             credential.loginPassword === 'YOUR_VEGASSWEEP_LOGIN_PASSWORD';
+             credential.loginPassword === 'YOUR_VEGASSWEEP_LOGIN_PASSWORD' ||
+             credential.loginPassword === 'YOUR_EGAME_LOGIN_PASSWORD';
     }
     return credential.loginPassword === 'YOUR_VEGASSWEEP_LOGIN_PASSWORD' ||
            !credential.token || 
@@ -223,6 +378,60 @@ class GameOrchestrator {
       const credential = await GameCredential.findOne({ gameName });
       if (!credential) {
         throw new Error(`Credentials not found for ${gameName}.`);
+      }
+
+      if (gameName === 'egame') {
+        const token = await this.getValidToken(credential);
+        const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
+        const url = `${baseUrl}/api/search/Account`;
+        const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
+        const stime = Math.floor(Date.now() / 1000);
+
+        const payload = {
+          account: username,
+          type: 2,
+          token: token,
+          stime: stime
+        };
+        
+        payload.sign = this.signEgamePayload(payload, salt);
+        const timeMs = Date.now();
+        const headers = this.getEgameHeaders(token, timeMs);
+
+        console.log(`[GameOrchestrator] Fetching Egame balance for ${username}...`);
+        try {
+          const response = await axios.post(url, payload, { headers, timeout: 10000 });
+          const resData = response.data || {};
+
+          if (resData.code === 20000) {
+            let playerItem = null;
+            if (resData.list && Array.isArray(resData.list)) {
+              playerItem = resData.list.find(item => item.Account === username || item.account === username);
+            } else if (resData.data) {
+              if (Array.isArray(resData.data)) {
+                playerItem = resData.data.find(item => item.Account === username || item.account === username);
+              } else if (resData.data.list && Array.isArray(resData.data.list)) {
+                playerItem = resData.data.list.find(item => item.Account === username || item.account === username);
+              } else if (resData.data.Account === username || resData.data.account === username) {
+                playerItem = resData.data;
+              }
+            }
+            
+            if (playerItem) {
+              const balanceVal = playerItem.Score !== undefined ? playerItem.Score : (playerItem.score !== undefined ? playerItem.score : (playerItem.balance || 0));
+              console.log(`[GameOrchestrator] Found live Egame user:`, playerItem);
+              return {
+                user_id: username,
+                balance: Number(balanceVal || 0)
+              };
+            }
+            throw new Error(`Player ${username} not found in Egame search results.`);
+          }
+          throw new Error(resData.message || resData.msg || `Egame userDetails failed with code: ${resData.code}`);
+        } catch (error) {
+          console.error(`[GameOrchestrator] Egame User Details Fetch Error:`, error.message);
+          throw error;
+        }
       }
 
       if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
@@ -294,6 +503,39 @@ class GameOrchestrator {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
 
+      if (gameName === 'egame') {
+        const token = await this.getValidToken(credential);
+        const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
+        const url = `${baseUrl}/api/account/enterScore`;
+        const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
+        const stime = Math.floor(Date.now() / 1000);
+
+        const playerAccount = externalId || username;
+
+        const payload = {
+          account: playerAccount,
+          score: String(amount),
+          remark: "",
+          user_type: "player",
+          token: token,
+          stime: stime
+        };
+        
+        payload.sign = this.signEgamePayload(payload, salt);
+        const timeMs = Date.now();
+        const headers = this.getEgameHeaders(token, timeMs);
+
+        console.log(`[GameOrchestrator] Sending live Egame recharge for ${playerAccount} (+$${amount})...`);
+        const response = await axios.post(url, payload, { headers, timeout: 10000 });
+        const resData = response.data || {};
+
+        if (resData.code === 20000) {
+          console.log(`[GameOrchestrator] Live Egame recharge successful!`);
+          return true;
+        }
+        throw new Error(resData.message || resData.msg || `Egame recharge failed with code: ${resData.code}`);
+      }
+
       if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
         const fallbackUrl = gameName === 'vegas_sweep' 
           ? 'https://agent.lasvegassweeps.com' 
@@ -335,7 +577,9 @@ class GameOrchestrator {
         ? 'VegasSweep'
         : (gameName === 'juwa'
           ? 'Juwa'
-          : (gameName === 'juwa_2' ? 'Juwa 2.0' : 'GameVault'));
+          : (gameName === 'juwa_2' 
+            ? 'Juwa 2.0' 
+            : (gameName === 'egame' ? 'Egame' : 'GameVault')));
       throw new Error(`${gameLabel} Recharge Error: ${error.response?.data?.msg || error.message}`);
     }
   }
@@ -349,6 +593,39 @@ class GameOrchestrator {
       credential = await GameCredential.findOne({ gameName });
       if (!credential) {
         throw new Error(`Credentials not found for ${gameName}.`);
+      }
+
+      if (gameName === 'egame') {
+        const token = await this.getValidToken(credential);
+        const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
+        const url = `${baseUrl}/api/account/enterScore`;
+        const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
+        const stime = Math.floor(Date.now() / 1000);
+
+        const playerAccount = externalId || username;
+
+        const payload = {
+          account: playerAccount,
+          score: String(-amount),
+          remark: "",
+          user_type: "player",
+          token: token,
+          stime: stime
+        };
+        
+        payload.sign = this.signEgamePayload(payload, salt);
+        const timeMs = Date.now();
+        const headers = this.getEgameHeaders(token, timeMs);
+
+        console.log(`[GameOrchestrator] Sending live Egame withdraw for ${playerAccount} (-$${amount})...`);
+        const response = await axios.post(url, payload, { headers, timeout: 10000 });
+        const resData = response.data || {};
+
+        if (resData.code === 20000) {
+          console.log(`[GameOrchestrator] Live Egame withdraw successful!`);
+          return true;
+        }
+        throw new Error(resData.message || resData.msg || `Egame withdraw failed with code: ${resData.code}`);
       }
 
       if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
@@ -392,7 +669,9 @@ class GameOrchestrator {
         ? 'VegasSweep'
         : (gameName === 'juwa'
           ? 'Juwa'
-          : (gameName === 'juwa_2' ? 'Juwa 2.0' : 'GameVault'));
+          : (gameName === 'juwa_2' 
+            ? 'Juwa 2.0' 
+            : (gameName === 'egame' ? 'Egame' : 'GameVault')));
       throw new Error(`${gameLabel} Redeem Error: ${error.response?.data?.msg || error.message}`);
     }
   }
@@ -401,13 +680,51 @@ class GameOrchestrator {
    * Resets a player's password on the external game server.
    */
   static async resetExternalPassword(gameName, externalId, username, newPassword) {
-    if (!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
+    if (!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
     const credential = await GameCredential.findOne({ gameName });
     if (!credential) {
       throw new Error(`Credentials not found for ${gameName}.`);
+    }
+
+    if (gameName === 'egame') {
+      const token = await this.getValidToken(credential);
+      const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
+      const url = `${baseUrl}/api/account/savePlayer`;
+      const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
+      const stime = Math.floor(Date.now() / 1000);
+
+      const playerAccount = externalId || username;
+
+      const payload = {
+        account: playerAccount,
+        pwd: newPassword,
+        score: "0",
+        token: token,
+        stime: stime
+      };
+      
+      payload.sign = this.signEgamePayload(payload, salt);
+      const timeMs = Date.now();
+      const headers = this.getEgameHeaders(token, timeMs);
+
+      console.log(`[GameOrchestrator] Resetting Egame password for ${playerAccount} via Axios...`);
+      try {
+        const response = await axios.post(url, payload, { headers, timeout: 10000 });
+        const resData = response.data || {};
+        if (resData.code === 20000) {
+          console.log(`[GameOrchestrator] Egame password reset successful!`);
+          return true;
+        }
+        throw new Error(resData.message || resData.msg || `Egame password reset failed with code: ${resData.code}`);
+      } catch (error) {
+        const resData = error.response?.data || {};
+        const errorMsg = resData.message || resData.msg || error.message;
+        console.error(`[GameOrchestrator] Egame Password Reset Error:`, errorMsg);
+        throw new Error(errorMsg);
+      }
     }
 
     if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {

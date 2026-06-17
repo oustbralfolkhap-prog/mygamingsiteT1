@@ -95,7 +95,7 @@
           </div>
 
           <!-- Token Status (Only for non-signature configured games) -->
-          <div v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(cred.gameName) && cred.isConfigured" class="rounded-lg p-md border mb-md"
+          <div v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(cred.gameName) && cred.isConfigured" class="rounded-lg p-md border mb-md"
             :class="cred.status === 'active' ? 'border-primary/20 bg-primary/5' : 'border-error/20 bg-error/5'">
             <div class="flex justify-between items-center mb-sm">
               <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">API Token Status</span>
@@ -133,7 +133,7 @@
         <!-- Actions -->
         <div class="px-lg pb-lg flex flex-col gap-sm">
           <template v-if="cred.isConfigured">
-            <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
+            <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
               <span class="material-symbols-outlined text-sm">refresh</span> REFRESH TOKEN
             </button>
             <div class="flex gap-sm">
@@ -187,12 +187,14 @@
                 </span>
               </td>
               <td class="px-lg py-md text-sm text-on-surface-variant">
-                {{ ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(cred.gameName) ? 'Dynamic Signatures (No Token)' : cred.tokenExpiry }}
+                {{ ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(cred.gameName) ? 'Dynamic Signatures (No Token)' : cred.tokenExpiry }}
               </td>
               <td class="px-lg py-md text-sm text-on-surface-variant">{{ cred.updated }}</td>
               <td class="px-lg py-md text-right">
-                <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(cred.gameName)" @click="refreshToken(cred)" class="text-primary text-xs font-bold hover:underline">Refresh</button>
-                <span v-else class="text-on-surface-variant text-xs italic">N/A</span>
+                <div class="flex gap-xs items-center justify-end">
+                  <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(cred.gameName)" @click="refreshToken(cred)" class="text-primary text-xs font-bold hover:underline">Refresh</button>
+                  <span v-else class="text-on-surface-variant text-xs italic">N/A</span>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -264,7 +266,7 @@
               </div>
 
               <!-- Manual Token Override (Hide for signature-based games) -->
-              <template v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(newCred.gameName)">
+              <template v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(newCred.gameName)">
                 <div class="space-y-xs">
                   <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Manual API Session Token (Optional)</label>
                   <input v-model="newCred.token" placeholder="Manual API Session Token" class="input-field" />
@@ -389,7 +391,7 @@ async function fetchCredentials() {
           tokenExpiry = `Expires in ${diffDays} day${diffDays > 1 ? 's' : ''}`
           tokenPercent = Math.min(100, Math.max(10, Math.round((diffMs / (30 * 24 * 60 * 60 * 1000)) * 100)))
         }
-      } else if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(cred.gameName)) {
+      } else if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(cred.gameName)) {
         // Dynamic signature authentication
         status = 'active'
         tokenExpiry = 'Dynamic Signature'
@@ -443,12 +445,14 @@ async function addCredential() {
     gameDisplayName: getGameDisplayName(newCred.value.gameName)
   }
   
-  if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(payload.gameName)) {
-    payload.loginUsername = payload.gameName === 'game_vault' 
-      ? 'gamevault_agent' 
-      : (payload.gameName === 'vegas_sweep' 
-        ? 'vegassweep_agent' 
-        : (payload.gameName === 'juwa' ? 'juwa_agent' : 'juwa2_agent'));
+  if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(payload.gameName)) {
+    if (payload.gameName !== 'egame') {
+      payload.loginUsername = payload.gameName === 'game_vault' 
+        ? 'gamevault_agent' 
+        : (payload.gameName === 'vegas_sweep' 
+          ? 'vegassweep_agent' 
+          : (payload.gameName === 'juwa' ? 'juwa_agent' : 'juwa2_agent'));
+    }
     // Clear unused fields for signature-based logic
     payload.token = ''
     payload.tokenExpiresAt = ''
