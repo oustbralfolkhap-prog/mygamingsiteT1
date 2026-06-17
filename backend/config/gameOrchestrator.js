@@ -88,6 +88,30 @@ class GameOrchestrator {
   }
 
   /**
+   * Helper to check if an Egame error/response is retryable.
+   * Returns 'rate_limit', 'network', or null (non-retryable).
+   */
+  static isEgameRetryable(error, resData = null) {
+    if (resData && (resData.code === 167 || String(resData.message || '').toLowerCase().includes('high frequency'))) {
+      return 'rate_limit';
+    }
+    if (error && (error.message?.includes('167') || String(error.message || '').toLowerCase().includes('high frequency'))) {
+      return 'rate_limit';
+    }
+    if (error && !error.response && (
+      error.code === 'ECONNABORTED' ||
+      error.code === 'ETIMEDOUT' ||
+      error.code === 'ECONNRESET' ||
+      error.code === 'ENOTFOUND' ||
+      error.message?.toLowerCase().includes('timeout') ||
+      error.message?.toLowerCase().includes('network')
+    )) {
+      return 'network';
+    }
+    return null;
+  }
+
+  /**
    * Queries the player's external ID (user_id) using their login name.
    */
   static async getGameVaultPlayerId(credential, username) {
@@ -144,48 +168,69 @@ class GameOrchestrator {
       const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
       const url = `${baseUrl}/api/account/savePlayer`;
       const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
-      const stime = Math.floor(Date.now() / 1000);
 
-      const payload = {
-        account: requestedUsername,
-        pwd: requestedPassword,
-        score: "0",
-        token: token,
-        stime: stime
-      };
-      
-      payload.sign = this.signEgamePayload(payload, salt);
-      const timeMs = Date.now();
-      const headers = this.getEgameHeaders(token, timeMs);
+      let attempts = 0;
+      const maxAttempts = 3;
+      while (attempts < maxAttempts) {
+        attempts++;
+        const stime = Math.floor(Date.now() / 1000);
+        const payload = {
+          account: requestedUsername,
+          pwd: requestedPassword,
+          score: "0",
+          token: token,
+          stime: stime
+        };
+        
+        payload.sign = this.signEgamePayload(payload, salt);
+        const timeMs = Date.now();
+        const headers = this.getEgameHeaders(token, timeMs);
 
-      console.log(`[GameOrchestrator] Requesting Egame account creation for ${requestedUsername} via Axios...`);
-      try {
-        const response = await axios.post(url, payload, { headers, timeout: 10000 });
-        const resData = response.data || {};
-        console.log(`[GameOrchestrator] Egame Response:`, resData);
+        console.log(`[GameOrchestrator] Requesting Egame account creation for ${requestedUsername} via Axios... (Attempt ${attempts}/${maxAttempts})`);
+        try {
+          const response = await axios.post(url, payload, { headers, timeout: 10000 });
+          const resData = response.data || {};
+          console.log(`[GameOrchestrator] Egame Response:`, resData);
 
-        if (resData.code === 20000) {
-          return {
-            username: requestedUsername,
-            password: requestedPassword,
-            externalId: requestedUsername
-          };
-        } else {
+          if (resData.code === 20000) {
+            return {
+              username: requestedUsername,
+              password: requestedPassword,
+              externalId: requestedUsername
+            };
+          }
+
+          const retryType = this.isEgameRetryable(null, resData);
+          if (retryType && attempts < maxAttempts) {
+            const delay = retryType === 'rate_limit' ? 4000 : 1500;
+            console.warn(`[GameOrchestrator] Egame account creation retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+
           let errorMsg = resData.message || resData.msg || `Egame registration failed with code: ${resData.code}`;
           if (resData.code === 20 || errorMsg.includes("exists") || errorMsg.includes("used")) {
             errorMsg = `Username already exists on the Egame server.`;
           }
           throw new Error(`${errorMsg} (code: ${resData.code})`);
+        } catch (error) {
+          if (error.message && (error.message.includes('Username already exists') || error.message.includes('failed with code:'))) {
+            throw error;
+          }
+          const resData = error.response?.data || {};
+          const retryType = this.isEgameRetryable(error, resData);
+          if (retryType && attempts < maxAttempts) {
+            const delay = retryType === 'rate_limit' ? 4000 : 1500;
+            console.warn(`[GameOrchestrator] Egame account creation retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+          const errorMsg = resData.message || resData.msg || error.message;
+          console.error(`[GameOrchestrator] Egame Account Creation Error:`, errorMsg);
+          throw new Error(errorMsg);
         }
-      } catch (error) {
-        if (error.message && (error.message.includes('Username already exists') || error.message.includes('code: 20'))) {
-          throw error;
-        }
-        const resData = error.response?.data || {};
-        const errorMsg = resData.message || resData.msg || error.message;
-        console.error(`[GameOrchestrator] Egame Account Creation Error:`, errorMsg);
-        throw new Error(errorMsg);
       }
+      throw new Error(`Egame account creation failed after ${maxAttempts} attempts due to rate limit/errors.`);
     }
 
     // Both GameVault and Vegas Sweep use signature-based API
@@ -270,40 +315,65 @@ class GameOrchestrator {
       const loginUrl = `${baseUrl}/api/user/login`;
       const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
       
-      try {
-        const stime = Math.floor(Date.now() / 1000);
-        const loginKey = "123" + stime + "abc";
-        const encUsername = this.encryptEgameAES(credential.loginUsername, loginKey);
-        const encPassword = this.encryptEgameAES(credential.loginPassword, loginKey);
-        
-        const loginPayload = {
-          username: encUsername,
-          password: encPassword,
-          auth_code: ""
-        };
-        
-        loginPayload.stime = stime;
-        loginPayload.sign = this.signEgamePayload(loginPayload, salt);
-        const headers = this.getEgameHeaders();
-        
-        console.log(`[GameOrchestrator] Logging in to Egame via Axios...`);
-        const response = await axios.post(loginUrl, loginPayload, { headers, timeout: 10000 });
-        const loginData = response.data || {};
-        
-        if (loginData && loginData.code === 20000 && loginData.token) {
-          credential.token = loginData.token;
-          // Expire token in 6 hours (standard safety margin)
-          credential.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
-          await credential.save();
-          console.log(`[GameOrchestrator] Egame session token renewed and cached.`);
-          return credential.token;
-        } else {
+      let attempts = 0;
+      const maxAttempts = 3;
+      while (attempts < maxAttempts) {
+        attempts++;
+        try {
+          const stime = Math.floor(Date.now() / 1000);
+          const loginKey = "123" + stime + "abc";
+          const encUsername = this.encryptEgameAES(credential.loginUsername, loginKey);
+          const encPassword = this.encryptEgameAES(credential.loginPassword, loginKey);
+          
+          const loginPayload = {
+            username: encUsername,
+            password: encPassword,
+            auth_code: ""
+          };
+          
+          loginPayload.stime = stime;
+          loginPayload.sign = this.signEgamePayload(loginPayload, salt);
+          const headers = this.getEgameHeaders();
+          
+          console.log(`[GameOrchestrator] Logging in to Egame via Axios... (Attempt ${attempts}/${maxAttempts})`);
+          const response = await axios.post(loginUrl, loginPayload, { headers, timeout: 10000 });
+          const loginData = response.data || {};
+          
+          if (loginData && loginData.code === 20000 && loginData.token) {
+            credential.token = loginData.token;
+            // Expire token in 6 hours (standard safety margin)
+            credential.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
+            await credential.save();
+            console.log(`[GameOrchestrator] Egame session token renewed and cached.`);
+            return credential.token;
+          }
+
+          const retryType = this.isEgameRetryable(null, loginData);
+          if (retryType && attempts < maxAttempts) {
+            const delay = retryType === 'rate_limit' ? 4000 : 1500;
+            console.warn(`[GameOrchestrator] Egame login retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+
           throw new Error(loginData?.message || loginData?.msg || `Egame login returned code ${loginData?.code}`);
+        } catch (error) {
+          if (error.message && error.message.includes('returned code')) {
+            throw error;
+          }
+          const resData = error.response?.data || {};
+          const retryType = this.isEgameRetryable(error, resData);
+          if (retryType && attempts < maxAttempts) {
+            const delay = retryType === 'rate_limit' ? 4000 : 1500;
+            console.warn(`[GameOrchestrator] Egame login retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+          console.error(`[GameOrchestrator] Egame login failed:`, error.message);
+          throw new Error(`Unable to authenticate with Egame API: ${error.message}`);
         }
-      } catch (error) {
-        console.error(`[GameOrchestrator] Egame login failed:`, error.message);
-        throw new Error(`Unable to authenticate with Egame API: ${error.message}`);
       }
+      throw new Error(`Egame login failed after ${maxAttempts} attempts due to rate limit/errors.`);
     }
 
     const fallbackUrl = credential.gameName === 'vegas_sweep' 
@@ -385,53 +455,79 @@ class GameOrchestrator {
         const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
         const url = `${baseUrl}/api/search/Account`;
         const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
-        const stime = Math.floor(Date.now() / 1000);
 
-        const payload = {
-          account: username,
-          type: 2,
-          token: token,
-          stime: stime
-        };
-        
-        payload.sign = this.signEgamePayload(payload, salt);
-        const timeMs = Date.now();
-        const headers = this.getEgameHeaders(token, timeMs);
+        let attempts = 0;
+        const maxAttempts = 3;
+        while (attempts < maxAttempts) {
+          attempts++;
+          const stime = Math.floor(Date.now() / 1000);
+          const payload = {
+            account: username,
+            type: 2,
+            token: token,
+            stime: stime
+          };
+          
+          payload.sign = this.signEgamePayload(payload, salt);
+          const timeMs = Date.now();
+          const headers = this.getEgameHeaders(token, timeMs);
 
-        console.log(`[GameOrchestrator] Fetching Egame balance for ${username}...`);
-        try {
-          const response = await axios.post(url, payload, { headers, timeout: 10000 });
-          const resData = response.data || {};
+          console.log(`[GameOrchestrator] Fetching Egame balance for ${username}... (Attempt ${attempts}/${maxAttempts})`);
+          try {
+            const response = await axios.post(url, payload, { headers, timeout: 10000 });
+            const resData = response.data || {};
 
-          if (resData.code === 20000) {
-            let playerItem = null;
-            if (resData.list && Array.isArray(resData.list)) {
-              playerItem = resData.list.find(item => item.Account === username || item.account === username);
-            } else if (resData.data) {
-              if (Array.isArray(resData.data)) {
-                playerItem = resData.data.find(item => item.Account === username || item.account === username);
-              } else if (resData.data.list && Array.isArray(resData.data.list)) {
-                playerItem = resData.data.list.find(item => item.Account === username || item.account === username);
-              } else if (resData.data.Account === username || resData.data.account === username) {
-                playerItem = resData.data;
+            if (resData.code === 20000) {
+              let playerItem = null;
+              if (resData.list && Array.isArray(resData.list)) {
+                playerItem = resData.list.find(item => item.Account === username || item.account === username);
+              } else if (resData.data) {
+                if (Array.isArray(resData.data)) {
+                  playerItem = resData.data.find(item => item.Account === username || item.account === username);
+                } else if (resData.data.list && Array.isArray(resData.data.list)) {
+                  playerItem = resData.data.list.find(item => item.Account === username || item.account === username);
+                } else if (resData.data.Account === username || resData.data.account === username) {
+                  playerItem = resData.data;
+                }
               }
+              
+              if (playerItem) {
+                const balanceVal = playerItem.Score !== undefined ? playerItem.Score : (playerItem.score !== undefined ? playerItem.score : (playerItem.balance || 0));
+                console.log(`[GameOrchestrator] Found live Egame user:`, playerItem);
+                return {
+                  user_id: username,
+                  balance: Number(balanceVal || 0)
+                };
+              }
+              throw new Error(`Player ${username} not found in Egame search results.`);
             }
-            
-            if (playerItem) {
-              const balanceVal = playerItem.Score !== undefined ? playerItem.Score : (playerItem.score !== undefined ? playerItem.score : (playerItem.balance || 0));
-              console.log(`[GameOrchestrator] Found live Egame user:`, playerItem);
-              return {
-                user_id: username,
-                balance: Number(balanceVal || 0)
-              };
+
+            const retryType = this.isEgameRetryable(null, resData);
+            if (retryType && attempts < maxAttempts) {
+              const delay = retryType === 'rate_limit' ? 4000 : 1500;
+              console.warn(`[GameOrchestrator] Egame fetchUserDetails retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
             }
-            throw new Error(`Player ${username} not found in Egame search results.`);
+
+            throw new Error(resData.message || resData.msg || `Egame userDetails failed with code: ${resData.code}`);
+          } catch (error) {
+            if (error.message && (error.message.includes('not found') || error.message.includes('failed with code:'))) {
+              throw error;
+            }
+            const resData = error.response?.data || {};
+            const retryType = this.isEgameRetryable(error, resData);
+            if (retryType && attempts < maxAttempts) {
+              const delay = retryType === 'rate_limit' ? 4000 : 1500;
+              console.warn(`[GameOrchestrator] Egame fetchUserDetails retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+            console.error(`[GameOrchestrator] Egame User Details Fetch Error:`, error.message);
+            throw error;
           }
-          throw new Error(resData.message || resData.msg || `Egame userDetails failed with code: ${resData.code}`);
-        } catch (error) {
-          console.error(`[GameOrchestrator] Egame User Details Fetch Error:`, error.message);
-          throw error;
         }
+        throw new Error(`Egame fetchUserDetails failed after ${maxAttempts} attempts due to rate limit/errors.`);
       }
 
       if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
@@ -508,32 +604,62 @@ class GameOrchestrator {
         const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
         const url = `${baseUrl}/api/account/enterScore`;
         const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
-        const stime = Math.floor(Date.now() / 1000);
 
         const playerAccount = externalId || username;
 
-        const payload = {
-          account: playerAccount,
-          score: String(amount),
-          remark: "",
-          user_type: "player",
-          token: token,
-          stime: stime
-        };
-        
-        payload.sign = this.signEgamePayload(payload, salt);
-        const timeMs = Date.now();
-        const headers = this.getEgameHeaders(token, timeMs);
+        let attempts = 0;
+        const maxAttempts = 3;
+        while (attempts < maxAttempts) {
+          attempts++;
+          const stime = Math.floor(Date.now() / 1000);
+          const payload = {
+            account: playerAccount,
+            score: String(amount),
+            remark: "",
+            user_type: "player",
+            token: token,
+            stime: stime
+          };
+          
+          payload.sign = this.signEgamePayload(payload, salt);
+          const timeMs = Date.now();
+          const headers = this.getEgameHeaders(token, timeMs);
 
-        console.log(`[GameOrchestrator] Sending live Egame recharge for ${playerAccount} (+$${amount})...`);
-        const response = await axios.post(url, payload, { headers, timeout: 10000 });
-        const resData = response.data || {};
+          console.log(`[GameOrchestrator] Sending live Egame recharge for ${playerAccount} (+$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+          try {
+            const response = await axios.post(url, payload, { headers, timeout: 10000 });
+            const resData = response.data || {};
 
-        if (resData.code === 20000) {
-          console.log(`[GameOrchestrator] Live Egame recharge successful!`);
-          return true;
+            if (resData.code === 20000) {
+              console.log(`[GameOrchestrator] Live Egame recharge successful!`);
+              return true;
+            }
+
+            const retryType = this.isEgameRetryable(null, resData);
+            if (retryType && attempts < maxAttempts) {
+              const delay = retryType === 'rate_limit' ? 4000 : 1500;
+              console.warn(`[GameOrchestrator] Egame recharge retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+
+            throw new Error(resData.message || resData.msg || `Egame recharge failed with code: ${resData.code}`);
+          } catch (error) {
+            if (error.message && error.message.includes('failed with code:')) {
+              throw error;
+            }
+            const resData = error.response?.data || {};
+            const retryType = this.isEgameRetryable(error, resData);
+            if (retryType && attempts < maxAttempts) {
+              const delay = retryType === 'rate_limit' ? 4000 : 1500;
+              console.warn(`[GameOrchestrator] Egame recharge retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+            throw error;
+          }
         }
-        throw new Error(resData.message || resData.msg || `Egame recharge failed with code: ${resData.code}`);
+        throw new Error(`Egame recharge failed after ${maxAttempts} attempts due to rate limit/errors.`);
       }
 
       if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
@@ -600,32 +726,62 @@ class GameOrchestrator {
         const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
         const url = `${baseUrl}/api/account/enterScore`;
         const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
-        const stime = Math.floor(Date.now() / 1000);
 
         const playerAccount = externalId || username;
 
-        const payload = {
-          account: playerAccount,
-          score: String(-amount),
-          remark: "",
-          user_type: "player",
-          token: token,
-          stime: stime
-        };
-        
-        payload.sign = this.signEgamePayload(payload, salt);
-        const timeMs = Date.now();
-        const headers = this.getEgameHeaders(token, timeMs);
+        let attempts = 0;
+        const maxAttempts = 3;
+        while (attempts < maxAttempts) {
+          attempts++;
+          const stime = Math.floor(Date.now() / 1000);
+          const payload = {
+            account: playerAccount,
+            score: String(-amount),
+            remark: "",
+            user_type: "player",
+            token: token,
+            stime: stime
+          };
+          
+          payload.sign = this.signEgamePayload(payload, salt);
+          const timeMs = Date.now();
+          const headers = this.getEgameHeaders(token, timeMs);
 
-        console.log(`[GameOrchestrator] Sending live Egame withdraw for ${playerAccount} (-$${amount})...`);
-        const response = await axios.post(url, payload, { headers, timeout: 10000 });
-        const resData = response.data || {};
+          console.log(`[GameOrchestrator] Sending live Egame withdraw for ${playerAccount} (-$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+          try {
+            const response = await axios.post(url, payload, { headers, timeout: 10000 });
+            const resData = response.data || {};
 
-        if (resData.code === 20000) {
-          console.log(`[GameOrchestrator] Live Egame withdraw successful!`);
-          return true;
+            if (resData.code === 20000) {
+              console.log(`[GameOrchestrator] Live Egame withdraw successful!`);
+              return true;
+            }
+
+            const retryType = this.isEgameRetryable(null, resData);
+            if (retryType && attempts < maxAttempts) {
+              const delay = retryType === 'rate_limit' ? 4000 : 1500;
+              console.warn(`[GameOrchestrator] Egame withdraw retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+
+            throw new Error(resData.message || resData.msg || `Egame withdraw failed with code: ${resData.code}`);
+          } catch (error) {
+            if (error.message && error.message.includes('failed with code:')) {
+              throw error;
+            }
+            const resData = error.response?.data || {};
+            const retryType = this.isEgameRetryable(error, resData);
+            if (retryType && attempts < maxAttempts) {
+              const delay = retryType === 'rate_limit' ? 4000 : 1500;
+              console.warn(`[GameOrchestrator] Egame withdraw retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+            throw error;
+          }
         }
-        throw new Error(resData.message || resData.msg || `Egame withdraw failed with code: ${resData.code}`);
+        throw new Error(`Egame withdraw failed after ${maxAttempts} attempts due to rate limit/errors.`);
       }
 
       if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
@@ -694,37 +850,62 @@ class GameOrchestrator {
       const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
       const url = `${baseUrl}/api/account/savePlayer`;
       const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
-      const stime = Math.floor(Date.now() / 1000);
 
       const playerAccount = externalId || username;
 
-      const payload = {
-        account: playerAccount,
-        pwd: newPassword,
-        score: "0",
-        token: token,
-        stime: stime
-      };
-      
-      payload.sign = this.signEgamePayload(payload, salt);
-      const timeMs = Date.now();
-      const headers = this.getEgameHeaders(token, timeMs);
+      let attempts = 0;
+      const maxAttempts = 3;
+      while (attempts < maxAttempts) {
+        attempts++;
+        const stime = Math.floor(Date.now() / 1000);
+        const payload = {
+          account: playerAccount,
+          pwd: newPassword,
+          score: "0",
+          token: token,
+          stime: stime
+        };
+        
+        payload.sign = this.signEgamePayload(payload, salt);
+        const timeMs = Date.now();
+        const headers = this.getEgameHeaders(token, timeMs);
 
-      console.log(`[GameOrchestrator] Resetting Egame password for ${playerAccount} via Axios...`);
-      try {
-        const response = await axios.post(url, payload, { headers, timeout: 10000 });
-        const resData = response.data || {};
-        if (resData.code === 20000) {
-          console.log(`[GameOrchestrator] Egame password reset successful!`);
-          return true;
+        console.log(`[GameOrchestrator] Resetting Egame password for ${playerAccount} via Axios... (Attempt ${attempts}/${maxAttempts})`);
+        try {
+          const response = await axios.post(url, payload, { headers, timeout: 10000 });
+          const resData = response.data || {};
+          if (resData.code === 20000) {
+            console.log(`[GameOrchestrator] Egame password reset successful!`);
+            return true;
+          }
+
+          const retryType = this.isEgameRetryable(null, resData);
+          if (retryType && attempts < maxAttempts) {
+            const delay = retryType === 'rate_limit' ? 4000 : 1500;
+            console.warn(`[GameOrchestrator] Egame password reset retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+
+          throw new Error(resData.message || resData.msg || `Egame password reset failed with code: ${resData.code}`);
+        } catch (error) {
+          if (error.message && error.message.includes('failed with code:')) {
+            throw error;
+          }
+          const resData = error.response?.data || {};
+          const retryType = this.isEgameRetryable(error, resData);
+          if (retryType && attempts < maxAttempts) {
+            const delay = retryType === 'rate_limit' ? 4000 : 1500;
+            console.warn(`[GameOrchestrator] Egame password reset retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+          const errorMsg = resData.message || resData.msg || error.message;
+          console.error(`[GameOrchestrator] Egame Password Reset Error:`, errorMsg);
+          throw new Error(errorMsg);
         }
-        throw new Error(resData.message || resData.msg || `Egame password reset failed with code: ${resData.code}`);
-      } catch (error) {
-        const resData = error.response?.data || {};
-        const errorMsg = resData.message || resData.msg || error.message;
-        console.error(`[GameOrchestrator] Egame Password Reset Error:`, errorMsg);
-        throw new Error(errorMsg);
       }
+      throw new Error(`Egame password reset failed after ${maxAttempts} attempts due to rate limit/errors.`);
     }
 
     if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
