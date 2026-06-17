@@ -225,7 +225,10 @@ class GameOrchestrator {
             await new Promise(resolve => setTimeout(resolve, delay));
             continue;
           }
-          const errorMsg = resData.message || resData.msg || error.message;
+          let errorMsg = resData.message || resData.msg || error.message;
+          if (resData.code === 8 || resData.code === 20 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用")) {
+            errorMsg = `Username already exists on the Egame server. (code: ${resData.code || 8})`;
+          }
           console.error(`[GameOrchestrator] Egame Account Creation Error:`, errorMsg);
           throw new Error(errorMsg);
         }

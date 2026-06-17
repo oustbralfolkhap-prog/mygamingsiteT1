@@ -226,9 +226,11 @@ router.post('/accounts', protect, async (req, res) => {
           if (
             err.message.includes('login name have used') ||
             err.message.includes('code: 20') ||
+            err.message.includes('code: 8') ||
             err.message.includes('already exists') ||
             err.message.includes('unKnownErrorCode') ||
-            err.message.includes('already taken')
+            err.message.includes('already taken') ||
+            err.message.includes('已被使用')
           ) {
             errorMsg = 'Username already exists. Please choose a different username.';
           }
