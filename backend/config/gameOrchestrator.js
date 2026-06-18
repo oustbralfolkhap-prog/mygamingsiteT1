@@ -7,7 +7,7 @@ const proxyUrl = process.env.US_PROXY_URL;
 const usProxyAgent = (useProxy && proxyUrl) ? new HttpsProxyAgent(proxyUrl) : null;
 
 const GAMEVAULT_COMPATIBLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'];
-const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink'];
+const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure'];
 
 class GameOrchestrator {
   /**
