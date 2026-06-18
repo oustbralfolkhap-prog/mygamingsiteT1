@@ -67,7 +67,7 @@ router.get('/accounts/my', protect, async (req, res) => {
   try {
     const accounts = await GameAccount.find({ userId: req.user._id, status: { $ne: 'closed' } });
     for (let acc of accounts) {
-      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(acc.gameName)) {
+      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(acc.gameName)) {
         try {
           const liveDetails = await GameOrchestrator.fetchExternalUserDetails(acc.gameName, acc.username, acc);
           acc.externalId = liveDetails.user_id;
@@ -102,7 +102,22 @@ router.post('/accounts', protect, async (req, res) => {
     let finalExternalId = null;
 
     if (autoGenerate) {
-      if (['egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(gameName)) {
+      if (gameName === 'orion_stars') {
+        // Orion Stars password rules: 6-16 chars, combination of letters, numbers, and underscores
+        const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const numbers = '0123456789';
+        const underscores = '_';
+        const allChars = letters + numbers + underscores;
+        
+        let pwd = '';
+        pwd += letters.charAt(Math.floor(Math.random() * letters.length));
+        pwd += numbers.charAt(Math.floor(Math.random() * numbers.length));
+        pwd += underscores.charAt(Math.floor(Math.random() * underscores.length));
+        for (let i = 3; i < 10; i++) {
+          pwd += allChars.charAt(Math.floor(Math.random() * allChars.length));
+        }
+        finalPassword = pwd.split('').sort(() => 0.5 - Math.random()).join('');
+      } else if (['egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(gameName)) {
         // Egame password rules: 6-16 chars, mix of letters/numbers, allowed special characters
         const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
         const numbers = '0123456789';
@@ -156,10 +171,12 @@ router.post('/accounts', protect, async (req, res) => {
                     ? 'up'
                     : (gameName === 'vblink' 
                       ? 'vb' 
-                      : (gameName === 'golden_treasure' ? 'gt' : 'acc')))))));
+                      : (gameName === 'golden_treasure' 
+                        ? 'gt' 
+                        : (gameName === 'orion_stars' ? 'os' : 'acc'))))))));
         finalUsername = `${nameBase}${randNum}${suffix}`;
 
-        if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(gameName)) {
+        if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(gameName)) {
           try {
             const externalAcc = await GameOrchestrator.createExternalAccount(
               gameName,
@@ -212,20 +229,20 @@ router.post('/accounts', protect, async (req, res) => {
         return res.status(400).json({ success: false, message: 'Username and password are required for manual setup.' });
       }
 
-      if (['egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(gameName)) {
+      if (['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(gameName)) {
         const hasLetter = /[a-zA-Z]/.test(password);
         const hasNumber = /[0-9]/.test(password);
-        const allowedChars = /^[a-zA-Z0-9!@#\$%\^\/\.,\(\)]+$/.test(password);
+        const allowedChars = /^[a-zA-Z0-9!@#\$%\^\/\.,\(\)_]+$/.test(password);
         if (password.length < 6 || password.length > 16 || !hasLetter || !hasNumber || !allowedChars) {
-          const gameLabel = gameName === 'egame' ? 'Egame' : (gameName === 'ultra_panda' ? 'Ultra Panda' : (gameName === 'vblink' ? 'Vblink' : 'Golden Treasure'));
+          const gameLabel = gameName === 'egame' ? 'Egame' : (gameName === 'ultra_panda' ? 'Ultra Panda' : (gameName === 'vblink' ? 'Vblink' : (gameName === 'golden_treasure' ? 'Golden Treasure' : 'Orion Stars')));
           return res.status(400).json({
             success: false,
-            message: `${gameLabel} password must be 6-16 characters and contain a combination of letters and numbers (special characters allowed: !@#$%^/.,()).`
+            message: `${gameLabel} password must be 6-16 characters and contain a combination of letters and numbers (special characters allowed: !@#$%^/.,()_).`
           });
         }
       }
 
-      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(gameName)) {
+      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(gameName)) {
         try {
           const externalAcc = await GameOrchestrator.createExternalAccount(
             gameName,
@@ -287,7 +304,7 @@ router.get('/accounts/:id', protect, async (req, res) => {
     const account = await GameAccount.findOne({ _id: req.params.id, userId: req.user._id });
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(account.gameName)) {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(account.gameName)) {
       try {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
@@ -319,21 +336,21 @@ router.post('/accounts/:id/reset-password', protect, async (req, res) => {
     if (!account) return res.status(404).json({ success: false, message: 'Game account not found.' });
 
     // Validate password rules for Egame compatible games
-    if (['egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(account.gameName)) {
+    if (['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(account.gameName)) {
       const hasLetter = /[a-zA-Z]/.test(newPassword);
       const hasNumber = /[0-9]/.test(newPassword);
-      const allowedChars = /^[a-zA-Z0-9!@#\$%\^\/\.,\(\)]+$/.test(newPassword);
+      const allowedChars = /^[a-zA-Z0-9!@#\$%\^\/\.,\(\)_]+$/.test(newPassword);
       if (newPassword.length < 6 || newPassword.length > 16 || !hasLetter || !hasNumber || !allowedChars) {
-        const gameLabel = account.gameName === 'egame' ? 'Egame' : (account.gameName === 'ultra_panda' ? 'Ultra Panda' : (account.gameName === 'vblink' ? 'Vblink' : 'Golden Treasure'));
+        const gameLabel = account.gameName === 'egame' ? 'Egame' : (account.gameName === 'ultra_panda' ? 'Ultra Panda' : (account.gameName === 'vblink' ? 'Vblink' : (account.gameName === 'golden_treasure' ? 'Golden Treasure' : 'Orion Stars')));
         return res.status(400).json({
           success: false,
-          message: `${gameLabel} password must be 6-16 characters and contain a combination of letters and numbers (special characters allowed: !@#$%^/.,()).`
+          message: `${gameLabel} password must be 6-16 characters and contain a combination of letters and numbers (special characters allowed: !@#$%^/.,()_).`
         });
       }
     }
 
     // Sync to external API if active integration
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(account.gameName)) {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(account.gameName)) {
       if (!account.externalId) {
         try {
           const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
@@ -398,7 +415,7 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
     // Sync live balance first
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(account.gameName)) {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(account.gameName)) {
       try {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
@@ -434,7 +451,7 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
     }
 
     // Call game external API recharge
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(account.gameName)) {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(account.gameName)) {
       if (!account.externalId) {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
@@ -485,7 +502,7 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
     // Sync live balance first
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(account.gameName)) {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(account.gameName)) {
       try {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
@@ -524,7 +541,7 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
     }
 
     // Call game external API redeem
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(account.gameName)) {
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars'].includes(account.gameName)) {
       if (!account.externalId) {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;

@@ -98,7 +98,9 @@
           <div v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName) && cred.isConfigured" class="rounded-lg p-md border mb-md"
             :class="cred.status === 'active' ? 'border-primary/20 bg-primary/5' : 'border-error/20 bg-error/5'">
             <div class="flex justify-between items-center mb-sm">
-              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">API Token Status</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                {{ cred.gameName === 'orion_stars' ? 'Session Cookie Status' : 'API Token Status' }}
+              </span>
               <span class="text-xs font-bold" :class="cred.status === 'active' ? 'text-primary' : 'text-error'">
                 {{ cred.tokenExpiry }}
               </span>
@@ -268,11 +270,15 @@
               <!-- Manual Token Override (Hide for signature-based games) -->
               <template v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(newCred.gameName)">
                 <div class="space-y-xs">
-                  <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Manual API Session Token (Optional)</label>
-                  <input v-model="newCred.token" placeholder="Manual API Session Token" class="input-field" />
+                  <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">
+                    {{ newCred.gameName === 'orion_stars' ? 'Manual Session Cookie (ASP.NET_SessionId=...)' : 'Manual API Session Token (Optional)' }}
+                  </label>
+                  <input v-model="newCred.token" :placeholder="newCred.gameName === 'orion_stars' ? 'e.g. ASP.NET_SessionId=0qxl1tldicvblafg4ho0kshk' : 'Manual API Session Token'" class="input-field" />
                 </div>
                 <div v-if="newCred.token" class="space-y-xs text-left">
-                  <label class="text-[10px] text-on-surface-variant uppercase tracking-wider block font-bold">Token Expiry Date</label>
+                  <label class="text-[10px] text-on-surface-variant uppercase tracking-wider block font-bold">
+                    {{ newCred.gameName === 'orion_stars' ? 'Cookie Expiry Date' : 'Token Expiry Date' }}
+                  </label>
                   <input v-model="newCred.tokenExpiresAt" type="datetime-local" class="input-field" />
                 </div>
               </template>
@@ -387,9 +393,21 @@ async function fetchCredentials() {
         const diffMs = expires - now
         if (diffMs > 0) {
           status = 'active'
-          const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
-          tokenExpiry = `Expires in ${diffDays} day${diffDays > 1 ? 's' : ''}`
-          tokenPercent = Math.min(100, Math.max(10, Math.round((diffMs / (30 * 24 * 60 * 60 * 1000)) * 100)))
+          const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
+          if (diffHours >= 24) {
+            const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
+            tokenExpiry = `Expires in ${diffDays} day${diffDays > 1 ? 's' : ''}`
+          } else {
+            const diffMins = Math.ceil(diffMs / (1000 * 60))
+            if (diffHours > 0) {
+              const remainingMins = diffMins % 60
+              tokenExpiry = `Expires in ${diffHours} hr${diffHours > 1 ? 's' : ''} ${remainingMins} min${remainingMins !== 1 ? 's' : ''}`
+            } else {
+              tokenExpiry = `Expires in ${diffMins} min${diffMins > 1 ? 's' : ''}`
+            }
+          }
+          const maxDuration = cred.gameName === 'orion_stars' ? (6 * 60 * 60 * 1000) : (30 * 24 * 60 * 60 * 1000)
+          tokenPercent = Math.min(100, Math.max(10, Math.round((diffMs / maxDuration) * 100)))
         }
       } else if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName)) {
         // Dynamic signature authentication
