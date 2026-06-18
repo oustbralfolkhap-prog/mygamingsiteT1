@@ -1,5 +1,13 @@
 const axios = require('axios');
 const { GameCredential } = require('../models/index');
+const { HttpsProxyAgent } = require('https-proxy-agent');
+
+const useProxy = process.env.USE_US_PROXY === 'yes';
+const proxyUrl = process.env.US_PROXY_URL;
+const usProxyAgent = (useProxy && proxyUrl) ? new HttpsProxyAgent(proxyUrl) : null;
+
+const GAMEVAULT_COMPATIBLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'];
+const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink'];
 
 class GameOrchestrator {
   /**
@@ -88,6 +96,17 @@ class GameOrchestrator {
   }
 
   /**
+   * Generates Axios request config for Egame API requests, incorporating U.S. proxy routing if configured.
+   */
+  static getEgameRequestConfig(headers, timeout = 10000) {
+    const config = { headers, timeout };
+    if (usProxyAgent) {
+      config.httpsAgent = usProxyAgent;
+    }
+    return config;
+  }
+
+  /**
    * Helper to check if an Egame error/response is retryable.
    * Returns 'rate_limit', 'network', or null (non-retryable).
    */
@@ -153,7 +172,7 @@ class GameOrchestrator {
    * @param {string} requestedPassword - The player password to set
    */
   static async createExternalAccount(gameName, user, requestedUsername, requestedPassword) {
-    if (!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(gameName)) {
+    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
@@ -163,8 +182,8 @@ class GameOrchestrator {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
     }
 
-    if (gameName === 'egame') {
-      const token = await this.getValidToken(credential);
+    if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
+      let token = await this.getValidToken(credential);
       const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
       const url = `${baseUrl}/api/account/savePlayer`;
       const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
@@ -186,11 +205,11 @@ class GameOrchestrator {
         const timeMs = Date.now();
         const headers = this.getEgameHeaders(token, timeMs);
 
-        console.log(`[GameOrchestrator] Requesting Egame account creation for ${requestedUsername} via Axios... (Attempt ${attempts}/${maxAttempts})`);
+        console.log(`[GameOrchestrator] Requesting ${gameName} account creation for ${requestedUsername} via Axios... (Attempt ${attempts}/${maxAttempts})`);
         try {
-          const response = await axios.post(url, payload, { headers, timeout: 10000 });
+          const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
           const resData = response.data || {};
-          console.log(`[GameOrchestrator] Egame Response:`, resData);
+          console.log(`[GameOrchestrator] ${gameName} Response:`, resData);
 
           if (resData.code === 20000) {
             return {
@@ -200,17 +219,32 @@ class GameOrchestrator {
             };
           }
 
+          const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                               (resData.message && (
+                                 resData.message.includes('token invalid') || 
+                                 resData.message.includes('其它设备登录') || 
+                                 resData.message.includes('没有权限')
+                               ));
+          if (isTokenError && attempts < maxAttempts) {
+            console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in response (code: ${resData.code}, message: ${resData.message}). Renewing token and retrying...`);
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            token = await this.loginExternalGame(credential);
+            continue;
+          }
+
           const retryType = this.isEgameRetryable(null, resData);
           if (retryType && attempts < maxAttempts) {
             const delay = retryType === 'rate_limit' ? 4000 : 1500;
-            console.warn(`[GameOrchestrator] Egame account creation retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+            console.warn(`[GameOrchestrator] ${gameName} account creation retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
             continue;
           }
 
-          let errorMsg = resData.message || resData.msg || `Egame registration failed with code: ${resData.code}`;
-          if (resData.code === 8 || resData.code === 20 || resData.code === 52 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用") || errorMsg.includes("没有权限")) {
-            errorMsg = `Username already exists on the Egame server.`;
+          let errorMsg = resData.message || resData.msg || `${gameName} registration failed with code: ${resData.code}`;
+          if (resData.code === 8 || resData.code === 20 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用")) {
+            errorMsg = `Username already exists on the ${gameName} server.`;
           }
           throw new Error(`${errorMsg} (code: ${resData.code})`);
         } catch (error) {
@@ -218,22 +252,42 @@ class GameOrchestrator {
             throw error;
           }
           const resData = error.response?.data || {};
+          const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                               (resData.message && (
+                                 resData.message.includes('token invalid') || 
+                                 resData.message.includes('其它设备登录') || 
+                                 resData.message.includes('没有权限')
+                               )) || 
+                               (error.message && (
+                                 error.message.includes('token invalid') || 
+                                 error.message.includes('登录') || 
+                                 error.message.includes('没有权限')
+                               ));
+          if (isTokenError && attempts < maxAttempts) {
+            console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in catch. Renewing token and retrying...`);
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            token = await this.loginExternalGame(credential);
+            continue;
+          }
+
           const retryType = this.isEgameRetryable(error, resData);
           if (retryType && attempts < maxAttempts) {
             const delay = retryType === 'rate_limit' ? 4000 : 1500;
-            console.warn(`[GameOrchestrator] Egame account creation retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+            console.warn(`[GameOrchestrator] ${gameName} account creation retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
             continue;
           }
           let errorMsg = resData.message || resData.msg || error.message;
-          if (resData.code === 8 || resData.code === 20 || resData.code === 52 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用") || errorMsg.includes("没有权限")) {
-            errorMsg = `Username already exists on the Egame server. (code: ${resData.code || 8})`;
+          if (resData.code === 8 || resData.code === 20 || errorMsg.includes("exists") || errorMsg.includes("used") || errorMsg.includes("已被使用")) {
+            errorMsg = `Username already exists on the ${gameName} server. (code: ${resData.code || 8})`;
           }
-          console.error(`[GameOrchestrator] Egame Account Creation Error:`, errorMsg);
+          console.error(`[GameOrchestrator] ${gameName} Account Creation Error:`, errorMsg);
           throw new Error(errorMsg);
         }
       }
-      throw new Error(`Egame account creation failed after ${maxAttempts} attempts due to rate limit/errors.`);
+      throw new Error(`${gameName} account creation failed after ${maxAttempts} attempts due to rate limit/errors.`);
     }
 
     // Both GameVault and Vegas Sweep use signature-based API
@@ -313,7 +367,7 @@ class GameOrchestrator {
    * Logs in to the external API to renew token.
    */
   static async loginExternalGame(credential) {
-    if (credential.gameName === 'egame') {
+    if (EGAME_COMPATIBLE_GAMES.includes(credential.gameName)) {
       const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
       const loginUrl = `${baseUrl}/api/user/login`;
       const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
@@ -338,8 +392,8 @@ class GameOrchestrator {
           loginPayload.sign = this.signEgamePayload(loginPayload, salt);
           const headers = this.getEgameHeaders();
           
-          console.log(`[GameOrchestrator] Logging in to Egame via Axios... (Attempt ${attempts}/${maxAttempts})`);
-          const response = await axios.post(loginUrl, loginPayload, { headers, timeout: 10000 });
+          console.log(`[GameOrchestrator] Logging in to ${credential.gameName} via Axios... (Attempt ${attempts}/${maxAttempts})`);
+          const response = await axios.post(loginUrl, loginPayload, this.getEgameRequestConfig(headers, 10000));
           const loginData = response.data || {};
           
           if (loginData && loginData.code === 20000 && loginData.token) {
@@ -347,19 +401,19 @@ class GameOrchestrator {
             // Expire token in 6 hours (standard safety margin)
             credential.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
             await credential.save();
-            console.log(`[GameOrchestrator] Egame session token renewed and cached.`);
+            console.log(`[GameOrchestrator] ${credential.gameName} session token renewed and cached.`);
             return credential.token;
           }
 
           const retryType = this.isEgameRetryable(null, loginData);
           if (retryType && attempts < maxAttempts) {
             const delay = retryType === 'rate_limit' ? 4000 : 1500;
-            console.warn(`[GameOrchestrator] Egame login retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+            console.warn(`[GameOrchestrator] ${credential.gameName} login retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
             continue;
           }
 
-          throw new Error(loginData?.message || loginData?.msg || `Egame login returned code ${loginData?.code}`);
+          throw new Error(loginData?.message || loginData?.msg || `${credential.gameName} login returned code ${loginData?.code}`);
         } catch (error) {
           if (error.message && error.message.includes('returned code')) {
             throw error;
@@ -368,15 +422,15 @@ class GameOrchestrator {
           const retryType = this.isEgameRetryable(error, resData);
           if (retryType && attempts < maxAttempts) {
             const delay = retryType === 'rate_limit' ? 4000 : 1500;
-            console.warn(`[GameOrchestrator] Egame login retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+            console.warn(`[GameOrchestrator] ${credential.gameName} login retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
             continue;
           }
-          console.error(`[GameOrchestrator] Egame login failed:`, error.message);
-          throw new Error(`Unable to authenticate with Egame API: ${error.message}`);
+          console.error(`[GameOrchestrator] ${credential.gameName} login failed:`, error.message);
+          throw new Error(`Unable to authenticate with ${credential.gameName} API: ${error.message}`);
         }
       }
-      throw new Error(`Egame login failed after ${maxAttempts} attempts due to rate limit/errors.`);
+      throw new Error(`${credential.gameName} login failed after ${maxAttempts} attempts due to rate limit/errors.`);
     }
 
     const fallbackUrl = credential.gameName === 'vegas_sweep' 
@@ -425,7 +479,7 @@ class GameOrchestrator {
    */
   static isPlaceholder(credential) {
     if (!credential) return true;
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(credential.gameName)) {
+    if ([...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES].includes(credential.gameName)) {
       return !credential.loginPassword || 
              credential.loginPassword === 'YOUR_GAMEVAULT_SECRET_KEY' || 
              credential.loginPassword === 'YOUR_VEGASSWEEP_SECRET_KEY' ||
@@ -453,8 +507,8 @@ class GameOrchestrator {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
 
-      if (gameName === 'egame') {
-        const token = await this.getValidToken(credential);
+      if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
+        let token = await this.getValidToken(credential);
         const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
         const url = `${baseUrl}/api/search/Account`;
         const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
@@ -475,9 +529,9 @@ class GameOrchestrator {
           const timeMs = Date.now();
           const headers = this.getEgameHeaders(token, timeMs);
 
-          console.log(`[GameOrchestrator] Fetching Egame balance for ${username}... (Attempt ${attempts}/${maxAttempts})`);
+          console.log(`[GameOrchestrator] Fetching ${gameName} balance for ${username}... (Attempt ${attempts}/${maxAttempts})`);
           try {
-            const response = await axios.post(url, payload, { headers, timeout: 10000 });
+            const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
             const resData = response.data || {};
 
             if (resData.code === 20000) {
@@ -496,44 +550,79 @@ class GameOrchestrator {
               
               if (playerItem) {
                 const balanceVal = playerItem.Score !== undefined ? playerItem.Score : (playerItem.score !== undefined ? playerItem.score : (playerItem.balance || 0));
-                console.log(`[GameOrchestrator] Found live Egame user:`, playerItem);
+                console.log(`[GameOrchestrator] Found live ${gameName} user:`, playerItem);
                 return {
                   user_id: username,
                   balance: Number(balanceVal || 0)
                 };
               }
-              throw new Error(`Player ${username} not found in Egame search results.`);
+              throw new Error(`Player ${username} not found in ${gameName} search results.`);
+            }
+
+            const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                                 (resData.message && (
+                                   resData.message.includes('token invalid') || 
+                                   resData.message.includes('其它设备登录') || 
+                                   resData.message.includes('没有权限')
+                                 ));
+            if (isTokenError && attempts < maxAttempts) {
+              console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in response (code: ${resData.code}, message: ${resData.message}). Renewing token and retrying...`);
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              token = await this.loginExternalGame(credential);
+              continue;
             }
 
             const retryType = this.isEgameRetryable(null, resData);
             if (retryType && attempts < maxAttempts) {
               const delay = retryType === 'rate_limit' ? 4000 : 1500;
-              console.warn(`[GameOrchestrator] Egame fetchUserDetails retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+              console.warn(`[GameOrchestrator] ${gameName} fetchUserDetails retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
               await new Promise(resolve => setTimeout(resolve, delay));
               continue;
             }
 
-            throw new Error(resData.message || resData.msg || `Egame userDetails failed with code: ${resData.code}`);
+            throw new Error(resData.message || resData.msg || `${gameName} userDetails failed with code: ${resData.code}`);
           } catch (error) {
             if (error.message && (error.message.includes('not found') || error.message.includes('failed with code:'))) {
               throw error;
             }
             const resData = error.response?.data || {};
+            const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                                 (resData.message && (
+                                   resData.message.includes('token invalid') || 
+                                   resData.message.includes('其它设备登录') || 
+                                   resData.message.includes('没有权限')
+                                 )) || 
+                                 (error.message && (
+                                   error.message.includes('token invalid') || 
+                                   error.message.includes('登录') || 
+                                   error.message.includes('没有权限')
+                                 ));
+            if (isTokenError && attempts < maxAttempts) {
+              console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in catch. Renewing token and retrying...`);
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              token = await this.loginExternalGame(credential);
+              continue;
+            }
+
             const retryType = this.isEgameRetryable(error, resData);
             if (retryType && attempts < maxAttempts) {
               const delay = retryType === 'rate_limit' ? 4000 : 1500;
-              console.warn(`[GameOrchestrator] Egame fetchUserDetails retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+              console.warn(`[GameOrchestrator] ${gameName} fetchUserDetails retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
               await new Promise(resolve => setTimeout(resolve, delay));
               continue;
             }
-            console.error(`[GameOrchestrator] Egame User Details Fetch Error:`, error.message);
+            console.error(`[GameOrchestrator] ${gameName} User Details Fetch Error:`, error.message);
             throw error;
           }
         }
-        throw new Error(`Egame fetchUserDetails failed after ${maxAttempts} attempts due to rate limit/errors.`);
+        throw new Error(`${gameName} fetchUserDetails failed after ${maxAttempts} attempts due to rate limit/errors.`);
       }
 
-      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
+      if (GAMEVAULT_COMPATIBLE_GAMES.includes(gameName)) {
         let userId = cachedAccount?.externalId;
         if (!userId) {
           try {
@@ -602,8 +691,8 @@ class GameOrchestrator {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
 
-      if (gameName === 'egame') {
-        const token = await this.getValidToken(credential);
+      if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
+        let token = await this.getValidToken(credential);
         const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
         const url = `${baseUrl}/api/account/enterScore`;
         const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
@@ -628,44 +717,79 @@ class GameOrchestrator {
           const timeMs = Date.now();
           const headers = this.getEgameHeaders(token, timeMs);
 
-          console.log(`[GameOrchestrator] Sending live Egame recharge for ${playerAccount} (+$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+          console.log(`[GameOrchestrator] Sending live ${gameName} recharge for ${playerAccount} (+$${amount})... (Attempt ${attempts}/${maxAttempts})`);
           try {
-            const response = await axios.post(url, payload, { headers, timeout: 10000 });
+            const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
             const resData = response.data || {};
 
             if (resData.code === 20000) {
-              console.log(`[GameOrchestrator] Live Egame recharge successful!`);
+              console.log(`[GameOrchestrator] Live ${gameName} recharge successful!`);
               return true;
+            }
+
+            const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                                 (resData.message && (
+                                   resData.message.includes('token invalid') || 
+                                   resData.message.includes('其它设备登录') || 
+                                   resData.message.includes('没有权限')
+                                 ));
+            if (isTokenError && attempts < maxAttempts) {
+              console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in response (code: ${resData.code}, message: ${resData.message}). Renewing token and retrying...`);
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              token = await this.loginExternalGame(credential);
+              continue;
             }
 
             const retryType = this.isEgameRetryable(null, resData);
             if (retryType && attempts < maxAttempts) {
               const delay = retryType === 'rate_limit' ? 4000 : 1500;
-              console.warn(`[GameOrchestrator] Egame recharge retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+              console.warn(`[GameOrchestrator] ${gameName} recharge retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
               await new Promise(resolve => setTimeout(resolve, delay));
               continue;
             }
 
-            throw new Error(resData.message || resData.msg || `Egame recharge failed with code: ${resData.code}`);
+            throw new Error(resData.message || resData.msg || `${gameName} recharge failed with code: ${resData.code}`);
           } catch (error) {
             if (error.message && error.message.includes('failed with code:')) {
               throw error;
             }
             const resData = error.response?.data || {};
+            const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                                 (resData.message && (
+                                   resData.message.includes('token invalid') || 
+                                   resData.message.includes('其它设备登录') || 
+                                   resData.message.includes('没有权限')
+                                 )) || 
+                                 (error.message && (
+                                   error.message.includes('token invalid') || 
+                                   error.message.includes('登录') || 
+                                   error.message.includes('没有权限')
+                                 ));
+            if (isTokenError && attempts < maxAttempts) {
+              console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in catch. Renewing token and retrying...`);
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              token = await this.loginExternalGame(credential);
+              continue;
+            }
+
             const retryType = this.isEgameRetryable(error, resData);
             if (retryType && attempts < maxAttempts) {
               const delay = retryType === 'rate_limit' ? 4000 : 1500;
-              console.warn(`[GameOrchestrator] Egame recharge retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+              console.warn(`[GameOrchestrator] ${gameName} recharge retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
               await new Promise(resolve => setTimeout(resolve, delay));
               continue;
             }
             throw error;
           }
         }
-        throw new Error(`Egame recharge failed after ${maxAttempts} attempts due to rate limit/errors.`);
+        throw new Error(`${gameName} recharge failed after ${maxAttempts} attempts due to rate limit/errors.`);
       }
 
-      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
+      if (GAMEVAULT_COMPATIBLE_GAMES.includes(gameName)) {
         const fallbackUrl = gameName === 'vegas_sweep' 
           ? 'https://agent.lasvegassweeps.com' 
           : (gameName === 'juwa' || gameName === 'juwa_2') 
@@ -708,7 +832,11 @@ class GameOrchestrator {
           ? 'Juwa'
           : (gameName === 'juwa_2' 
             ? 'Juwa 2.0' 
-            : (gameName === 'egame' ? 'Egame' : 'GameVault')));
+            : (gameName === 'egame'
+              ? 'Egame'
+              : (gameName === 'ultra_panda'
+                ? 'Ultra Panda'
+                : (gameName === 'vblink' ? 'Vblink' : 'GameVault')))));
       throw new Error(`${gameLabel} Recharge Error: ${error.response?.data?.msg || error.message}`);
     }
   }
@@ -724,8 +852,8 @@ class GameOrchestrator {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
 
-      if (gameName === 'egame') {
-        const token = await this.getValidToken(credential);
+      if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
+        let token = await this.getValidToken(credential);
         const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
         const url = `${baseUrl}/api/account/enterScore`;
         const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
@@ -750,44 +878,79 @@ class GameOrchestrator {
           const timeMs = Date.now();
           const headers = this.getEgameHeaders(token, timeMs);
 
-          console.log(`[GameOrchestrator] Sending live Egame withdraw for ${playerAccount} (-$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+          console.log(`[GameOrchestrator] Sending live ${gameName} withdraw for ${playerAccount} (-$${amount})... (Attempt ${attempts}/${maxAttempts})`);
           try {
-            const response = await axios.post(url, payload, { headers, timeout: 10000 });
+            const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
             const resData = response.data || {};
 
             if (resData.code === 20000) {
-              console.log(`[GameOrchestrator] Live Egame withdraw successful!`);
+              console.log(`[GameOrchestrator] Live ${gameName} withdraw successful!`);
               return true;
+            }
+
+            const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                                 (resData.message && (
+                                   resData.message.includes('token invalid') || 
+                                   resData.message.includes('其它设备登录') || 
+                                   resData.message.includes('没有权限')
+                                 ));
+            if (isTokenError && attempts < maxAttempts) {
+              console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in response (code: ${resData.code}, message: ${resData.message}). Renewing token and retrying...`);
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              token = await this.loginExternalGame(credential);
+              continue;
             }
 
             const retryType = this.isEgameRetryable(null, resData);
             if (retryType && attempts < maxAttempts) {
               const delay = retryType === 'rate_limit' ? 4000 : 1500;
-              console.warn(`[GameOrchestrator] Egame withdraw retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+              console.warn(`[GameOrchestrator] ${gameName} withdraw retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
               await new Promise(resolve => setTimeout(resolve, delay));
               continue;
             }
 
-            throw new Error(resData.message || resData.msg || `Egame withdraw failed with code: ${resData.code}`);
+            throw new Error(resData.message || resData.msg || `${gameName} withdraw failed with code: ${resData.code}`);
           } catch (error) {
             if (error.message && error.message.includes('failed with code:')) {
               throw error;
             }
             const resData = error.response?.data || {};
+            const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                                 (resData.message && (
+                                   resData.message.includes('token invalid') || 
+                                   resData.message.includes('其它设备登录') || 
+                                   resData.message.includes('没有权限')
+                                 )) || 
+                                 (error.message && (
+                                   error.message.includes('token invalid') || 
+                                   error.message.includes('登录') || 
+                                   error.message.includes('没有权限')
+                                 ));
+            if (isTokenError && attempts < maxAttempts) {
+              console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in catch. Renewing token and retrying...`);
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              token = await this.loginExternalGame(credential);
+              continue;
+            }
+
             const retryType = this.isEgameRetryable(error, resData);
             if (retryType && attempts < maxAttempts) {
               const delay = retryType === 'rate_limit' ? 4000 : 1500;
-              console.warn(`[GameOrchestrator] Egame withdraw retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+              console.warn(`[GameOrchestrator] ${gameName} withdraw retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
               await new Promise(resolve => setTimeout(resolve, delay));
               continue;
             }
             throw error;
           }
         }
-        throw new Error(`Egame withdraw failed after ${maxAttempts} attempts due to rate limit/errors.`);
+        throw new Error(`${gameName} withdraw failed after ${maxAttempts} attempts due to rate limit/errors.`);
       }
 
-      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
+      if (GAMEVAULT_COMPATIBLE_GAMES.includes(gameName)) {
         const fallbackUrl = gameName === 'vegas_sweep' 
           ? 'https://agent.lasvegassweeps.com' 
           : (gameName === 'juwa' || gameName === 'juwa_2') 
@@ -830,7 +993,11 @@ class GameOrchestrator {
           ? 'Juwa'
           : (gameName === 'juwa_2' 
             ? 'Juwa 2.0' 
-            : (gameName === 'egame' ? 'Egame' : 'GameVault')));
+            : (gameName === 'egame'
+              ? 'Egame'
+              : (gameName === 'ultra_panda'
+                ? 'Ultra Panda'
+                : (gameName === 'vblink' ? 'Vblink' : 'GameVault')))));
       throw new Error(`${gameLabel} Redeem Error: ${error.response?.data?.msg || error.message}`);
     }
   }
@@ -839,7 +1006,7 @@ class GameOrchestrator {
    * Resets a player's password on the external game server.
    */
   static async resetExternalPassword(gameName, externalId, username, newPassword) {
-    if (!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame'].includes(gameName)) {
+    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
@@ -848,8 +1015,8 @@ class GameOrchestrator {
       throw new Error(`Credentials not found for ${gameName}.`);
     }
 
-    if (gameName === 'egame') {
-      const token = await this.getValidToken(credential);
+    if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
+      let token = await this.getValidToken(credential);
       const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
       const url = `${baseUrl}/api/account/updatePlayer`;
       const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
@@ -877,45 +1044,80 @@ class GameOrchestrator {
         const timeMs = Date.now();
         const headers = this.getEgameHeaders(token, timeMs);
 
-        console.log(`[GameOrchestrator] Resetting Egame password for ${playerAccount} via Axios... (Attempt ${attempts}/${maxAttempts})`);
+        console.log(`[GameOrchestrator] Resetting ${gameName} password for ${playerAccount} via Axios... (Attempt ${attempts}/${maxAttempts})`);
         try {
-          const response = await axios.post(url, payload, { headers, timeout: 10000 });
+          const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
           const resData = response.data || {};
           if (resData.code === 20000) {
-            console.log(`[GameOrchestrator] Egame password reset successful!`);
+            console.log(`[GameOrchestrator] ${gameName} password reset successful!`);
             return true;
+          }
+
+          const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                               (resData.message && (
+                                 resData.message.includes('token invalid') || 
+                                 resData.message.includes('其它设备登录') || 
+                                 resData.message.includes('没有权限')
+                               ));
+          if (isTokenError && attempts < maxAttempts) {
+            console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in response (code: ${resData.code}, message: ${resData.message}). Renewing token and retrying...`);
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            token = await this.loginExternalGame(credential);
+            continue;
           }
 
           const retryType = this.isEgameRetryable(null, resData);
           if (retryType && attempts < maxAttempts) {
             const delay = retryType === 'rate_limit' ? 4000 : 1500;
-            console.warn(`[GameOrchestrator] Egame password reset retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
+            console.warn(`[GameOrchestrator] ${gameName} password reset retryable error (${retryType}) on response. Retrying in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
             continue;
           }
 
-          throw new Error(resData.message || resData.msg || `Egame password reset failed with code: ${resData.code}`);
+          throw new Error(resData.message || resData.msg || `${gameName} password reset failed with code: ${resData.code}`);
         } catch (error) {
           if (error.message && error.message.includes('failed with code:')) {
             throw error;
           }
           const resData = error.response?.data || {};
+          const isTokenError = resData.code === -3 || resData.code === 223 || resData.code === 52 || 
+                               (resData.message && (
+                                 resData.message.includes('token invalid') || 
+                                 resData.message.includes('其它设备登录') || 
+                                 resData.message.includes('没有权限')
+                               )) || 
+                               (error.message && (
+                                 error.message.includes('token invalid') || 
+                                 error.message.includes('登录') || 
+                                 error.message.includes('没有权限')
+                               ));
+          if (isTokenError && attempts < maxAttempts) {
+            console.warn(`[GameOrchestrator] ${gameName} session/token invalidation detected in catch. Renewing token and retrying...`);
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            token = await this.loginExternalGame(credential);
+            continue;
+          }
+
           const retryType = this.isEgameRetryable(error, resData);
           if (retryType && attempts < maxAttempts) {
             const delay = retryType === 'rate_limit' ? 4000 : 1500;
-            console.warn(`[GameOrchestrator] Egame password reset retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
+            console.warn(`[GameOrchestrator] ${gameName} password reset retryable error (${retryType}) on catch. Retrying in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
             continue;
           }
           const errorMsg = resData.message || resData.msg || error.message;
-          console.error(`[GameOrchestrator] Egame Password Reset Error:`, errorMsg);
+          console.error(`[GameOrchestrator] ${gameName} Password Reset Error:`, errorMsg);
           throw new Error(errorMsg);
         }
       }
-      throw new Error(`Egame password reset failed after ${maxAttempts} attempts due to rate limit/errors.`);
+      throw new Error(`${gameName} password reset failed after ${maxAttempts} attempts due to rate limit/errors.`);
     }
 
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(gameName)) {
+    if (GAMEVAULT_COMPATIBLE_GAMES.includes(gameName)) {
       const fallbackUrl = gameName === 'vegas_sweep' 
         ? 'https://agent.lasvegassweeps.com' 
         : (gameName === 'juwa' || gameName === 'juwa_2') 
