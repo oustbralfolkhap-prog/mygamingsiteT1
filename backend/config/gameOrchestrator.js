@@ -836,7 +836,9 @@ class GameOrchestrator {
               ? 'Egame'
               : (gameName === 'ultra_panda'
                 ? 'Ultra Panda'
-                : (gameName === 'vblink' ? 'Vblink' : 'GameVault')))));
+                : (gameName === 'vblink' 
+                  ? 'Vblink' 
+                  : (gameName === 'golden_treasure' ? 'Golden Treasure' : 'GameVault'))))));
       throw new Error(`${gameLabel} Recharge Error: ${error.response?.data?.msg || error.message}`);
     }
   }
@@ -997,7 +999,9 @@ class GameOrchestrator {
               ? 'Egame'
               : (gameName === 'ultra_panda'
                 ? 'Ultra Panda'
-                : (gameName === 'vblink' ? 'Vblink' : 'GameVault')))));
+                : (gameName === 'vblink' 
+                  ? 'Vblink' 
+                  : (gameName === 'golden_treasure' ? 'Golden Treasure' : 'GameVault'))))));
       throw new Error(`${gameLabel} Redeem Error: ${error.response?.data?.msg || error.message}`);
     }
   }
