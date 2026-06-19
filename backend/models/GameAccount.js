@@ -7,7 +7,7 @@ const gameAccountSchema = new mongoose.Schema({
     required: true,
     enum: ['fire_kirin', 'orion_stars', 'juwa', 'juwa_2', 'game_vault',
            'vegas_sweep', 'panda_masters', 'golden_treasure', 'vblink',
-           'milkyway', 'ultra_panda', 'egame', 'acebook', 'cash_machine', 'game_room']
+           'milkyway', 'ultra_panda', 'egame', 'cash_machine', 'game_room']
   },
   gameDisplayName: { type: String, required: true },
   username: { type: String, required: true },

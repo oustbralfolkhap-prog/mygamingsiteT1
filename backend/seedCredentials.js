@@ -22,7 +22,7 @@ async function seed() {
       loginUsername: 'gv_teamraven',
       loginPassword: 'YOUR_GAMEVAULT_LOGIN_PASSWORD', // Replace with actual login password
       token: '277b4425c493a3aa4d42b28b1c97c9c8eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkuZ2FtZXZhdWx0OTk5LmNvbSIsImF1ZCI6ImFwaS5nYW1ldmF1bHQ5OTkuY29tIiwiaWF0IjoxNzgwMDE0NTY1LCJuYmYiOjE3ODAwMTQ1NjUsImV4cCI6MTc4MDAzNjE2NSwianRpIjp7ImFnZW50X2lkIjoiMTM2NjczIiwidHlwZSI6ImFnZW50Iiwicm9sZV9sZXZlbCI6IjYiLCJhZ2VudF9uYW1lIjoiZ3ZfdGVhbXJhdmVuIiwibG9naW5fdG9rZW4iOiI3OTUyOTFkNDhhYzk5OTM5YjVmZTMxNWM2ZWU4NjU3OCIsInNlc3Npb25fdG9rZW4iOiIyNzdiNDQyNWM0OTNhM2FhNGQ0MmIyOGIxYzk3YzljOCJ9fQ.wnlMY3PF3uc4fhHRLlwYQLPZii_mNWmBLskwCvwc7IY', // Your active token
-      tokenExpiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000), // Expiration offset (6h)
+      tokenExpiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000), // Expiration offset (2h)
       status: 'active',
       apiBaseUrl: 'https://agent.gamevault999.com'
     },

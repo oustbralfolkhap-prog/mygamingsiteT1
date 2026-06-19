@@ -99,7 +99,7 @@
             :class="cred.status === 'active' ? 'border-primary/20 bg-primary/5' : 'border-error/20 bg-error/5'">
             <div class="flex justify-between items-center mb-sm">
               <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                {{ cred.gameName === 'orion_stars' ? 'Session Cookie Status' : 'API Token Status' }}
+                {{ ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName) ? 'Session Cookie Status' : 'API Token Status' }}
               </span>
               <span class="text-xs font-bold" :class="cred.status === 'active' ? 'text-primary' : 'text-error'">
                 {{ cred.tokenExpiry }}
@@ -135,7 +135,7 @@
         <!-- Actions -->
         <div class="px-lg pb-lg flex flex-col gap-sm">
           <template v-if="cred.isConfigured">
-            <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
+            <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
               <span class="material-symbols-outlined text-sm">refresh</span> REFRESH TOKEN
             </button>
             <div class="flex gap-sm">
@@ -194,7 +194,7 @@
               <td class="px-lg py-md text-sm text-on-surface-variant">{{ cred.updated }}</td>
               <td class="px-lg py-md text-right">
                 <div class="flex gap-xs items-center justify-end">
-                  <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName)" @click="refreshToken(cred)" class="text-primary text-xs font-bold hover:underline">Refresh</button>
+                  <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName)" @click="refreshToken(cred)" class="text-primary text-xs font-bold hover:underline">Refresh</button>
                   <span v-else class="text-on-surface-variant text-xs italic">N/A</span>
                 </div>
               </td>
@@ -267,17 +267,17 @@
                 <input v-model="newCred.iosLink" placeholder="iOS App Download URL" class="input-field" />
               </div>
 
-              <!-- Manual Token Override (Hide for signature-based games) -->
-              <template v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(newCred.gameName)">
+              <!-- Manual Token Override (Hide for signature-based games, orion_stars, milkyway, fire_kirin, and panda_masters) -->
+              <template v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(newCred.gameName)">
                 <div class="space-y-xs">
                   <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">
-                    {{ newCred.gameName === 'orion_stars' ? 'Manual Session Cookie (ASP.NET_SessionId=...)' : 'Manual API Session Token (Optional)' }}
+                    Manual API Session Token (Optional)
                   </label>
-                  <input v-model="newCred.token" :placeholder="newCred.gameName === 'orion_stars' ? 'e.g. ASP.NET_SessionId=0qxl1tldicvblafg4ho0kshk' : 'Manual API Session Token'" class="input-field" />
+                  <input v-model="newCred.token" placeholder="Manual API Session Token" class="input-field" />
                 </div>
                 <div v-if="newCred.token" class="space-y-xs text-left">
                   <label class="text-[10px] text-on-surface-variant uppercase tracking-wider block font-bold">
-                    {{ newCred.gameName === 'orion_stars' ? 'Cookie Expiry Date' : 'Token Expiry Date' }}
+                    Token Expiry Date
                   </label>
                   <input v-model="newCred.tokenExpiresAt" type="datetime-local" class="input-field" />
                 </div>
@@ -292,6 +292,7 @@
         </div>
       </Transition>
     </Teleport>
+
   </AppLayout>
 </template>
 
@@ -309,6 +310,8 @@ const newCred = ref({ gameName: '', gameId: '', loginUsername: '', loginPassword
 const credentials = ref([])
 const actionLoading = ref(false)
 
+
+
 const gameOptions = [
   { id: 'fire_kirin', displayName: 'Fire Kirin' },
   { id: 'orion_stars', displayName: 'Orion Stars' },
@@ -322,7 +325,6 @@ const gameOptions = [
   { id: 'milkyway', displayName: 'Milky Way' },
   { id: 'ultra_panda', displayName: 'Ultra Panda' },
   { id: 'egame', displayName: 'Egame' },
-  { id: 'acebook', displayName: 'Acebook' },
   { id: 'cash_machine', displayName: 'Cash Machine' },
   { id: 'game_room', displayName: 'Game Room' }
 ]
@@ -406,7 +408,7 @@ async function fetchCredentials() {
               tokenExpiry = `Expires in ${diffMins} min${diffMins > 1 ? 's' : ''}`
             }
           }
-          const maxDuration = cred.gameName === 'orion_stars' ? (6 * 60 * 60 * 1000) : (30 * 24 * 60 * 60 * 1000)
+          const maxDuration = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName) ? (4 * 60 * 60 * 1000) : (6 * 60 * 60 * 1000)
           tokenPercent = Math.min(100, Math.max(10, Math.round((diffMs / maxDuration) * 100)))
         }
       } else if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName)) {

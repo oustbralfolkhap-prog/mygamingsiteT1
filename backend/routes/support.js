@@ -1,6 +1,7 @@
 const express = require('express');
 const { protect, requireRole } = require('../middleware/auth');
 const { ChatThread, ChatMessage } = require('../models/index');
+const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
 let caseCounter = 4800;
@@ -122,12 +123,24 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
     const thread = await ChatThread.findById(req.params.id);
     if (!thread) return res.status(404).json({ success: false, message: 'Thread not found' });
 
+    const uploadedAttachments = [];
+    if (attachments && Array.isArray(attachments)) {
+      for (const attachment of attachments) {
+        if (attachment.startsWith('data:image')) {
+          const uploadedUrl = await uploadImage(attachment, 'support');
+          uploadedAttachments.push(uploadedUrl);
+        } else {
+          uploadedAttachments.push(attachment);
+        }
+      }
+    }
+
     const msg = await ChatMessage.create({
       threadId: thread._id,
       senderId: req.user._id,
       senderRole: req.user.role,
       message: message || '',
-      attachments: attachments || []
+      attachments: uploadedAttachments
     });
 
     thread.lastMessageAt = new Date();

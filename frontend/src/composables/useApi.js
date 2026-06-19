@@ -19,7 +19,11 @@ api.interceptors.response.use(
   err => {
     if (err.response?.status === 401) {
       localStorage.removeItem('lc_token')
-      window.location.href = '/login'
+      const isLoginRequest = err.config?.url?.includes('/auth/login')
+      const isAlreadyOnLogin = window.location.pathname === '/login'
+      if (!isLoginRequest && !isAlreadyOnLogin) {
+        window.location.href = '/login'
+      }
     }
     return Promise.reject(err)
   }

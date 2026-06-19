@@ -9,6 +9,7 @@ const {
   AuditLog,
   SpinReward
 } = require('../models/index');
+const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
 // ─── Player Withdrawal Operations ───
@@ -52,6 +53,10 @@ router.post('/request', protect, async (req, res) => {
 
     const ticketId = `WD-${Date.now().toString().slice(-6)}`;
 
+    const uploadedQrUrl = receiverQrUrl && receiverQrUrl.startsWith('data:image')
+      ? await uploadImage(receiverQrUrl, 'withdrawals')
+      : (receiverQrUrl || '');
+
     const request = await WithdrawalRequest.create({
       userId: req.user._id,
       ticketId,
@@ -59,7 +64,7 @@ router.post('/request', protect, async (req, res) => {
       method,
       receiverTag,
       receiverName,
-      receiverQrUrl: receiverQrUrl || '',
+      receiverQrUrl: uploadedQrUrl,
       status: 'pending'
     });
 
@@ -266,7 +271,10 @@ router.patch('/admin/requests/:id', async (req, res) => {
     request.processedAt = new Date();
 
     if (status === 'approved') {
-      request.proofUrl = proofUrl;
+      const uploadedProofUrl = proofUrl && proofUrl.startsWith('data:image')
+        ? await uploadImage(proofUrl, 'receipts')
+        : proofUrl;
+      request.proofUrl = uploadedProofUrl;
       await request.save();
     } else if (status === 'rejected') {
       // Refund the locked amount back to the player's cash balance!

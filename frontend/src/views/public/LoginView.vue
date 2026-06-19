@@ -58,6 +58,12 @@
 
           <!-- Forms -->
           <form @submit.prevent="handleSubmit" class="space-y-md">
+            <!-- General Error Block -->
+            <div v-if="formErrors.general" class="bg-error-container/20 border border-error/30 text-error p-md rounded-xl text-xs flex items-center gap-sm animate-fade-in text-left">
+              <span class="material-symbols-outlined text-lg shrink-0">error</span>
+              <span>{{ formErrors.general }}</span>
+            </div>
+
             <!-- Email Mode (Verification code input) -->
             <div v-if="viewMode === 'verify'" class="space-y-md animate-fade-in text-center">
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
@@ -74,6 +80,9 @@
                 <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">6-DIGIT VERIFICATION CODE</label>
                 <input v-model="otpInput" type="text" maxlength="6" placeholder="e.g. 123456"
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
+                <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center justify-center gap-xs">
+                  <span>⚠️ {{ formErrors.otp }}</span>
+                </p>
               </div>
 
               <!-- Submit OTP Code -->
@@ -111,6 +120,9 @@
                 <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">EMAIL</label>
                 <input v-model="emailInput" type="email" placeholder="crown@elite.com" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center text-left gap-xs">
+                  <span>⚠️ {{ formErrors.email }}</span>
+                </p>
               </div>
 
               <!-- Password Input -->
@@ -122,23 +134,17 @@
                   class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                   <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
                 </button>
+                <p v-if="formErrors.password" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center text-left gap-xs">
+                  <span>⚠️ {{ formErrors.password }}</span>
+                </p>
               </div>
 
               <!-- Forgot Password link -->
               <div class="text-right -mt-sm animate-fade-in">
-                <button @click="viewMode = 'forgot'; passwordInput = ''; confirmPasswordInput = ''" type="button"
+                <button @click="viewMode = 'forgot'; passwordInput = ''; confirmPasswordInput = ''; formErrors = { email: '', password: '', confirmPassword: '', otp: '', general: '' }" type="button"
                   class="text-[10px] text-primary font-bold hover:underline cursor-pointer bg-transparent border-none p-0 inline">
                   Forgot Password?
                 </button>
-              </div>
-
-              <!-- Terms Checkbox (Simple reminder check) -->
-              <div class="flex items-start gap-md pt-xs">
-                <input v-model="termsAccepted" type="checkbox" id="login-terms"
-                  class="mt-1 w-4 h-4 rounded border-outline-variant text-primary cursor-pointer" />
-                <label for="login-terms" class="text-[11px] text-on-surface-variant leading-tight cursor-pointer">
-                  I accept the <a href="#" class="text-primary hover:underline">Terms of Service</a> and confirm I am over 21.
-                </label>
               </div>
 
               <!-- Submit Login -->
@@ -164,6 +170,9 @@
                 <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">REGISTERED EMAIL</label>
                 <input v-model="emailInput" type="email" placeholder="crown@elite.com" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                  <span>⚠️ {{ formErrors.email }}</span>
+                </p>
               </div>
 
               <!-- Submit Request -->
@@ -175,7 +184,7 @@
 
               <!-- Back to Login Link -->
               <div class="pt-xs">
-                <button @click="viewMode = 'login'" type="button"
+                <button @click="viewMode = 'login'; formErrors = { email: '', password: '', confirmPassword: '', otp: '', general: '' }" type="button"
                   class="text-[10px] text-on-surface-variant/80 hover:text-white cursor-pointer bg-transparent border-none">
                   ← Back to Sign In
                 </button>
@@ -198,6 +207,9 @@
                 <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">6-DIGIT RESET CODE</label>
                 <input v-model="otpInput" type="text" maxlength="6" placeholder="e.g. 123456" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
+                <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center justify-center gap-xs">
+                  <span>⚠️ {{ formErrors.otp }}</span>
+                </p>
               </div>
 
               <!-- New Password Input -->
@@ -209,6 +221,9 @@
                   class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                   <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
                 </button>
+                <p v-if="formErrors.password" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                  <span>⚠️ {{ formErrors.password }}</span>
+                </p>
               </div>
 
               <!-- Confirm Password Input -->
@@ -216,7 +231,14 @@
                 <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">CONFIRM PASSWORD</label>
                 <input v-model="confirmPasswordInput" :type="showPassword ? 'text' : 'password'" placeholder="Repeat password" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
-                <p v-if="passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput"
+                <button @click="showPassword = !showPassword" type="button"
+                  class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
+                  <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
+                </button>
+                <p v-if="formErrors.confirmPassword" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                  <span>⚠️ {{ formErrors.confirmPassword }}</span>
+                </p>
+                <p v-else-if="passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput"
                   class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ Passwords do not match</span>
                 </p>
@@ -243,7 +265,7 @@
 
               <!-- Back to Sign In link -->
               <div class="pt-xs">
-                <button @click="viewMode = 'login'" type="button"
+                <button @click="viewMode = 'login'; formErrors = { email: '', password: '', confirmPassword: '', otp: '', general: '' }" type="button"
                   class="text-[10px] text-on-surface-variant/80 hover:text-white cursor-pointer bg-transparent border-none">
                   ← Cancel & Back to Sign In
                 </button>
@@ -285,7 +307,7 @@ const auth          = useAuthStore()
 const ui            = useUiStore()
 
 const loading       = ref(false)
-const termsAccepted = ref(false)
+const termsAccepted = ref(true)
 const showPassword  = ref(false)
 
 // State management
@@ -297,15 +319,19 @@ const passwordInput        = ref('')
 const confirmPasswordInput = ref('')
 const otpInput             = ref('')
 
+const formErrors = ref({
+  email: '',
+  password: '',
+  confirmPassword: '',
+  otp: '',
+  general: ''
+})
+
 // Cooldown Management
 const resendCooldown= ref(0)
 let resendTimer     = null
 
 function loginGoogle() {
-  if (!termsAccepted.value) {
-    ui.warning('Please accept the terms of service first.')
-    return
-  }
   loading.value = true
   
   let redirectPath = ''
@@ -329,12 +355,25 @@ async function handleSubmit() {
 }
 
 async function loginEmail() {
-  if (!termsAccepted.value) {
-    ui.warning('Please accept the terms of service first.')
-    return
+  formErrors.value = {
+    email: '',
+    password: '',
+    confirmPassword: '',
+    otp: '',
+    general: ''
   }
-  if (!emailInput.value.trim() || !passwordInput.value) {
-    ui.warning('Please enter both email and password.')
+
+  let hasErrors = false
+  if (!emailInput.value.trim()) {
+    formErrors.value.email = 'Email address is required.'
+    hasErrors = true
+  }
+  if (!passwordInput.value) {
+    formErrors.value.password = 'Password is required.'
+    hasErrors = true
+  }
+
+  if (hasErrors) {
     return
   }
 
@@ -361,15 +400,30 @@ async function loginEmail() {
       }
     }
   } catch (e) {
-    ui.error(e.response?.data?.message || 'Invalid email or password.')
+    const errMsg = e.response?.data?.message || 'Invalid email or password.'
+    if (errMsg.toLowerCase().includes('email')) {
+      formErrors.value.email = errMsg
+    } else if (errMsg.toLowerCase().includes('password')) {
+      formErrors.value.password = errMsg
+    } else {
+      formErrors.value.general = errMsg
+    }
   } finally {
     loading.value = false
   }
 }
 
 async function verifyOtpCode() {
+  formErrors.value = {
+    email: '',
+    password: '',
+    confirmPassword: '',
+    otp: '',
+    general: ''
+  }
+
   if (otpInput.value.trim().length !== 6) {
-    ui.warning('Please enter the 6-digit OTP verification code.')
+    formErrors.value.otp = 'Please enter the 6-digit OTP verification code.'
     return
   }
 
@@ -390,13 +444,14 @@ async function verifyOtpCode() {
       router.push(redirect)
     }
   } catch (e) {
-    ui.error(e.response?.data?.message || 'Invalid or expired OTP code.')
+    formErrors.value.otp = e.response?.data?.message || 'Invalid or expired OTP code.'
   } finally {
     loading.value = false
   }
 }
 
 async function resendOtp() {
+  formErrors.value.general = ''
   try {
     await api.post('/auth/resend-otp', {
       email: emailInput.value.trim()
@@ -404,7 +459,7 @@ async function resendOtp() {
     ui.success('Verification OTP code resent successfully!')
     startResendCooldown()
   } catch (e) {
-    ui.error('Failed to resend verification code.')
+    formErrors.value.general = 'Failed to resend verification code.'
   }
 }
 
@@ -421,8 +476,16 @@ function startResendCooldown() {
 }
 
 async function handleSendForgotOtp() {
+  formErrors.value = {
+    email: '',
+    password: '',
+    confirmPassword: '',
+    otp: '',
+    general: ''
+  }
+
   if (!emailInput.value.trim()) {
-    ui.warning('Please enter your email address.')
+    formErrors.value.email = 'Please enter your email address.'
     return
   }
 
@@ -438,23 +501,36 @@ async function handleSendForgotOtp() {
     confirmPasswordInput.value = ''
     startResendCooldown()
   } catch (e) {
-    ui.error(e.response?.data?.message || 'Failed to send password reset code.')
+    formErrors.value.email = e.response?.data?.message || 'Failed to send password reset code.'
   } finally {
     loading.value = false
   }
 }
 
 async function handleResetPassword() {
+  formErrors.value = {
+    email: '',
+    password: '',
+    confirmPassword: '',
+    otp: '',
+    general: ''
+  }
+
+  let hasErrors = false
   if (otpInput.value.trim().length !== 6) {
-    ui.warning('Please enter the 6-digit verification code.')
-    return
+    formErrors.value.otp = 'Please enter the 6-digit verification code.'
+    hasErrors = true
   }
   if (!passwordInput.value || passwordInput.value.length < 6) {
-    ui.warning('Password must be at least 6 characters.')
-    return
+    formErrors.value.password = 'Password must be at least 6 characters.'
+    hasErrors = true
   }
   if (passwordInput.value !== confirmPasswordInput.value) {
-    ui.warning('Passwords do not match.')
+    formErrors.value.confirmPassword = 'Passwords do not match.'
+    hasErrors = true
+  }
+
+  if (hasErrors) {
     return
   }
 
@@ -470,7 +546,12 @@ async function handleResetPassword() {
     passwordInput.value = ''
     confirmPasswordInput.value = ''
   } catch (e) {
-    ui.error(e.response?.data?.message || 'Failed to reset password.')
+    const errMsg = e.response?.data?.message || 'Failed to reset password.'
+    if (errMsg.toLowerCase().includes('code') || errMsg.toLowerCase().includes('otp')) {
+      formErrors.value.otp = errMsg
+    } else {
+      formErrors.value.general = errMsg
+    }
   } finally {
     loading.value = false
   }

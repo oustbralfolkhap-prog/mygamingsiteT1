@@ -72,6 +72,12 @@
 
           <!-- Forms -->
           <form @submit.prevent="handleSubmit" class="space-y-md">
+            <!-- General Error Block -->
+            <div v-if="formErrors.general" class="bg-error-container/20 border border-error/30 text-error p-md rounded-xl text-xs flex items-center gap-sm animate-fade-in text-left">
+              <span class="material-symbols-outlined text-lg shrink-0">error</span>
+              <span>{{ formErrors.general }}</span>
+            </div>
+
             <!-- Email Mode (Verification code input) -->
             <div v-if="viewMode === 'verify'" class="space-y-md animate-fade-in text-center">
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
@@ -88,6 +94,9 @@
                 <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">6-DIGIT VERIFICATION CODE</label>
                 <input v-model="otpInput" type="text" maxlength="6" placeholder="e.g. 123456"
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
+                <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center justify-center gap-xs">
+                  <span>⚠️ {{ formErrors.otp }}</span>
+                </p>
               </div>
 
               <!-- Submit OTP Code -->
@@ -120,11 +129,59 @@
 
             <!-- Register View -->
             <div v-else class="space-y-md animate-fade-in">
-              <!-- Name Input -->
+              <!-- First & Last Name Grid -->
+              <div class="grid grid-cols-2 gap-md">
+                <div class="relative">
+                  <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">FIRST NAME</label>
+                  <input v-model="firstNameInput" type="text" placeholder="John" required
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                  <p v-if="formErrors.firstName" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                    <span>⚠️ {{ formErrors.firstName }}</span>
+                  </p>
+                </div>
+                <div class="relative">
+                  <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">LAST NAME</label>
+                  <input v-model="lastNameInput" type="text" placeholder="Doe" required
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                  <p v-if="formErrors.lastName" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                    <span>⚠️ {{ formErrors.lastName }}</span>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Age & Gender Grid -->
+              <div class="grid grid-cols-2 gap-md">
+                <div class="relative">
+                  <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">AGE</label>
+                  <input v-model.number="ageInput" type="number" min="18" max="99" placeholder="e.g. 25" required
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                  <p v-if="formErrors.age" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                    <span>⚠️ {{ formErrors.age }}</span>
+                  </p>
+                </div>
+                <div class="relative">
+                  <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">GENDER</label>
+                  <select v-model="genderInput" required
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm appearance-none cursor-pointer">
+                    <option value="" disabled selected>Select Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Prefer Not To Say">Prefer Not To Say</option>
+                  </select>
+                  <p v-if="formErrors.gender" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                    <span>⚠️ {{ formErrors.gender }}</span>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Username Input -->
               <div class="relative">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">NICKNAME</label>
-                <input v-model="nameInput" type="text" placeholder="e.g. LuckyJack" required
+                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">USERNAME</label>
+                <input v-model="usernameInput" type="text" placeholder="e.g. luckyjack" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                <p v-if="formErrors.username" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                  <span>⚠️ {{ formErrors.username }}</span>
+                </p>
               </div>
 
               <!-- Email Input -->
@@ -132,6 +189,9 @@
                 <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">EMAIL</label>
                 <input v-model="emailInput" type="email" placeholder="crown@elite.com" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                  <span>⚠️ {{ formErrors.email }}</span>
+                </p>
               </div>
 
               <!-- Password Input -->
@@ -143,6 +203,9 @@
                   class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                   <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
                 </button>
+                <p v-if="formErrors.password" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                  <span>⚠️ {{ formErrors.password }}</span>
+                </p>
               </div>
 
               <!-- Confirm Password Input -->
@@ -150,21 +213,16 @@
                 <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">CONFIRM PASSWORD</label>
                 <input v-model="confirmPasswordInput" :type="showPassword ? 'text' : 'password'" placeholder="Repeat password" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
-                <p v-if="passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput"
+                <p v-if="formErrors.confirmPassword" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
+                  <span>⚠️ {{ formErrors.confirmPassword }}</span>
+                </p>
+                <p v-else-if="passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput"
                   class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ Passwords do not match</span>
                 </p>
               </div>
 
-              <!-- Terms Checkbox -->
-              <div class="flex items-start gap-md pt-xs">
-                <input v-model="termsAccepted" type="checkbox" id="register-terms"
-                  class="mt-1 w-4 h-4 rounded border-outline-variant text-primary cursor-pointer" />
-                <label for="register-terms" class="text-[11px] text-on-surface-variant leading-tight cursor-pointer">
-                  I accept the <a href="#" class="text-primary hover:underline">Terms of Service</a>
-                  and confirm I am over 21. I agree to receive exclusive bonuses.
-                </label>
-              </div>
+
 
               <!-- Submit Register -->
               <button type="submit" :disabled="loading || (passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput)"
@@ -209,28 +267,41 @@ const auth          = useAuthStore()
 const ui            = useUiStore()
 
 const loading       = ref(false)
-const termsAccepted = ref(false)
+const termsAccepted = ref(true)
 const showPassword  = ref(false)
 
 // State management
 const viewMode      = ref('register') // 'register' | 'verify'
 
 // Form Fields
-const nameInput             = ref('')
+const firstNameInput        = ref('')
+const lastNameInput         = ref('')
+const ageInput              = ref('')
+const genderInput           = ref('')
+const usernameInput         = ref('')
 const emailInput            = ref('')
 const passwordInput         = ref('')
 const confirmPasswordInput  = ref('')
 const otpInput              = ref('')
+
+const formErrors = ref({
+  firstName: '',
+  lastName: '',
+  age: '',
+  gender: '',
+  username: '',
+  email: '',
+  password: '',
+  confirmPassword: '',
+  otp: '',
+  general: ''
+})
 
 // Cooldown Management
 const resendCooldown= ref(0)
 const resendTimer     = ref(null)
 
 function loginGoogle() {
-  if (!termsAccepted.value) {
-    ui.warning('Please accept the terms of service first.')
-    return
-  }
   loading.value = true
   
   let redirectPath = ''
@@ -250,48 +321,111 @@ async function handleSubmit() {
 }
 
 async function registerEmail() {
-  if (!termsAccepted.value) {
-    ui.warning('Please accept the terms of service first.')
-    return
+  // Reset errors
+  formErrors.value = {
+    firstName: '',
+    lastName: '',
+    age: '',
+    gender: '',
+    username: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    otp: '',
+    general: ''
   }
-  if (!nameInput.value.trim()) {
-    ui.warning('Please choose a nickname.')
-    return
+
+  let hasErrors = false
+
+  if (!firstNameInput.value.trim()) {
+    formErrors.value.firstName = 'First name is required.'
+    hasErrors = true
   }
-  if (!emailInput.value.trim() || !passwordInput.value) {
-    ui.warning('Please provide an email and password.')
-    return
+  if (!lastNameInput.value.trim()) {
+    formErrors.value.lastName = 'Last name is required.'
+    hasErrors = true
   }
-  if (passwordInput.value.length < 6) {
-    ui.warning('Password must be at least 6 characters.')
-    return
+  if (ageInput.value === undefined || ageInput.value === null || ageInput.value === '') {
+    formErrors.value.age = 'Age is required.'
+    hasErrors = true
+  } else {
+    const age = parseInt(ageInput.value)
+    if (isNaN(age) || age < 18 || age >= 100) {
+      formErrors.value.age = 'Age must be 18 years or older and less than 100.'
+      hasErrors = true
+    }
+  }
+  if (!genderInput.value) {
+    formErrors.value.gender = 'Gender is required.'
+    hasErrors = true
+  }
+  if (!usernameInput.value.trim()) {
+    formErrors.value.username = 'Username is required.'
+    hasErrors = true
+  }
+  if (!emailInput.value.trim()) {
+    formErrors.value.email = 'Email address is required.'
+    hasErrors = true
+  }
+  if (!passwordInput.value) {
+    formErrors.value.password = 'Password is required.'
+    hasErrors = true
+  } else if (passwordInput.value.length < 6) {
+    formErrors.value.password = 'Password must be at least 6 characters.'
+    hasErrors = true
   }
   if (passwordInput.value !== confirmPasswordInput.value) {
-    ui.warning('Passwords do not match.')
+    formErrors.value.confirmPassword = 'Passwords do not match.'
+    hasErrors = true
+  }
+
+  if (hasErrors) {
     return
   }
 
   loading.value = true
   try {
+    const age = parseInt(ageInput.value)
     const { data } = await api.post('/auth/register', {
-      name: nameInput.value.trim(),
+      firstName: firstNameInput.value.trim(),
+      lastName: lastNameInput.value.trim(),
+      age: age,
+      gender: genderInput.value,
+      username: usernameInput.value.trim(),
       email: emailInput.value.trim(),
-      password: passwordInput.value
+      password: passwordInput.value,
+      confirmPassword: confirmPasswordInput.value
     })
 
     ui.success('Verification OTP code sent to your email!')
     viewMode.value = 'verify'
     startResendCooldown()
   } catch (e) {
-    ui.error(e.response?.data?.message || 'Failed to create account.')
+    const errMsg = e.response?.data?.message || 'Failed to create account.'
+
+    // Map common server errors to form fields
+    if (errMsg.toLowerCase().includes('username')) {
+      formErrors.value.username = errMsg
+    } else if (errMsg.toLowerCase().includes('email')) {
+      formErrors.value.email = errMsg
+    } else if (errMsg.toLowerCase().includes('age')) {
+      formErrors.value.age = errMsg
+    } else if (errMsg.toLowerCase().includes('password')) {
+      formErrors.value.password = errMsg
+    } else {
+      formErrors.value.general = errMsg
+    }
   } finally {
     loading.value = false
   }
 }
 
 async function verifyOtpCode() {
+  formErrors.value.otp = ''
+  formErrors.value.general = ''
+
   if (otpInput.value.trim().length !== 6) {
-    ui.warning('Please enter the 6-digit OTP verification code.')
+    formErrors.value.otp = 'Please enter the 6-digit OTP verification code.'
     return
   }
 
@@ -308,13 +442,14 @@ async function verifyOtpCode() {
     const redirect = route.query.redirect || '/'
     router.push(redirect)
   } catch (e) {
-    ui.error(e.response?.data?.message || 'Invalid or expired OTP code.')
+    formErrors.value.otp = e.response?.data?.message || 'Invalid or expired OTP code.'
   } finally {
     loading.value = false
   }
 }
 
 async function resendOtp() {
+  formErrors.value.general = ''
   try {
     await api.post('/auth/resend-otp', {
       email: emailInput.value.trim()
@@ -322,7 +457,7 @@ async function resendOtp() {
     ui.success('Verification OTP code resent successfully!')
     startResendCooldown()
   } catch (e) {
-    ui.error('Failed to resend verification code.')
+    formErrors.value.general = 'Failed to resend verification code.'
   }
 }
 

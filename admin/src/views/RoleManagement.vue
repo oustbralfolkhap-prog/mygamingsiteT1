@@ -66,8 +66,11 @@
               <td class="px-lg py-lg text-sm text-on-surface-variant">{{ admin.lastLogin }}</td>
               <td class="px-lg py-lg text-right">
                 <div class="flex justify-end gap-sm">
-                  <button @click="changeUserRole(admin)" class="p-2 text-on-surface-variant hover:text-primary transition-colors">
+                  <button @click="openEditModal(admin)" class="p-2 text-on-surface-variant hover:text-primary transition-colors" title="Edit Staff Details">
                     <span class="material-symbols-outlined">edit</span>
+                  </button>
+                  <button @click="deleteUser(admin)" class="p-2 text-on-surface-variant hover:text-error transition-colors" title="Remove Staff User">
+                    <span class="material-symbols-outlined">delete_forever</span>
                   </button>
                 </div>
               </td>
@@ -181,8 +184,97 @@
                 class="w-full btn-primary flex items-center justify-center gap-2"
               >
                 <LoadingSpinner v-if="creatingUser" size="sm" color="#ffffff" />
-                <span>{{ creatingUser ? 'INITIALIZING...' : 'INITIALIZE ACCOUNT & SEND INVITE' }}</span>
+                <span>{{ creatingUser ? 'INITIALIZING...' : 'INITIALIZE ADMINISTRATIVE ACCOUNT' }}</span>
               </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- Edit User Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showEditModal" @click.self="showEditModal = false"
+          class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-md p-md">
+          <div class="glass w-full max-w-lg rounded-2xl overflow-hidden">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-xl text-on-surface">Edit Administrative User</h3>
+              <button @click="showEditModal = false">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <div class="p-lg space-y-lg">
+              <div>
+                <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Full Name</label>
+                <input v-model="editForm.name" class="input-field" placeholder="e.g. John Doe" />
+              </div>
+              <div>
+                <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Elite Email</label>
+                <input v-model="editForm.email" type="email" class="input-field" placeholder="name@luckycrown.elite" />
+              </div>
+              <div>
+                <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Security Role</label>
+                <div class="grid grid-cols-3 gap-sm">
+                  <label v-for="r in ['agent', 'admin', 'superadmin']" :key="r"
+                    class="flex items-center gap-xs p-md rounded-lg cursor-pointer border transition-all"
+                    :class="editForm.role === r ? 'border-primary/50 bg-primary/5' : 'border-outline-variant/30 bg-surface-container-high'">
+                    <input type="radio" v-model="editForm.role" :value="r" class="text-primary" />
+                    <span class="text-xs font-bold uppercase">{{ r }}</span>
+                  </label>
+                </div>
+              </div>
+              <div>
+                <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Administrative Password</label>
+                <input v-model="editForm.password" class="input-field" placeholder="Enter password" />
+                <p class="text-[10px] text-on-surface-variant mt-1">💡 Superadmin can see and modify this password at any time.</p>
+              </div>
+              <button
+                @click="updateUser"
+                :disabled="updatingUser"
+                class="w-full btn-primary flex items-center justify-center gap-2"
+              >
+                <LoadingSpinner v-if="updatingUser" size="sm" color="#ffffff" />
+                <span>{{ updatingUser ? 'SAVING...' : 'SAVE ADMINISTRATIVE ACCOUNT' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- Custom Confirmation Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showDeleteConfirmModal" @click.self="showDeleteConfirmModal = false"
+          class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-md p-md">
+          <div class="glass w-full max-w-md rounded-2xl overflow-hidden border border-error/30 shadow-2xl">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-xl text-error flex items-center gap-xs">
+                <span class="material-symbols-outlined">warning</span>
+                Confirm Deletion
+              </h3>
+              <button @click="showDeleteConfirmModal = false">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <div class="p-lg space-y-lg text-center">
+              <p class="text-sm text-on-surface-variant leading-relaxed">
+                Are you sure you want to permanently remove the administrative user
+                <br /><strong class="text-on-surface">{{ adminToDelete?.name }}</strong> (<span class="text-xs font-mono text-on-surface-variant">{{ adminToDelete?.email }}</span>)?
+                <br /><span class="text-xs text-error font-semibold mt-xs block">⚠️ This action is irreversible.</span>
+              </p>
+              
+              <div class="flex gap-md pt-xs">
+                <button @click="showDeleteConfirmModal = false"
+                  class="flex-1 px-lg py-md rounded-xl border border-outline-variant text-on-surface font-bold text-xs uppercase hover:bg-surface-variant/20 transition-all active:scale-95 cursor-pointer">
+                  Cancel
+                </button>
+                <button @click="confirmDeleteUser"
+                  class="flex-1 bg-error text-on-error px-lg py-md rounded-xl font-bold text-xs uppercase hover:brightness-110 active:scale-95 transition-all cursor-pointer shadow-lg shadow-error/10">
+                  Delete User
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -201,10 +293,15 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 const ui = useUiStore()
 
 const showCreateModal = ref(false)
+const showEditModal   = ref(false)
+const showDeleteConfirmModal = ref(false)
+const adminToDelete = ref(null)
 const selectedRole    = ref('superadmin')
 const newUser = ref({ name: '', email: '', role: 'agent', password: '' })
+const editForm = ref({ id: '', name: '', email: '', role: '', password: '' })
 const admins = ref([])
 const creatingUser = ref(false)
+const updatingUser = ref(false)
 
 onMounted(async () => {
   ui.startLoading('Loading Role Management...')
@@ -223,6 +320,7 @@ async function fetchAdmins() {
       name: u.name,
       email: u.email,
       role: u.role,
+      plainPassword: u.plainPassword || '',
       status: u.status === 'active' ? 'Active' : 'Offline',
       lastLogin: new Date(u.lastLogin || Date.now()).toLocaleTimeString()
     }))
@@ -243,6 +341,57 @@ async function createUser() {
     ui.error(e.response?.data?.message || 'Failed to create user')
   } finally {
     creatingUser.value = false
+  }
+}
+
+function openEditModal(admin) {
+  editForm.value = {
+    id: admin.id,
+    name: admin.name,
+    email: admin.email,
+    role: admin.role,
+    password: admin.plainPassword
+  }
+  showEditModal.value = true
+}
+
+async function updateUser() {
+  updatingUser.value = true
+  try {
+    await api.patch(`/admin/users/${editForm.value.id}`, {
+      name: editForm.value.name,
+      email: editForm.value.email,
+      role: editForm.value.role,
+      password: editForm.value.password
+    })
+    showEditModal.value = false
+    await fetchAdmins()
+    ui.success('User details updated successfully!')
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to update user')
+  } finally {
+    updatingUser.value = false
+  }
+}
+
+function deleteUser(admin) {
+  adminToDelete.value = admin
+  showDeleteConfirmModal.value = true
+}
+
+async function confirmDeleteUser() {
+  if (!adminToDelete.value) return
+  showDeleteConfirmModal.value = false
+  ui.startLoading('Deleting user...')
+  try {
+    await api.delete(`/admin/users/${adminToDelete.value.id}`)
+    await fetchAdmins()
+    ui.success('User removed successfully!')
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to delete user')
+  } finally {
+    ui.stopLoading()
+    adminToDelete.value = null
   }
 }
 

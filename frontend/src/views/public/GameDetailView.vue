@@ -95,7 +95,7 @@
                 </div>
                 <!-- Live Sync Button -->
                 <button
-                  @click="syncLiveBalance"
+                  @click="syncLiveBalance(true)"
                   :disabled="loadingSync"
                   class="btn-ghost flex items-center justify-center p-2 rounded-xl border border-outline-variant/30 bg-surface-container-highest hover:bg-primary/15 transition-all text-xs font-bold text-primary gap-1 cursor-pointer"
                 >
@@ -758,7 +758,7 @@ const gamesWithCovers = [
 
 function getGameCover(gameId) {
   if (gameId && gamesWithCovers.includes(gameId)) {
-    return new URL(`../../assets/games/${gameId}.png`, import.meta.url).href
+    return `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
   }
   return ''
 }
@@ -909,9 +909,11 @@ function copyToClipboard(text) {
   ui.success('Copied to clipboard!')
 }
 
-async function syncLiveBalance() {
+async function syncLiveBalance(isManual = false) {
   if (!auth.isLoggedIn) return
-  loadingSync.value = true
+  if (isManual) {
+    loadingSync.value = true
+  }
   try {
     // 1. Fetch list to find game account
     const accRes = await api.get('/games/accounts/my')

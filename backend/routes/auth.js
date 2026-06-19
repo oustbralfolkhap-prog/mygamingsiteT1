@@ -69,10 +69,27 @@ async function sendOtpEmail(email, otp) {
 // ─── Register with Email & Password ──────────────────────────────────────────
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { firstName, lastName, age, gender, username, email, password, confirmPassword } = req.body;
 
-    if (!name || !name.trim()) {
-      return res.status(400).json({ success: false, message: 'Nickname is required.' });
+    if (!firstName || !firstName.trim()) {
+      return res.status(400).json({ success: false, message: 'First name is required.' });
+    }
+    if (!lastName || !lastName.trim()) {
+      return res.status(400).json({ success: false, message: 'Last name is required.' });
+    }
+    if (age === undefined || age === null || isNaN(age)) {
+      return res.status(400).json({ success: false, message: 'Age is required.' });
+    }
+    const parsedAge = parseInt(age);
+    if (parsedAge < 18 || parsedAge >= 100) {
+      return res.status(400).json({ success: false, message: 'Age must be 18 years or older and less than 100.' });
+    }
+    const validGenders = ['Male', 'Female', 'Prefer Not To Say'];
+    if (!gender || !validGenders.includes(gender)) {
+      return res.status(400).json({ success: false, message: 'Please select a valid gender.' });
+    }
+    if (!username || !username.trim()) {
+      return res.status(400).json({ success: false, message: 'Username is required.' });
     }
     if (!email || !email.trim()) {
       return res.status(400).json({ success: false, message: 'Email address is required.' });
@@ -80,16 +97,34 @@ router.post('/register', async (req, res) => {
     if (!password || password.length < 6) {
       return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
     }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'Password and Confirm Password must match.' });
+    }
 
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
-    if (existingUser) {
+    const trimmedUsername = username.trim().toLowerCase();
+    const trimmedEmail = email.trim().toLowerCase();
+
+    // Check unique username
+    const existingUsername = await User.findOne({ username: trimmedUsername });
+    if (existingUsername) {
+      return res.status(400).json({ success: false, message: 'Username is already taken.' });
+    }
+
+    // Check unique email
+    const existingEmail = await User.findOne({ email: trimmedEmail });
+    if (existingEmail) {
       return res.status(400).json({ success: false, message: 'An account with this email address already exists.' });
     }
 
     // Create the unverified user
     const user = new User({
-      name: name.trim(),
-      email: email.toLowerCase(),
+      name: `${firstName.trim()} ${lastName.trim()}`,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      age: parsedAge,
+      gender,
+      username: trimmedUsername,
+      email: trimmedEmail,
       password, // hashed dynamically in User.js pre-save hook
       authProvider: 'email',
       isEmailVerified: false
@@ -230,10 +265,7 @@ router.post('/login', async (req, res) => {
 
     // Google-only signups who do not have a password configured yet
     if (!user.password) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'This account signs in with Google. Please use Google Login, or upgrade your password in settings.' 
-      });
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
     const isMatch = await user.matchPassword(password);

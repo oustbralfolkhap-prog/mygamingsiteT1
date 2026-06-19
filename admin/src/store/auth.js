@@ -32,6 +32,18 @@ export const useAuthStore = defineStore('auth', () => {
     window.location.href = '/api/auth/google'
   }
 
+  async function loginWithEmail(email, password) {
+    loading.value = true
+    try {
+      const { data } = await api.post('/auth/login', { email, password })
+      setToken(data.token)
+      user.value = data.user
+      return data
+    } finally {
+      loading.value = false
+    }
+  }
+
   function setToken(t) {
     token.value = t
     localStorage.setItem('lc_token', t)
@@ -46,5 +58,5 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return { user, token, loading, isLoggedIn, isAdmin, isSuperAdmin, isAgent,
-           fetchMe, loginWithGoogle, setToken, logout }
+           fetchMe, loginWithGoogle, loginWithEmail, setToken, logout }
 })

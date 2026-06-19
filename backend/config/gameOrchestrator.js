@@ -1,16 +1,37 @@
 const axios = require('axios');
 const { GameCredential } = require('../models/index');
 const { HttpsProxyAgent } = require('https-proxy-agent');
+const { GoogleGenerativeAI } = require("@google/generative-ai");
+const genAI = new GoogleGenerativeAI(process.env.CAPTCHA_API_KEY );
+const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
 const useProxy = process.env.USE_US_PROXY === 'yes';
 const proxyUrl = process.env.US_PROXY_URL;
 const usProxyAgent = (useProxy && proxyUrl) ? new HttpsProxyAgent(proxyUrl) : null;
+const forcedProxyAgent = proxyUrl ? new HttpsProxyAgent(proxyUrl) : null;
 
 const GAMEVAULT_COMPATIBLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'];
 const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure'];
-const ORION_COMPATIBLE_GAMES = ['orion_stars'];
+const ORION_COMPATIBLE_GAMES = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'];
 
 class GameOrchestrator {
+  static getGameDisplayName(gameName) {
+    const names = {
+      vegas_sweep: 'VegasSweep',
+      juwa: 'Juwa',
+      juwa_2: 'Juwa 2.0',
+      egame: 'Egame',
+      ultra_panda: 'Ultra Panda',
+      vblink: 'Vblink',
+      golden_treasure: 'Golden Treasure',
+      milkyway: 'Milky Way',
+      orion_stars: 'Orion Stars',
+      fire_kirin: 'Fire Kirin',
+      panda_masters: 'Panda Masters'
+    };
+    return names[gameName] || 'GameVault';
+  }
+
   /**
    * Helper to parse ASP.NET hidden postback inputs (ViewState, EventValidation, etc.)
    */
@@ -38,7 +59,7 @@ class GameOrchestrator {
       const path = res.request.path || '';
       const responseUrl = (res.request.res && res.request.res.responseUrl) || '';
       if (path.includes('default.aspx') || responseUrl.includes('default.aspx')) {
-        throw new Error("Orion Stars session has expired. Please log in manually and update the cookie in the admin credentials panel.");
+        throw new Error("Orion Stars session has expired.");
       }
     }
   }
@@ -46,16 +67,17 @@ class GameOrchestrator {
   /**
    * Generates standard request config headers for Orion Stars using manual session cookies.
    */
-  static getOrionRequestConfig(credential) {
-    const cookie = credential.token; // We store the ASP.NET cookie in the token field
-    if (!cookie) {
-      throw new Error("Orion Stars session cookie is missing. Please log in manually and update the cookie in the admin credentials panel.");
-    }
-    if (credential.tokenExpiresAt && new Date() > new Date(credential.tokenExpiresAt)) {
-      throw new Error("Orion Stars session cookie has expired. Please log in manually and update the cookie in the admin credentials panel.");
+  static async getOrionRequestConfig(credential) {
+    let cookie = credential.token; // We store the ASP.NET cookie in the token field
+    const isExpired = !cookie || (credential.tokenExpiresAt && new Date() > new Date(credential.tokenExpiresAt));
+    const gameLabel = credential.gameDisplayName || (credential.gameName === 'milkyway' ? 'Milky Way' : (credential.gameName === 'fire_kirin' ? 'Fire Kirin' : (credential.gameName === 'panda_masters' ? 'Panda Masters' : 'Orion Stars')));
+
+    if (isExpired) {
+      console.log(`[GameOrchestrator] ${gameLabel} session cookie is missing or expired. Attempting automatic captcha login...`);
+      cookie = await this.loginOrionWithCaptchaSolver(credential);
     }
 
-    return {
+    const config = {
       headers: {
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
         'Accept-Language': 'en-GB,en-US;q=0.9,en;q=0.8',
@@ -65,6 +87,205 @@ class GameOrchestrator {
       },
       timeout: 15000
     };
+
+    const isProxyRequired = ['fire_kirin', 'panda_masters'].includes(credential.gameName);
+    const agent = isProxyRequired ? forcedProxyAgent : usProxyAgent;
+    if (agent) {
+      config.httpsAgent = agent;
+    }
+
+    return config;
+  }
+
+  static async loginOrionWithCaptchaSolver(credential) {
+    const apiKey = process.env.CAPTCHA_API_KEY;
+    if (!apiKey) {
+      throw new Error("CAPTCHA API Key (CAPTCHA_API_KEY) is not configured in environment variables.");
+    }
+
+    const gameLabel = credential.gameDisplayName || (credential.gameName === 'milkyway' ? 'Milky Way' : (credential.gameName === 'fire_kirin' ? 'Fire Kirin' : (credential.gameName === 'panda_masters' ? 'Panda Masters' : 'Orion Stars')));
+    const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
+    const headers = {
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+      'Accept-Language': 'en-GB,en-US;q=0.9,en;q=0.8',
+      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'
+    };
+
+    const isProxyRequired = ['fire_kirin', 'panda_masters'].includes(credential.gameName);
+    const agent = isProxyRequired ? forcedProxyAgent : usProxyAgent;
+
+    const requestConfig = { headers, timeout: 15000 };
+    if (agent) {
+      requestConfig.httpsAgent = agent;
+    }
+
+    let attempts = 0;
+    const maxLoginAttempts = 3;
+
+    while (attempts < maxLoginAttempts) {
+      attempts++;
+      try {
+        console.log(`[GameOrchestrator] Automatic ${gameLabel} Login: Initializing session... (Attempt ${attempts}/${maxLoginAttempts})`);
+        // 1. GET default.aspx to get initial session ID and ViewState
+        const getRes = await axios.get(`${baseUrl}/default.aspx`, requestConfig);
+        
+        let sessionId = '';
+        const setCookie = getRes.headers['set-cookie'] || [];
+        for (const cookieStr of setCookie) {
+          if (cookieStr.startsWith('ASP.NET_SessionId=')) {
+            sessionId = cookieStr.split(';')[0];
+            break;
+          }
+        }
+
+        if (!sessionId) {
+          throw new Error("Failed to retrieve ASP.NET_SessionId from initial login page.");
+        }
+
+        const vsData = this.extractOrionViewState(getRes.data);
+
+        // 2. Fetch CAPTCHA image
+        console.log(`[GameOrchestrator] Automatic ${gameLabel} Login: Fetching CAPTCHA image...`);
+        const captchaConfig = {
+          headers: { ...headers, 'Cookie': sessionId },
+          responseType: 'arraybuffer',
+          timeout: 15000
+        };
+        if (agent) {
+          captchaConfig.httpsAgent = agent;
+        }
+        
+        const captchaRes = await axios.get(`${baseUrl}/Tools/VerifyImagePage.aspx?${Math.random()}`, captchaConfig);
+        const base64Captcha = Buffer.from(captchaRes.data, 'binary').toString('base64');
+
+        // 3. Post to CAPTCHA solving API
+        console.log(`[GameOrchestrator] Automatic ${gameLabel} Login: Requesting cap solution from API...`);
+
+        let capCode = '';
+        try {
+          const cleanBase64 = base64Captcha.includes('base64,') 
+            ? base64Captcha.split('base64,')[1] 
+            : base64Captcha;
+
+          const prompt = "Extract the alphanumeric characters from this captcha image. Return only the code itself with no explanation.";
+          const imagePart = {
+            inlineData: {
+              data: cleanBase64,
+              mimeType: "image/png"
+            },
+          };
+
+          const result = await model.generateContent([prompt, imagePart]);
+          const response = await result.response;
+          capCode = response.text().trim();
+
+          if (!capCode) {
+            throw new Error("Api returned an empty solution.");
+          }
+
+          capCode = capCode.replace(/\s+/g, '');
+          console.log(`\n=========================================\n[CAPTCHA SOLVER] Solved ${gameLabel} CAPTCHA Code: "${capCode}"\n=========================================\n`);
+
+        } catch (solveError) {
+          console.error('[GameOrchestrator] Api cap solving failed:', solveError.message);
+          throw new Error(`cap solving API failed: ${solveError.message}`);
+        }
+
+        // 4. Submit login POST request
+        const querystring = require('querystring');
+        const payload = {
+          __EVENTTARGET: '',
+          __EVENTARGUMENT: '',
+          __LASTFOCUS: '',
+          __VIEWSTATE: vsData.viewstate,
+          __VIEWSTATEGENERATOR: vsData.generator,
+          __EVENTVALIDATION: vsData.validation,
+          txtLoginName: credential.loginUsername,
+          txtLoginPass: credential.loginPassword,
+          txtVerifyCode: capCode,
+          btnLogin: 'Login in'
+        };
+
+        console.log(`[GameOrchestrator] Automatic ${gameLabel} Login: Submitting credentials and solved CAPTCHA...`);
+        const loginConfig = {
+          headers: {
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+            'Accept-Language': 'en-GB,en-US;q=0.9,en;q=0.8',
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Cookie': sessionId,
+            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'
+          },
+          timeout: 15000
+        };
+        if (agent) {
+          loginConfig.httpsAgent = agent;
+        }
+
+        const postRes = await axios.post(`${baseUrl}/default.aspx`, querystring.stringify(payload), loginConfig);
+
+        // Parse for error dialog showMsg
+        const showMsgMatch = postRes.data.match(/showMsg\(\s*"([^"]+)"\s*\)/) || postRes.data.match(/showMsg\(\s*'([^']+)'\s*\)/);
+        if (showMsgMatch) {
+          const msgId = showMsgMatch[1];
+          const errorMessages = {
+            errorUserName: "The user account you entered is incorrect.",
+            emptyUserName: "Please fill in your user account number.",
+            emptyPassword: "Please fill in the login password.",
+            emptyVerifyCode: "Please fill in the verification code.",
+            errorPassowrdTooLong: "Logon password cannot exceed 100 characters.",
+            errorNamePassowrd: "The account or password you filled in is incorrect.",
+            errorVerifyCode: "The validation code you filled in is incorrect.",
+            errorUserRole: "Your user account does not have administrator status.",
+            errorLogonTimeout: "Your user account logon timeout.",
+            frequent: "You logged in too frequently.",
+            errorBlockIPErr: "Your IP has been temporarily blocked.",
+            errorBindIP: "Your administrative account has been bound to a specified IP address.",
+            errorNullity: "Your account has been banned.",
+            errorAuthParam: "Unexpected permission parameter.",
+            overtime: "Session timeout.",
+            errUser: "You are logged out because another account has logged in."
+          };
+          
+          const errMsg = errorMessages[msgId] || `Login failed with error code: ${msgId}`;
+          if (msgId === 'errorVerifyCode' && attempts < maxLoginAttempts) {
+            console.warn(`[GameOrchestrator] Incorrect CAPTCHA code "${capCode}" submitted to ${gameLabel}. Retrying...`);
+            continue;
+          }
+          throw new Error(`${gameLabel} login failed: ${errMsg}`);
+        }
+
+        if (postRes.data.includes('default.aspx?errtype=')) {
+          throw new Error(`${gameLabel} login failed: Session timeout or error during login postback.`);
+        }
+
+        console.log(`[GameOrchestrator] ${gameLabel} automatic login successful!`);
+
+        // Extract potentially updated session cookie from headers
+        const setCookieHeaders = postRes.headers['set-cookie'] || [];
+        let authenticatedSessionId = sessionId;
+        for (const cookieStr of setCookieHeaders) {
+          if (cookieStr.startsWith('ASP.NET_SessionId=')) {
+            authenticatedSessionId = cookieStr.split(';')[0];
+            break;
+          }
+        }
+
+        // Save back to DB with 4 hour expiry
+        credential.token = authenticatedSessionId;
+        credential.tokenExpiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000); // 4 hours
+        credential.status = 'active';
+        await credential.save();
+
+        return authenticatedSessionId;
+      } catch (err) {
+        if (attempts < maxLoginAttempts) {
+          console.warn(`[GameOrchestrator] ${gameLabel} login attempt ${attempts} failed: ${err.message}. Retrying...`);
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error(`Failed to authenticate with ${gameLabel} after ${maxLoginAttempts} attempts.`);
   }
 
   /**
@@ -72,36 +293,51 @@ class GameOrchestrator {
    */
   static async resolveOrionPlayerIds(credential, username) {
     const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
-    const config = this.getOrionRequestConfig(credential);
     const querystring = require('querystring');
+    let attempts = 0;
+    while (attempts < 2) {
+      attempts++;
+      try {
+        const config = await this.getOrionRequestConfig(credential);
 
-    // 1. GET AccountsList.aspx to extract the form viewstate
-    const getRes = await axios.get(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, config);
-    this.checkOrionResponseSession(getRes);
-    const vsData = this.extractOrionViewState(getRes.data);
+        // 1. GET AccountsList.aspx to extract the form viewstate
+        const getRes = await axios.get(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, config);
+        this.checkOrionResponseSession(getRes);
+        const vsData = this.extractOrionViewState(getRes.data);
 
-    // 2. POST to search for the username
-    const searchPayload = {
-      __EVENTTARGET: 'ctl16',
-      __EVENTARGUMENT: '',
-      __VIEWSTATE: vsData.viewstate,
-      __VIEWSTATEGENERATOR: vsData.generator,
-      __EVENTVALIDATION: vsData.validation,
-      txtSearch: username,
-      ShowHideAccount: '1'
-    };
+        // 2. POST to search for the username
+        const searchPayload = {
+          __EVENTTARGET: 'ctl16',
+          __EVENTARGUMENT: '',
+          __VIEWSTATE: vsData.viewstate,
+          __VIEWSTATEGENERATOR: vsData.generator,
+          __EVENTVALIDATION: vsData.validation,
+          txtSearch: username,
+          ShowHideAccount: '1'
+        };
 
-    const searchRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, querystring.stringify(searchPayload), config);
-    this.checkOrionResponseSession(searchRes);
-    
-    // Parse updateSelect('UserID,GameID')
-    const updateSelectMatch = searchRes.data.match(/updateSelect\(\s*'([^']+)'\)/);
-    if (!updateSelectMatch) {
-      throw new Error(`Player '${username}' not found on Orion Stars. Verify session cookie validity.`);
+        const searchRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, querystring.stringify(searchPayload), config);
+        this.checkOrionResponseSession(searchRes);
+        
+        // Parse updateSelect('UserID,GameID')
+        const updateSelectMatch = searchRes.data.match(/updateSelect\(\s*'([^']+)'\)/);
+        if (!updateSelectMatch) {
+          throw new Error(`Player '${username}' not found on Orion Stars. Verify session cookie validity.`);
+        }
+
+        const [userId, gameId] = updateSelectMatch[1].split(',');
+        return { userId, gameId };
+      } catch (err) {
+        if (err.message.includes("session has expired") && attempts < 2) {
+          console.warn("[GameOrchestrator] Orion Stars session expired during player resolve. Clearing token and retrying...");
+          credential.token = null;
+          credential.tokenExpiresAt = null;
+          await credential.save();
+          continue;
+        }
+        throw err;
+      }
     }
-
-    const [userId, gameId] = updateSelectMatch[1].split(',');
-    return { userId, gameId };
   }
 
   /**
@@ -114,75 +350,91 @@ class GameOrchestrator {
     }
 
     const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
-    const config = this.getOrionRequestConfig(credential);
     const querystring = require('querystring');
+    let attempts = 0;
+    while (attempts < 2) {
+      attempts++;
+      try {
+        const config = await this.getOrionRequestConfig(credential);
 
-    // 1. Search player to get userId and gameId
-    console.log(`[GameOrchestrator] Searching for ${gameName} player ${username} to prepare transaction...`);
-    const details = await this.resolveOrionPlayerIds(credential, username);
-    const { userId, gameId } = details;
+        // 1. Search player to get userId and gameId
+        console.log(`[GameOrchestrator] Searching for ${gameName} player ${username} to prepare transaction... (Attempt ${attempts}/2)`);
+        const details = await this.resolveOrionPlayerIds(credential, username);
+        const { userId, gameId } = details;
 
-    // 2. Fetch transaction redirect URL from AccountsList.aspx
-    // We need the viewstate from the search response to trigger the dialog redirect postback
-    console.log(`[GameOrchestrator] Fetching redirect viewstate...`);
-    const getRes = await axios.get(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, config);
-    this.checkOrionResponseSession(getRes);
-    const vsData = this.extractOrionViewState(getRes.data);
+        // 2. Fetch transaction redirect URL from AccountsList.aspx
+        // We need the viewstate from the search response to trigger the dialog redirect postback
+        console.log(`[GameOrchestrator] Fetching redirect viewstate...`);
+        const getRes = await axios.get(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, config);
+        this.checkOrionResponseSession(getRes);
+        const vsData = this.extractOrionViewState(getRes.data);
 
-    const redirectPayload = {
-      tourl: String(index),
-      getpassuid: String(userId),
-      getpassgid: String(gameId),
-      __VIEWSTATE: vsData.viewstate,
-      __VIEWSTATEGENERATOR: vsData.generator,
-      __EVENTVALIDATION: vsData.validation
-    };
+        const redirectPayload = {
+          tourl: String(index),
+          getpassuid: String(userId),
+          getpassgid: String(gameId),
+          __VIEWSTATE: vsData.viewstate,
+          __VIEWSTATEGENERATOR: vsData.generator,
+          __EVENTVALIDATION: vsData.validation
+        };
 
-    console.log(`[GameOrchestrator] Posting to obtain transaction popup URL...`);
-    const redirectRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx`, querystring.stringify(redirectPayload), config);
-    this.checkOrionResponseSession(redirectRes);
-    
-    // The response is a string like "/Module/AccountManager/GrantTreasure.aspx?param=HEX_STRING|"
-    let redirectUrlRaw = redirectRes.data.split('|')[0];
-    if (!redirectUrlRaw || (!redirectUrlRaw.startsWith('/Module/') && !redirectUrlRaw.startsWith('Module/'))) {
-      throw new Error(`Failed to get transaction page path. Response: ${redirectRes.data}`);
+        console.log(`[GameOrchestrator] Posting to obtain transaction popup URL...`);
+        const redirectRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx`, querystring.stringify(redirectPayload), config);
+        this.checkOrionResponseSession(redirectRes);
+        
+        // The response is a string like "/Module/AccountManager/GrantTreasure.aspx?param=HEX_STRING|"
+        let redirectUrlRaw = redirectRes.data.split('|')[0];
+        if (!redirectUrlRaw || (!redirectUrlRaw.startsWith('/Module/') && !redirectUrlRaw.startsWith('Module/'))) {
+          throw new Error(`Failed to get transaction page path. Response: ${redirectRes.data}`);
+        }
+        if (!redirectUrlRaw.startsWith('/')) {
+          redirectUrlRaw = '/' + redirectUrlRaw;
+        }
+
+        const transactionUrl = `${baseUrl}${redirectUrlRaw}`;
+        console.log(`[GameOrchestrator] Transaction URL resolved: ${transactionUrl}`);
+
+        // 3. GET the transaction page to extract form viewstates
+        const pageRes = await axios.get(transactionUrl, config);
+        this.checkOrionResponseSession(pageRes);
+        const pageVs = this.extractOrionViewState(pageRes.data);
+
+        // 4. POST the transaction amount
+        const transactionPayload = {
+          __EVENTTARGET: 'Button1',
+          __EVENTARGUMENT: '',
+          __VIEWSTATE: pageVs.viewstate,
+          __VIEWSTATEGENERATOR: pageVs.generator,
+          __EVENTVALIDATION: pageVs.validation,
+          txtAddGold: String(amount),
+          txtReason: ''
+        };
+
+        console.log(`[GameOrchestrator] Submitting transaction postback for amount ${amount}...`);
+        const postRes = await axios.post(transactionUrl, querystring.stringify(transactionPayload), config);
+        this.checkOrionResponseSession(postRes);
+        
+        // Check if output indicates success. An alert/showAlter dialog normally reports completion status.
+        const isSuccess = postRes.data.includes("success") || postRes.data.includes("successfully") || postRes.data.includes("成功");
+        if (!isSuccess) {
+          const alertMatch = postRes.data.match(/alert\(['"]([^'"]+)['"]\)/) || postRes.data.match(/showAlter\(['"]([^'"]+)['"]\)/);
+          throw new Error(alertMatch ? alertMatch[1] : "Transaction postback rejected by Orion Stars server. Verify session cookie validity.");
+        }
+        
+        console.log(`[GameOrchestrator] Orion Stars transaction completed successfully!`);
+        return true;
+      } catch (error) {
+        if (error.message.includes("session has expired") && attempts < 2) {
+          console.warn("[GameOrchestrator] Orion Stars session expired during transaction execution. Clearing token and retrying...");
+          credential.token = null;
+          credential.tokenExpiresAt = null;
+          await credential.save();
+          continue;
+        }
+        console.error(`[GameOrchestrator] Orion Stars transaction failed:`, error.message);
+        throw error;
+      }
     }
-    if (!redirectUrlRaw.startsWith('/')) {
-      redirectUrlRaw = '/' + redirectUrlRaw;
-    }
-
-    const transactionUrl = `${baseUrl}${redirectUrlRaw}`;
-    console.log(`[GameOrchestrator] Transaction URL resolved: ${transactionUrl}`);
-
-    // 3. GET the transaction page to extract form viewstates
-    const pageRes = await axios.get(transactionUrl, config);
-    this.checkOrionResponseSession(pageRes);
-    const pageVs = this.extractOrionViewState(pageRes.data);
-
-    // 4. POST the transaction amount
-    const transactionPayload = {
-      __EVENTTARGET: 'Button1',
-      __EVENTARGUMENT: '',
-      __VIEWSTATE: pageVs.viewstate,
-      __VIEWSTATEGENERATOR: pageVs.generator,
-      __EVENTVALIDATION: pageVs.validation,
-      txtAddGold: String(amount),
-      txtReason: ''
-    };
-
-    console.log(`[GameOrchestrator] Submitting transaction postback for amount ${amount}...`);
-    const postRes = await axios.post(transactionUrl, querystring.stringify(transactionPayload), config);
-    this.checkOrionResponseSession(postRes);
-    
-    // Check if output indicates success. An alert/showAlter dialog normally reports completion status.
-    const isSuccess = postRes.data.includes("success") || postRes.data.includes("successfully") || postRes.data.includes("成功");
-    if (!isSuccess) {
-      const alertMatch = postRes.data.match(/alert\(['"]([^'"]+)['"]\)/) || postRes.data.match(/showAlter\(['"]([^'"]+)['"]\)/);
-      throw new Error(alertMatch ? alertMatch[1] : "Transaction postback rejected by Orion Stars server. Verify session cookie validity.");
-    }
-    
-    console.log(`[GameOrchestrator] Orion Stars transaction completed successfully!`);
-    return true;
   }
 
   /**
@@ -466,57 +718,68 @@ class GameOrchestrator {
     }
 
     if (ORION_COMPATIBLE_GAMES.includes(gameName)) {
-      const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
-      const config = this.getOrionRequestConfig(credential);
-      const querystring = require('querystring');
+      let attempts = 0;
+      while (attempts < 2) {
+        attempts++;
+        try {
+          const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
+          const config = await this.getOrionRequestConfig(credential);
+          const querystring = require('querystring');
 
-      try {
-        console.log(`[GameOrchestrator] Fetching CreateAccount viewstate for ${gameName}...`);
-        const getRes = await axios.get(`${baseUrl}/Module/AccountManager/CreateAccount.aspx`, config);
-        this.checkOrionResponseSession(getRes);
-        const vsData = this.extractOrionViewState(getRes.data);
+          console.log(`[GameOrchestrator] Fetching CreateAccount viewstate for ${gameName}... (Attempt ${attempts}/2)`);
+          const getRes = await axios.get(`${baseUrl}/Module/AccountManager/CreateAccount.aspx`, config);
+          this.checkOrionResponseSession(getRes);
+          const vsData = this.extractOrionViewState(getRes.data);
 
-        const payload = {
-          __EVENTTARGET: 'ctl07',
-          __EVENTARGUMENT: '',
-          __VIEWSTATE: vsData.viewstate,
-          __VIEWSTATEGENERATOR: vsData.generator,
-          __EVENTVALIDATION: vsData.validation,
-          txtAccount: requestedUsername,
-          txtNickName: '',
-          txtLogonPass: requestedPassword,
-          txtLogonPass2: requestedPassword
-        };
-
-        console.log(`[GameOrchestrator] Posting Orion Stars account creation for ${requestedUsername}...`);
-        const postRes = await axios.post(`${baseUrl}/Module/AccountManager/CreateAccount.aspx`, querystring.stringify(payload), config);
-        this.checkOrionResponseSession(postRes);
-
-        // Check if registration was successful (verifying the actual function call, not the static code template definition)
-        const isSuccess = postRes.data.includes('testAlter("Added successfully")') || postRes.data.includes("testAlter('Added successfully')") || postRes.data.includes('showAlert("success")') || postRes.data.includes('Alert("success")');
-        if (isSuccess) {
-          return {
-            username: requestedUsername,
-            password: requestedPassword,
-            externalId: requestedUsername
+          const payload = {
+            __EVENTTARGET: 'ctl07',
+            __EVENTARGUMENT: '',
+            __VIEWSTATE: vsData.viewstate,
+            __VIEWSTATEGENERATOR: vsData.generator,
+            __EVENTVALIDATION: vsData.validation,
+            txtAccount: requestedUsername,
+            txtNickName: '',
+            txtLogonPass: requestedPassword,
+            txtLogonPass2: requestedPassword
           };
-        }
 
-        // Check for duplicate username error
-        if (postRes.data.includes('already exists') || postRes.data.includes('已被使用') || postRes.data.includes('account exists') || postRes.data.includes('Account already exists')) {
-          throw new Error(`Username already exists on the ${gameName} server. (code: 8)`);
-        }
+          console.log(`[GameOrchestrator] Posting Orion Stars account creation for ${requestedUsername}...`);
+          const postRes = await axios.post(`${baseUrl}/Module/AccountManager/CreateAccount.aspx`, querystring.stringify(payload), config);
+          this.checkOrionResponseSession(postRes);
 
-        // If it returns alert with error message (extracting from testAlter, showAlert, showAlter, or alert)
-        const alertMatch = postRes.data.match(/testAlter\("([^"]+)"\)/) || postRes.data.match(/testAlter\('([^']+)'\)/) || postRes.data.match(/showAlert\("([^"]+)"\)/) || postRes.data.match(/showAlter\("([^"]+)"\)/) || postRes.data.match(/alert\("([^"]+)"\)/) || postRes.data.match(/showAlert\('([^']+)'\)/) || postRes.data.match(/showAlter\('([^']+)'\)/) || postRes.data.match(/alert\('([^']+)'\)/);
-        if (alertMatch) {
-          throw new Error(alertMatch[1]);
-        }
+          // Check if registration was successful
+          const isSuccess = postRes.data.includes('testAlter("Added successfully")') || postRes.data.includes("testAlter('Added successfully')") || postRes.data.includes('showAlert("success")') || postRes.data.includes('Alert("success")');
+          if (isSuccess) {
+            return {
+              username: requestedUsername,
+              password: requestedPassword,
+              externalId: requestedUsername
+            };
+          }
 
-        throw new Error("Failed to create account on Orion Stars. Please verify your manual session cookie is valid.");
-      } catch (err) {
-        console.error(`[GameOrchestrator] ${gameName} Account Creation Error:`, err.message);
-        throw err;
+          // Check for duplicate username error
+          if (postRes.data.includes('already exists') || postRes.data.includes('已被使用') || postRes.data.includes('account exists') || postRes.data.includes('Account already exists')) {
+            throw new Error(`Username already exists on the ${gameName} server. (code: 8)`);
+          }
+
+          // If it returns alert with error message
+          const alertMatch = postRes.data.match(/testAlter\("([^"]+)"\)/) || postRes.data.match(/testAlter\('([^']+)'\)/) || postRes.data.match(/showAlert\("([^"]+)"\)/) || postRes.data.match(/showAlter\("([^"]+)"\)/) || postRes.data.match(/alert\("([^"]+)"\)/) || postRes.data.match(/showAlert\('([^']+)'\)/) || postRes.data.match(/showAlter\('([^']+)'\)/) || postRes.data.match(/alert\('([^']+)'\)/);
+          if (alertMatch) {
+            throw new Error(alertMatch[1]);
+          }
+
+          throw new Error("Failed to create account on Orion Stars. Please verify your manual session cookie is valid.");
+        } catch (err) {
+          if (err.message.includes("session has expired") && attempts < 2) {
+            console.warn("[GameOrchestrator] Orion Stars session expired during account creation. Clearing token and retrying...");
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            continue;
+          }
+          console.error(`[GameOrchestrator] ${gameName} Account Creation Error:`, err.message);
+          throw err;
+        }
       }
     }
 
@@ -853,37 +1116,49 @@ class GameOrchestrator {
       }
 
       if (ORION_COMPATIBLE_GAMES.includes(gameName)) {
-        try {
-          console.log(`[GameOrchestrator] Resolving Orion Stars IDs for ${username}...`);
-          const { userId, gameId } = await this.resolveOrionPlayerIds(credential, username);
-          
-          const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
-          const config = this.getOrionRequestConfig(credential);
-          const querystring = require('querystring');
+        let attempts = 0;
+        while (attempts < 2) {
+          attempts++;
+          try {
+            console.log(`[GameOrchestrator] Resolving Orion Stars IDs for ${username}... (Attempt ${attempts}/2)`);
+            const { userId, gameId } = await this.resolveOrionPlayerIds(credential, username);
+            
+            const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
+            const config = await this.getOrionRequestConfig(credential);
+            const querystring = require('querystring');
 
-          const scorePayload = {
-            getscoreuserid: userId
-          };
+            const scorePayload = {
+              getscoreuserid: userId
+            };
 
-          console.log(`[GameOrchestrator] Querying balance for ${username} via Orion Stars AJAX postback...`);
-          const scoreRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx`, querystring.stringify(scorePayload), config);
-          
-          if (!scoreRes.data) {
-            throw new Error("Empty balance response from Orion Stars server.");
+            console.log(`[GameOrchestrator] Querying balance for ${username} via Orion Stars AJAX postback...`);
+            const scoreRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx`, querystring.stringify(scorePayload), config);
+            this.checkOrionResponseSession(scoreRes);
+            
+            if (!scoreRes.data) {
+              throw new Error("Empty balance response from Orion Stars server.");
+            }
+
+            const parts = scoreRes.data.split('|')[0].split('@');
+            const balanceVal = parseFloat(parts[0]) || 0;
+            console.log(`[GameOrchestrator] Orion Stars balance resolved for ${username}: ${balanceVal}`);
+
+            return {
+              user_id: gameId, // gameId is the external ID (e.g. 21695038)
+              balance: balanceVal,
+              raw: { userId, gameId, balance: balanceVal }
+            };
+          } catch (error) {
+            if (error.message.includes("session has expired") && attempts < 2) {
+              console.warn("[GameOrchestrator] Orion Stars session expired during user details fetch. Clearing token and retrying...");
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              continue;
+            }
+            console.error(`[GameOrchestrator] Orion Stars user details fetch failed:`, error.message);
+            throw error;
           }
-
-          const parts = scoreRes.data.split('|')[0].split('@');
-          const balanceVal = parseFloat(parts[0]) || 0;
-          console.log(`[GameOrchestrator] Orion Stars balance resolved for ${username}: ${balanceVal}`);
-
-          return {
-            user_id: gameId, // gameId is the external ID (e.g. 21695038)
-            balance: balanceVal,
-            raw: { userId, gameId, balance: balanceVal }
-          };
-        } catch (error) {
-          console.error(`[GameOrchestrator] Orion Stars user details fetch failed:`, error.message);
-          throw error;
         }
       }
 
@@ -1100,21 +1375,7 @@ class GameOrchestrator {
         console.warn(`[GameOrchestrator] Placeholder credentials detected for ${gameName}. Running simulation fallback.`);
         return true;
       }
-      const gameLabel = gameName === 'vegas_sweep'
-        ? 'VegasSweep'
-        : (gameName === 'juwa'
-          ? 'Juwa'
-          : (gameName === 'juwa_2' 
-            ? 'Juwa 2.0' 
-            : (gameName === 'egame'
-              ? 'Egame'
-              : (gameName === 'ultra_panda'
-                ? 'Ultra Panda'
-                : (gameName === 'vblink' 
-                  ? 'Vblink' 
-                  : (gameName === 'golden_treasure' 
-                    ? 'Golden Treasure' 
-                    : (gameName === 'orion_stars' ? 'Orion Stars' : 'GameVault')))))));
+      const gameLabel = this.getGameDisplayName(gameName);
       throw new Error(`${gameLabel} Recharge Error: ${error.response?.data?.msg || error.message}`);
     }
   }
@@ -1274,21 +1535,7 @@ class GameOrchestrator {
         console.warn(`[GameOrchestrator] Placeholder credentials detected for ${gameName}. Running simulation fallback.`);
         return true;
       }
-      const gameLabel = gameName === 'vegas_sweep'
-        ? 'VegasSweep'
-        : (gameName === 'juwa'
-          ? 'Juwa'
-          : (gameName === 'juwa_2' 
-            ? 'Juwa 2.0' 
-            : (gameName === 'egame'
-              ? 'Egame'
-              : (gameName === 'ultra_panda'
-                ? 'Ultra Panda'
-                : (gameName === 'vblink' 
-                  ? 'Vblink' 
-                  : (gameName === 'golden_treasure' 
-                    ? 'Golden Treasure' 
-                    : (gameName === 'orion_stars' ? 'Orion Stars' : 'GameVault')))))));
+      const gameLabel = this.getGameDisplayName(gameName);
       throw new Error(`${gameLabel} Redeem Error: ${error.response?.data?.msg || error.message}`);
     }
   }
@@ -1409,74 +1656,85 @@ class GameOrchestrator {
     }
 
     if (ORION_COMPATIBLE_GAMES.includes(gameName)) {
-      try {
-        console.log(`[GameOrchestrator] Resolving Orion Stars IDs for password reset for ${username}...`);
-        const { userId, gameId } = await this.resolveOrionPlayerIds(credential, username);
+      let attempts = 0;
+      while (attempts < 2) {
+        attempts++;
+        try {
+          console.log(`[GameOrchestrator] Resolving Orion Stars IDs for password reset for ${username}... (Attempt ${attempts}/2)`);
+          const { userId, gameId } = await this.resolveOrionPlayerIds(credential, username);
 
-        const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
-        const config = this.getOrionRequestConfig(credential);
-        const querystring = require('querystring');
+          const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
+          const config = await this.getOrionRequestConfig(credential);
+          const querystring = require('querystring');
 
-        // 1. GET AccountsList.aspx search viewstate
-        const getRes = await axios.get(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, config);
-        this.checkOrionResponseSession(getRes);
-        const vsData = this.extractOrionViewState(getRes.data);
+          // 1. GET AccountsList.aspx search viewstate
+          const getRes = await axios.get(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, config);
+          this.checkOrionResponseSession(getRes);
+          const vsData = this.extractOrionViewState(getRes.data);
 
-        // 2. Fetch password reset redirect URL from AccountsList.aspx
-        const redirectPayload = {
-          tourl: '2', // 2 is Reset Password
-          getpassuid: String(userId),
-          getpassgid: String(gameId),
-          __VIEWSTATE: vsData.viewstate,
-          __VIEWSTATEGENERATOR: vsData.generator,
-          __EVENTVALIDATION: vsData.validation
-        };
+          // 2. Fetch password reset redirect URL from AccountsList.aspx
+          const redirectPayload = {
+            tourl: '2', // 2 is Reset Password
+            getpassuid: String(userId),
+            getpassgid: String(gameId),
+            __VIEWSTATE: vsData.viewstate,
+            __VIEWSTATEGENERATOR: vsData.generator,
+            __EVENTVALIDATION: vsData.validation
+          };
 
-        console.log(`[GameOrchestrator] Posting to retrieve password reset URL for ${username}...`);
-        const redirectRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx`, querystring.stringify(redirectPayload), config);
-        this.checkOrionResponseSession(redirectRes);
-        let redirectUrlRaw = redirectRes.data.split('|')[0];
-        if (!redirectUrlRaw || (!redirectUrlRaw.startsWith('/Module/') && !redirectUrlRaw.startsWith('Module/'))) {
-          throw new Error(`Failed to resolve password reset page path. Response: ${redirectRes.data}`);
+          console.log(`[GameOrchestrator] Posting to retrieve password reset URL for ${username}...`);
+          const redirectRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx`, querystring.stringify(redirectPayload), config);
+          this.checkOrionResponseSession(redirectRes);
+          let redirectUrlRaw = redirectRes.data.split('|')[0];
+          if (!redirectUrlRaw || (!redirectUrlRaw.startsWith('/Module/') && !redirectUrlRaw.startsWith('Module/'))) {
+            throw new Error(`Failed to resolve password reset page path. Response: ${redirectRes.data}`);
+          }
+          if (!redirectUrlRaw.startsWith('/')) {
+            redirectUrlRaw = '/' + redirectUrlRaw;
+          }
+
+          const resetUrl = `${baseUrl}${redirectUrlRaw}`;
+          console.log(`[GameOrchestrator] Password reset URL resolved: ${resetUrl}`);
+
+          // 3. GET the password reset page to extract viewstate
+          const pageRes = await axios.get(resetUrl, config);
+          this.checkOrionResponseSession(pageRes);
+          const pageVs = this.extractOrionViewState(pageRes.data);
+
+          // 4. POST the new password
+          const resetPayload = {
+            __EVENTTARGET: 'Button1',
+            __EVENTARGUMENT: '',
+            __VIEWSTATE: pageVs.viewstate,
+            __VIEWSTATEGENERATOR: pageVs.generator,
+            __EVENTVALIDATION: pageVs.validation,
+            txtConfirmPass: String(newPassword),
+            txtSureConfirmPass: String(newPassword)
+          };
+
+          console.log(`[GameOrchestrator] Submitting password reset postback for ${username}...`);
+          const postRes = await axios.post(resetUrl, querystring.stringify(resetPayload), config);
+          this.checkOrionResponseSession(postRes);
+
+          const isSuccess = postRes.data.includes("success") || postRes.data.includes("successfully") || postRes.data.includes("成功");
+          if (!isSuccess) {
+            const alertMatch = postRes.data.match(/alert\(['"]([^'"]+)['"]\)/) || postRes.data.match(/showAlter\(['"]([^'"]+)['"]\)/);
+            throw new Error(alertMatch ? alertMatch[1] : "Password reset postback rejected by Orion Stars server. Verify session cookie validity.");
+          }
+
+          console.log(`[GameOrchestrator] Orion Stars password reset completed successfully!`);
+          return true;
+        } catch (error) {
+          if (error.message.includes("session has expired") && attempts < 2) {
+            console.warn("[GameOrchestrator] Orion Stars session expired during password reset. Clearing token and retrying...");
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            continue;
+          }
+          console.error(`[GameOrchestrator] Orion Stars password reset failed:`, error.message);
+          throw error;
         }
-        if (!redirectUrlRaw.startsWith('/')) {
-          redirectUrlRaw = '/' + redirectUrlRaw;
-        }
-
-        const resetUrl = `${baseUrl}${redirectUrlRaw}`;
-        console.log(`[GameOrchestrator] Password reset URL resolved: ${resetUrl}`);
-
-        // 3. GET the password reset page to extract viewstate
-        const pageRes = await axios.get(resetUrl, config);
-        this.checkOrionResponseSession(pageRes);
-        const pageVs = this.extractOrionViewState(pageRes.data);
-
-        // 4. POST the new password
-        const resetPayload = {
-          __EVENTTARGET: 'Button1',
-          __EVENTARGUMENT: '',
-          __VIEWSTATE: pageVs.viewstate,
-          __VIEWSTATEGENERATOR: pageVs.generator,
-          __EVENTVALIDATION: pageVs.validation,
-          txtConfirmPass: String(newPassword),
-          txtSureConfirmPass: String(newPassword)
-        };
-
-        console.log(`[GameOrchestrator] Submitting password reset postback for ${username}...`);
-        const postRes = await axios.post(resetUrl, querystring.stringify(resetPayload), config);
-        this.checkOrionResponseSession(postRes);
-
-        const isSuccess = postRes.data.includes("success") || postRes.data.includes("successfully") || postRes.data.includes("成功");
-        if (!isSuccess) {
-          const alertMatch = postRes.data.match(/alert\(['"]([^'"]+)['"]\)/) || postRes.data.match(/showAlter\(['"]([^'"]+)['"]\)/);
-          throw new Error(alertMatch ? alertMatch[1] : "Password reset postback rejected by Orion Stars server. Verify session cookie validity.");
-        }
-
-        console.log(`[GameOrchestrator] Orion Stars password reset completed successfully!`);
-        return true;
-      } catch (error) {
-        console.error(`[GameOrchestrator] Orion Stars password reset failed:`, error.message);
-        throw error;
       }
     }
 

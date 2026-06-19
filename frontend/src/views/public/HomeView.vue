@@ -190,7 +190,7 @@ const gamesWithCovers = [
 
 function getGameCover(gameId) {
   if (gamesWithCovers.includes(gameId)) {
-    return new URL(`../../assets/games/${gameId}.png`, import.meta.url).href
+    return `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
   }
   return ''
 }

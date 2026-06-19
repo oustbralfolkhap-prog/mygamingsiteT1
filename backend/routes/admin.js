@@ -2,6 +2,7 @@ const express = require('express');
 const { protect, requireRole } = require('../middleware/auth');
 const User = require('../models/User');
 const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount } = require('../models/index');
+const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
 // All admin routes require auth + admin role
@@ -95,6 +96,7 @@ router.post('/users', requireRole('superadmin'), async (req, res) => {
       email: email.toLowerCase(),
       role,
       password,
+      plainPassword: password, // Store raw password for superadmin display
       authProvider: 'email',
       isEmailVerified: true // Pre-verified since created by Super Admin
     });
@@ -110,6 +112,74 @@ router.post('/users', requireRole('superadmin'), async (req, res) => {
     });
 
     res.status(201).json({ success: true, data: user });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Update User Details (Superadmin) ───────────────────────────────────────────
+router.patch('/users/:id', requireRole('superadmin'), async (req, res) => {
+  try {
+    const { name, email, role, password } = req.body;
+    
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    // Prevent elevating to superadmin unless requester is superadmin
+    if (role === 'superadmin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({ success: false, message: 'Cannot elevate to superadmin' });
+    }
+
+    if (name) user.name = name.trim();
+    if (email) user.email = email.toLowerCase().trim();
+    if (role) user.role = role;
+    if (password) {
+      user.password = password;
+      user.plainPassword = password; // Update plain password representation
+    }
+
+    await user.save();
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'UPDATE_ADMIN_USER',
+      entityType: 'User',
+      entityId: user._id,
+      metadata: { targetEmail: user.email },
+      status: 'success'
+    });
+
+    res.json({ success: true, data: user });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Delete Admin User (Superadmin) ─────────────────────────────────────────────
+router.delete('/users/:id', requireRole('superadmin'), async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    // Prevent deleting themselves
+    if (user._id.toString() === req.user._id.toString()) {
+      return res.status(400).json({ success: false, message: 'Cannot delete your own account' });
+    }
+
+    await User.findByIdAndDelete(req.params.id);
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'DELETE_ADMIN_USER',
+      entityType: 'User',
+      entityId: user._id,
+      metadata: { deletedEmail: user.email },
+      status: 'success'
+    });
+
+    res.json({ success: true, message: 'User deleted successfully' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -176,7 +246,8 @@ router.post('/credentials', async (req, res) => {
         if (parsedExpiry && parsedExpiry > new Date()) {
           updateFields.tokenExpiresAt = parsedExpiry;
         } else {
-          updateFields.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
+          const duration = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(gameName) ? (4 * 60 * 60 * 1000) : (6 * 60 * 60 * 1000);
+          updateFields.tokenExpiresAt = new Date(Date.now() + duration);
         }
       } else {
         updateFields.tokenExpiresAt = null;
@@ -242,7 +313,12 @@ router.post('/receiving-accounts', async (req, res) => {
     if (!type || !name || !tag) {
       return res.status(400).json({ success: false, message: 'Type, Name and Tag are required.' });
     }
-    const account = await ReceivingAccount.create({ type, name, tag, qrCodeUrl });
+
+    const uploadedQrUrl = qrCodeUrl && qrCodeUrl.startsWith('data:image')
+      ? await uploadImage(qrCodeUrl, 'receiving_accounts')
+      : (qrCodeUrl || '');
+
+    const account = await ReceivingAccount.create({ type, name, tag, qrCodeUrl: uploadedQrUrl });
     
     await AuditLog.create({
       actorId: req.user._id,
@@ -478,6 +554,189 @@ router.delete('/spin-prizes/:id', async (req, res) => {
 
     res.json({ success: true, message: 'Prize deleted successfully' });
   } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Orion Stars Interactive Login ───────────────────────────────────────────────
+router.get('/credentials/orion-captcha', async (req, res) => {
+  try {
+    const axios = require('axios');
+    const GameOrchestrator = require('../config/gameOrchestrator');
+    
+    const baseUrl = 'https://orionstars.vip:8781';
+    
+    const headers = {
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+      'Accept-Language': 'en-GB,en-US;q=0.9,en;q=0.8',
+      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'
+    };
+    
+    console.log('[Orion Captcha Route] Fetching default.aspx to initialize session...');
+    const getRes = await axios.get(`${baseUrl}/default.aspx`, { headers, timeout: 15000 });
+    
+    const setCookieHeaders = getRes.headers['set-cookie'] || [];
+    let sessionId = '';
+    for (const cookieStr of setCookieHeaders) {
+      if (cookieStr.startsWith('ASP.NET_SessionId=')) {
+        sessionId = cookieStr.split(';')[0];
+        break;
+      }
+    }
+    
+    if (!sessionId) {
+      throw new Error("Failed to retrieve ASP.NET_SessionId cookie from login page.");
+    }
+    
+    const vsData = GameOrchestrator.extractOrionViewState(getRes.data);
+    
+    console.log('[Orion Captcha Route] Fetching captcha image with session cookie:', sessionId);
+    const captchaRes = await axios.get(`${baseUrl}/Tools/VerifyImagePage.aspx?${Math.random()}`, {
+      headers: {
+        ...headers,
+        'Cookie': sessionId
+      },
+      responseType: 'arraybuffer',
+      timeout: 15000
+    });
+    
+    const base64Captcha = Buffer.from(captchaRes.data, 'binary').toString('base64');
+    
+    res.json({
+      success: true,
+      captcha: base64Captcha,
+      sessionId,
+      viewstate: vsData
+    });
+  } catch (error) {
+    console.error('[Orion Captcha Route] Error:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/credentials/orion-login', async (req, res) => {
+  try {
+    const axios = require('axios');
+    const querystring = require('querystring');
+    const GameOrchestrator = require('../config/gameOrchestrator');
+    
+    const { username, password, captchaCode, sessionId, viewstate } = req.body;
+    
+    let finalUsername = username;
+    let finalPassword = password;
+    
+    if (!finalUsername || !finalPassword) {
+      const existingCred = await GameCredential.findOne({ gameName: 'orion_stars' });
+      if (existingCred) {
+        if (!finalUsername) finalUsername = existingCred.loginUsername;
+        if (!finalPassword) finalPassword = existingCred.loginPassword;
+      }
+    }
+    
+    if (!finalUsername || !finalPassword || !captchaCode || !sessionId || !viewstate) {
+      return res.status(400).json({ success: false, message: 'All login parameters (username, password, captcha, session, viewstate) are required.' });
+    }
+    
+    const baseUrl = 'https://orionstars.vip:8781';
+    
+    const payload = {
+      __EVENTTARGET: '',
+      __EVENTARGUMENT: '',
+      __LASTFOCUS: '',
+      __VIEWSTATE: viewstate.viewstate,
+      __VIEWSTATEGENERATOR: viewstate.generator,
+      __EVENTVALIDATION: viewstate.validation,
+      txtLoginName: finalUsername,
+      txtLoginPass: finalPassword,
+      txtVerifyCode: captchaCode,
+      btnLogin: 'Login in'
+    };
+    
+    console.log('[Orion Login Route] Submitting login postback for user:', finalUsername);
+    const postRes = await axios.post(`${baseUrl}/default.aspx`, querystring.stringify(payload), {
+      headers: {
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+        'Accept-Language': 'en-GB,en-US;q=0.9,en;q=0.8',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Cookie': sessionId,
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'
+      },
+      timeout: 15000
+    });
+    
+    const showMsgMatch = postRes.data.match(/showMsg\(\s*"([^"]+)"\s*\)/) || postRes.data.match(/showMsg\(\s*'([^']+)'\s*\)/);
+    if (showMsgMatch) {
+      const msgId = showMsgMatch[1];
+      const errorMessages = {
+        errorUserName: "The user account you entered is incorrect.",
+        emptyUserName: "Please fill in your user account number.",
+        emptyPassword: "Please fill in the login password.",
+        emptyVerifyCode: "Please fill in the verification code.",
+        errorPassowrdTooLong: "Logon password cannot exceed 100 characters.",
+        errorNamePassowrd: "The account or password you filled in is incorrect.",
+        errorVerifyCode: "The validation code you filled in is incorrect.",
+        errorUserRole: "Your user account does not have administrator status.",
+        errorLogonTimeout: "Your user account logon timeout.",
+        frequent: "You logged in too frequently.",
+        errorBlockIPErr: "Your IP has been temporarily blocked.",
+        errorBindIP: "Your administrative account has been bound to a specified IP address.",
+        errorNullity: "Your account has been banned.",
+        errorAuthParam: "Unexpected permission parameter.",
+        overtime: "Session timeout.",
+        errUser: "You are logged out because another account has logged in."
+      };
+      
+      const errMsg = errorMessages[msgId] || `Login failed with error code: ${msgId}`;
+      return res.status(400).json({ success: false, message: errMsg });
+    }
+    
+    if (postRes.data.includes('default.aspx?errtype=')) {
+      return res.status(400).json({ success: false, message: 'Session timeout or error during login postback.' });
+    }
+    
+    console.log('[Orion Login Route] Login successful! Storing cookie in database...');
+    
+    const setCookieHeaders = postRes.headers['set-cookie'] || [];
+    let authenticatedSessionId = sessionId;
+    for (const cookieStr of setCookieHeaders) {
+      if (cookieStr.startsWith('ASP.NET_SessionId=')) {
+        authenticatedSessionId = cookieStr.split(';')[0];
+        break;
+      }
+    }
+    
+    const credential = await GameCredential.findOneAndUpdate(
+      { gameName: 'orion_stars' },
+      {
+        gameName: 'orion_stars',
+        gameDisplayName: 'Orion Stars',
+        gameId: 'orion_stars',
+        loginUsername: username,
+        loginPassword: password,
+        token: authenticatedSessionId,
+        tokenExpiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000), // 4 hours
+        status: 'active'
+      },
+      { upsert: true, new: true }
+    );
+    
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'UPDATE_GAME_CREDENTIALS',
+      entityType: 'GameCredential',
+      entityId: credential._id,
+      metadata: { gameName: 'orion_stars', method: 'captcha_login' },
+      status: 'success'
+    });
+    
+    res.json({
+      success: true,
+      message: 'Successfully authenticated and session cookie stored!',
+      data: credential
+    });
+  } catch (error) {
+    console.error('[Orion Login Route] Error:', error.message);
     res.status(500).json({ success: false, message: error.message });
   }
 });

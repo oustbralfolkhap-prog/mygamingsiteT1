@@ -1,6 +1,7 @@
 const express = require('express');
 const { protect } = require('../middleware/auth');
 const { PaymentConfirmation, ReceivingAccount } = require('../models/index');
+const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
 // Get all active receiving accounts configured by admin for players to select
@@ -19,12 +20,16 @@ router.post('/submit', protect, async (req, res) => {
     const { amount, method, proofUrl, senderTag, receivingAccountId } = req.body;
     const ticketId = `TRX-${Date.now().toString().slice(-6)}`;
     
+    const uploadedProofUrl = proofUrl && proofUrl.startsWith('data:image')
+      ? await uploadImage(proofUrl, 'deposits')
+      : (proofUrl || '');
+
     const confirmation = await PaymentConfirmation.create({
       userId: req.user._id,
       ticketId,
       amount: Number(amount),
       method,
-      proofUrl: proofUrl || '',
+      proofUrl: uploadedProofUrl,
       senderTag: senderTag || '',
       receivingAccountId: receivingAccountId || null,
       priority: Number(amount) >= 1000 ? 'urgent' : 'standard',

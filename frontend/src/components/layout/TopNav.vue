@@ -64,10 +64,16 @@
         </template>
 
         <template v-else>
-          <router-link to="/login"
-            class="gold-gradient text-on-primary px-lg py-sm rounded-lg font-bold text-xs uppercase active:scale-95 transition-transform cursor-pointer no-underline">
-            SIGN IN
-          </router-link>
+          <div class="flex items-center gap-sm">
+            <router-link to="/login"
+              class="px-lg py-sm rounded-lg border border-primary/40 text-primary font-bold text-xs uppercase hover:bg-primary/10 hover:border-primary transition-all active:scale-95 cursor-pointer no-underline">
+              SIGN IN
+            </router-link>
+            <router-link to="/register"
+              class="gold-gradient text-on-primary px-lg py-sm rounded-lg font-bold text-xs uppercase hover:brightness-110 shadow-gold active:scale-95 transition-all cursor-pointer no-underline">
+              SIGN UP
+            </router-link>
+          </div>
         </template>
       </div>
     </div>

@@ -2,6 +2,7 @@ const express = require('express');
 const { protect } = require('../middleware/auth');
 const User = require('../models/User');
 const { ScoreTransaction } = require('../models/index');
+const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
 router.get('/profile', protect, async (req, res) => {
@@ -22,7 +23,13 @@ router.patch('/profile', protect, async (req, res) => {
     }
 
     if (name !== undefined) user.name = name;
-    if (avatar !== undefined) user.avatar = avatar;
+    if (avatar !== undefined) {
+      if (avatar.startsWith('data:image')) {
+        user.avatar = await uploadImage(avatar, 'avatars');
+      } else {
+        user.avatar = avatar;
+      }
+    }
     
     if (password !== undefined && password.trim()) {
       if (password.length < 6) {

@@ -81,7 +81,7 @@ const gamesWithCovers = [
 
 function getGameCover(gameId) {
   if (gamesWithCovers.includes(gameId)) {
-    return new URL(`../../assets/games/${gameId}.png`, import.meta.url).href
+    return `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
   }
   return ''
 }
@@ -99,7 +99,6 @@ const allGames = [
   { id: 'milkyway',        displayName: 'Milky Way',       category: 'fish',  hot: false, isNew: false, icon: 'token',                 color1: '#1a0a2e', color2: '#221144' },
   { id: 'ultra_panda',     displayName: 'Ultra Panda',     category: 'fish',  hot: false, isNew: false, icon: 'sports_esports',        color1: '#0a2e2e', color2: '#114444' },
   { id: 'egame',           displayName: 'Egame',           category: 'table', hot: false, isNew: false, icon: 'videogame_asset',       color1: '#2e0a2e', color2: '#441144' },
-  { id: 'acebook',         displayName: 'Acebook',         category: 'table', hot: false, isNew: false, icon: 'style',                 color1: '#1a2e2e', color2: '#224444' },
   { id: 'cash_machine',    displayName: 'Cash Machine',    category: 'slots', hot: false, isNew: false, icon: 'atm',                   color1: '#2e2e0a', color2: '#444411' },
   { id: 'game_room',       displayName: 'Game Room',       category: 'table', hot: false, isNew: false, icon: 'meeting_room',          color1: '#2e1a2e', color2: '#442244' },
 ]
