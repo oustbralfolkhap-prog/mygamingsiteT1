@@ -30,13 +30,9 @@ export const useAuthStore = defineStore('auth', () => {
   function loginWithGoogle(redirectPath = '') {
     const apiBaseUrl = import.meta.env.VITE_API_URL || '/api';
     const base = `${apiBaseUrl}/auth/google`
-    if (redirectPath) {
-      // Append the full frontend origin to redirect correctly
-      const fullRedirect = window.location.origin + redirectPath
-      window.location.href = `${base}?redirect=${encodeURIComponent(fullRedirect)}`
-    } else {
-      window.location.href = base
-    }
+    const path = redirectPath || '/auth/callback'
+    const fullRedirect = window.location.origin + path
+    window.location.href = `${base}?redirect=${encodeURIComponent(fullRedirect)}`
   }
 
   function setToken(t) {

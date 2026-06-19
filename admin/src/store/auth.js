@@ -27,10 +27,12 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  function loginWithGoogle() {
+  function loginWithGoogle(redirectPath = '') {
     const apiBaseUrl = import.meta.env.VITE_API_URL || '/api';
-    // Redirection to main portal google auth route
-    window.location.href = `${apiBaseUrl}/auth/google`
+    const base = `${apiBaseUrl}/auth/google`
+    const path = redirectPath || '/auth/callback'
+    const fullRedirect = window.location.origin + path
+    window.location.href = `${base}?redirect=${encodeURIComponent(fullRedirect)}`
   }
 
   async function loginWithEmail(email, password) {

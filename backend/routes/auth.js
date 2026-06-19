@@ -328,7 +328,16 @@ router.get('/google', (req, res, next) => {
 });
 
 router.get('/google/callback',
-  passport.authenticate('google', { session: false, failureRedirect: `${process.env.FRONTEND_URL}/login?error=auth_failed` }),
+  (req, res, next) => {
+    const envOrigins = process.env.FRONTEND_URL
+      ? process.env.FRONTEND_URL.split(',').map(o => o.trim())
+      : [];
+    const defaultFrontendUrl = envOrigins[0] || 'http://localhost:5173';
+    passport.authenticate('google', {
+      session: false,
+      failureRedirect: `${defaultFrontendUrl}/login?error=auth_failed`
+    })(req, res, next);
+  },
   async (req, res) => {
     try {
       const token = generateToken(req.user._id);
@@ -348,11 +357,17 @@ router.get('/google/callback',
       const state = req.query.state || '';
       let redirectUrl;
 
-      // Security check: Only allow redirects to local development origins or process.env.FRONTEND_URL
+      const envOrigins = process.env.FRONTEND_URL
+        ? process.env.FRONTEND_URL.split(',').map(o => o.trim())
+        : [];
+      
+      const defaultFrontendUrl = envOrigins[0] || 'http://localhost:5173';
+
+      // Security check: Only allow redirects to local development origins or process.env.FRONTEND_URL origins
       const allowedOrigins = [
         'http://localhost:5173',
         'http://localhost:5174',
-        process.env.FRONTEND_URL
+        ...envOrigins
       ];
 
       const isAllowed = allowedOrigins.some(origin => {
@@ -365,7 +380,7 @@ router.get('/google/callback',
         const separator = state.includes('?') ? '&' : '?';
         redirectUrl = `${state}${separator}token=${token}&isNew=${req.user.isNewUser}`;
       } else {
-        redirectUrl = `${process.env.FRONTEND_URL}/auth/callback?token=${token}&isNew=${req.user.isNewUser}`;
+        redirectUrl = `${defaultFrontendUrl}/auth/callback?token=${token}&isNew=${req.user.isNewUser}`;
       }
 
       res.redirect(redirectUrl);
@@ -373,15 +388,21 @@ router.get('/google/callback',
       console.error('OAuth Callback Error:', error);
       const state = req.query.state || '';
       let errorRedirect;
+      
+      const envOrigins = process.env.FRONTEND_URL
+        ? process.env.FRONTEND_URL.split(',').map(o => o.trim())
+        : [];
+      const defaultFrontendUrl = envOrigins[0] || 'http://localhost:5173';
+
       if (state && (state.startsWith('http://localhost:5173') || state.startsWith('http://localhost:5174'))) {
         try {
           const urlObj = new URL(state);
           errorRedirect = `${urlObj.origin}/login?error=server_error`;
         } catch {
-          errorRedirect = `${process.env.FRONTEND_URL}/login?error=server_error`;
+          errorRedirect = `${defaultFrontendUrl}/login?error=server_error`;
         }
       } else {
-        errorRedirect = `${process.env.FRONTEND_URL}/login?error=server_error`;
+        errorRedirect = `${defaultFrontendUrl}/login?error=server_error`;
       }
       res.redirect(errorRedirect);
     }
