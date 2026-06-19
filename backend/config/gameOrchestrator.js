@@ -1166,8 +1166,23 @@ class GameOrchestrator {
               throw new Error("Empty balance response from Orion Stars server.");
             }
 
-            const parts = scoreRes.data.split('|')[0].split('@');
-            const balanceVal = parseFloat(parts[0]) || 0;
+            let balanceVal = 0;
+            if (scoreRes.data && (scoreRes.data.includes('<!DOCTYPE') || scoreRes.data.includes('<html') || scoreRes.data.includes('<body'))) {
+              // Parse balance from HTML response table
+              const escapedUsername = username.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+              const regex = new RegExp(`<td>\\s*${escapedUsername}\\s*<\/td>\\s*<td>\\s*[^<]*<\/td>\\s*<td[^>]*>\\s*([0-9.-]+)\\s*<\/td>`, 'i');
+              const match = scoreRes.data.match(regex);
+              if (match) {
+                balanceVal = parseFloat(match[1]) || 0;
+              } else {
+                console.warn(`[GameOrchestrator] HTML balance table row not found for ${username}. Falling back to default parser.`);
+                const parts = scoreRes.data.split('|')[0].split('@');
+                balanceVal = parseFloat(parts[0]) || 0;
+              }
+            } else {
+              const parts = scoreRes.data.split('|')[0].split('@');
+              balanceVal = parseFloat(parts[0]) || 0;
+            }
             console.log(`[GameOrchestrator] Orion Stars balance resolved for ${username}: ${balanceVal}`);
 
             return {

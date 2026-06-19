@@ -419,13 +419,20 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
         account.balance = liveDetails.balance;
         await account.save();
       } catch (e) {
-        console.warn(`[GameAccount] Balance sync failed before add-score for ${account.gameName}:`, e.message);
+        console.error(`[GameAccount] Balance sync failed before add-score for ${account.gameName}:`, e.message);
+        return res.status(400).json({ 
+          success: false, 
+          message: `Failed to synchronize game balance before adding score: ${e.message || e}. Please try again.` 
+        });
       }
     }
 
     // Enforce Rule: Score must be less than $1
     if (account.balance >= 1) {
-      return res.status(400).json({ success: false, message: 'Your game account score must be less than $1 before adding new score.' });
+      return res.status(400).json({ 
+        success: false, 
+        message: `Your game account score must be less than $1 before adding new score. Current balance: $${account.balance.toFixed(2)}.` 
+      });
     }
 
     const user = await User.findById(req.user._id);
@@ -506,7 +513,11 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
         account.balance = liveDetails.balance;
         await account.save();
       } catch (e) {
-        console.warn(`[GameAccount] Balance sync failed before withdraw for ${account.gameName}:`, e.message);
+        console.error(`[GameAccount] Balance sync failed before withdraw for ${account.gameName}:`, e.message);
+        return res.status(400).json({ 
+          success: false, 
+          message: `Failed to synchronize game balance before withdrawal: ${e.message || e}. Please try again.` 
+        });
       }
     }
 
