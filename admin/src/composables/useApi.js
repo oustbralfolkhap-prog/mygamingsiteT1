@@ -1,14 +1,14 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' }
 })
 
 // Attach JWT token to every request
 api.interceptors.request.use(config => {
-  const token = localStorage.getItem('lc_token')
+  const token = localStorage.getItem('us_token')
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -18,7 +18,7 @@ api.interceptors.response.use(
   res => res,
   err => {
     if (err.response?.status === 401) {
-      localStorage.removeItem('lc_token')
+      localStorage.removeItem('us_token')
       // Redirect to main platform login
       window.location.href = '/login'
     }

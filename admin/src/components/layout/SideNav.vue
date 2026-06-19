@@ -3,7 +3,7 @@
     <!-- Branding -->
     <div class="mb-xl pt-4">
       <router-link to="/" class="font-display font-bold text-2xl text-primary leading-none block">
-        Lucky Crown
+        Uptown Slots
       </router-link>
       <p class="text-xs text-on-surface-variant mt-1 uppercase tracking-widest">Admin Command Center</p>
     </div>

@@ -161,7 +161,7 @@
               </div>
               <div>
                 <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Elite Email</label>
-                <input v-model="newUser.email" type="email" class="input-field" placeholder="name@luckycrown.elite" />
+                <input v-model="newUser.email" type="email" class="input-field" placeholder="name@uptownslots.elite" />
               </div>
               <div>
                 <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Security Role</label>
@@ -211,7 +211,7 @@
               </div>
               <div>
                 <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Elite Email</label>
-                <input v-model="editForm.email" type="email" class="input-field" placeholder="name@luckycrown.elite" />
+                <input v-model="editForm.email" type="email" class="input-field" placeholder="name@uptownslots.elite" />
               </div>
               <div>
                 <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Security Role</label>

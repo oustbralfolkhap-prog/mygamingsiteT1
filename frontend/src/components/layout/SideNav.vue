@@ -12,7 +12,7 @@
     <div class="mb-xl pt-4 flex justify-between items-start">
       <div>
         <router-link to="/" @click="ui.closeSidebar()" class="font-display font-bold text-2xl text-primary leading-none block">
-          Lucky Crown
+          Uptown Slots
         </router-link>
         <p class="text-xs text-on-surface-variant mt-1 uppercase tracking-widest">Elite Nightlife Gaming</p>
       </div>

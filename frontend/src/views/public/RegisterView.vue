@@ -20,7 +20,7 @@
       <div class="glass-gold rounded-xl overflow-hidden shadow-2xl">
         <!-- Branding Header -->
         <div class="p-lg text-center border-b border-outline-variant/30 bg-surface-container-low/40">
-          <h1 class="font-display font-bold text-5xl text-primary tracking-tighter mb-xs">Lucky Crown</h1>
+          <h1 class="font-display font-bold text-5xl text-primary tracking-tighter mb-xs">Uptown Slots</h1>
           <p class="text-xs uppercase tracking-widest text-on-surface-variant">Elite Nightlife Gaming</p>
         </div>
 

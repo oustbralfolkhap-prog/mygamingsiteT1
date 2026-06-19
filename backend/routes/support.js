@@ -71,7 +71,7 @@ router.get('/active', protect, async (req, res) => {
         threadId: thread._id,
         senderId: req.user._id,
         senderRole: 'system',
-        message: `Welcome to Lucky Crown VIP Support. An agent will be with you shortly.`
+        message: `Welcome to Uptown Slots VIP Support. An agent will be with you shortly.`
       });
 
       // Fetch again to populate

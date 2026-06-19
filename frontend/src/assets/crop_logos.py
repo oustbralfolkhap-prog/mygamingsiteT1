@@ -3,7 +3,7 @@ from PIL import Image
 
 # Setup paths
 src_image_path = "/Users/hammadmaqsood/.gemini/antigravity/brain/5bb82eaa-b748-44d3-b1a5-399841a34cfd/media__1780079819486.png"
-output_dir = "/Users/hammadmaqsood/Documents/lucky-crown/frontend/src/assets/games"
+output_dir = os.path.join(os.path.dirname(__file__), "games")
 os.makedirs(output_dir, exist_ok=True)
 
 img = Image.open(src_image_path)

@@ -23,7 +23,7 @@ if (isConfigured) {
  * @param {string} folder - Folder name in Cloudinary
  * @returns {Promise<string>} Secure URL from Cloudinary or the original string
  */
-async function uploadImage(fileStr, folder = 'lucky-crown') {
+async function uploadImage(fileStr, folder = 'uptown-slots') {
   if (!isConfigured) {
     return fileStr;
   }

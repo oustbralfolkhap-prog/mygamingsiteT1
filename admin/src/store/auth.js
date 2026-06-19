@@ -4,7 +4,7 @@ import api from '@/composables/useApi'
 
 export const useAuthStore = defineStore('auth', () => {
   const user    = ref(null)
-  const token   = ref(localStorage.getItem('lc_token') || null)
+  const token   = ref(localStorage.getItem('us_token') || null)
   const loading = ref(false)
 
   const isLoggedIn  = computed(() => !!token.value && !!user.value)
@@ -21,15 +21,16 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (e) {
       token.value = null
       user.value  = null
-      localStorage.removeItem('lc_token')
+      localStorage.removeItem('us_token')
     } finally {
       loading.value = false
     }
   }
 
   function loginWithGoogle() {
+    const apiBaseUrl = import.meta.env.VITE_API_URL || '/api';
     // Redirection to main portal google auth route
-    window.location.href = '/api/auth/google'
+    window.location.href = `${apiBaseUrl}/auth/google`
   }
 
   async function loginWithEmail(email, password) {
@@ -46,14 +47,14 @@ export const useAuthStore = defineStore('auth', () => {
 
   function setToken(t) {
     token.value = t
-    localStorage.setItem('lc_token', t)
+    localStorage.setItem('us_token', t)
   }
 
   async function logout() {
     try { await api.post('/auth/logout') } catch {}
     token.value = null
     user.value  = null
-    localStorage.removeItem('lc_token')
+    localStorage.removeItem('us_token')
     window.location.href = '/login'
   }
 

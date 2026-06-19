@@ -13,7 +13,7 @@ async function run() {
   const email = process.argv[2];
   if (!email) {
     console.log("\n===========================================");
-    console.log("👑 Lucky Crown — Role Elevation Console");
+    console.log("👑 Uptown Slots — Role Elevation Console");
     console.log("===========================================");
     console.log("Usage: node setAdmin.js <user-email>\n");
     console.log("Registered Users in Database:");

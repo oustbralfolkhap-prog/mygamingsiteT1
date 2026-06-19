@@ -1,7 +1,7 @@
 {
-  "name": "lucky-crown-backend",
+  "name": "uptown-slots-backend",
   "version": "1.0.0",
-  "description": "Lucky Crown Gaming Platform - Backend API",
+  "description": "Uptown Slots Gaming Platform - Backend API",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

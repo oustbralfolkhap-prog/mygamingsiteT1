@@ -9,7 +9,7 @@
         </button>
         
         <router-link to="/" class="font-display font-bold text-2xl text-primary tracking-tight cursor-pointer md:hidden block">
-          Lucky Crown
+          Uptown Slots
         </router-link>
       </div>
 

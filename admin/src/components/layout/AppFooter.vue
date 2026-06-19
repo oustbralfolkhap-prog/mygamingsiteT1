@@ -2,8 +2,8 @@
   <footer class="w-full bg-surface-container-lowest border-t border-outline-variant py-xl px-margin-desktop">
     <div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto gap-md">
       <div>
-        <h2 class="font-display font-bold text-xl text-primary">Lucky Crown</h2>
-        <p class="text-xs text-on-surface-variant mt-1">© 2026 Lucky Crown. Operations Command Panel.</p>
+        <h2 class="font-display font-bold text-xl text-primary">Uptown Slots</h2>
+        <p class="text-xs text-on-surface-variant mt-1">© 2026 Uptown Slots. Operations Command Panel.</p>
       </div>
       <div class="flex flex-wrap justify-center gap-lg">
         <a v-for="link in links" :key="link" href="#"

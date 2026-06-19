@@ -37,12 +37,12 @@ async function sendOtpEmail(email, otp) {
     });
 
     const mailOptions = {
-      from: process.env.SMTP_FROM || `"Lucky Crown VIP Lounge" <${process.env.SMTP_USER}>`,
+      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <${process.env.SMTP_USER}>`,
       to: email,
-      subject: `👑 Verify Your Lucky Crown VIP Account — Code: ${otp}`,
+      subject: `👑 Verify Your Uptown Slots VIP Account — Code: ${otp}`,
       html: `
         <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 28px; border-radius: 16px; border: 1px solid #ffd700; max-width: 500px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
-          <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">LUCKY CROWN</h2>
+          <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">UPTOWN SLOTS</h2>
           <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Elite Nightlife Gaming</p>
           <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
             <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Welcome to the elite inner circle, VIP.</p>
@@ -53,7 +53,7 @@ async function sendOtpEmail(email, otp) {
             <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes. If you did not request this, you can safely ignore this email.</p>
           </div>
           <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
-            <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Lucky Crown VIP Lounge</p>
+            <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Uptown Slots VIP Lounge</p>
           </div>
         </div>
       `
@@ -464,12 +464,12 @@ router.post('/forgot-password', async (req, res) => {
         });
 
         const mailOptions = {
-          from: process.env.SMTP_FROM || `"Lucky Crown VIP Lounge" <${process.env.SMTP_USER}>`,
+          from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <${process.env.SMTP_USER}>`,
           to: user.email,
-          subject: `👑 Reset Your Lucky Crown Password — Code: ${otp}`,
+          subject: `👑 Reset Your Uptown Slots Password — Code: ${otp}`,
           html: `
             <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 28px; border-radius: 16px; border: 1px solid #ffd700; max-width: 500px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
-              <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">LUCKY CROWN</h2>
+              <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">UPTOWN SLOTS</h2>
               <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Elite Nightlife Gaming</p>
               <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
                 <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Forgot your password, VIP?</p>
@@ -480,7 +480,7 @@ router.post('/forgot-password', async (req, res) => {
                 <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes.</p>
               </div>
               <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
-                <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Lucky Crown VIP Lounge</p>
+                <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Uptown Slots VIP Lounge</p>
               </div>
             </div>
           `

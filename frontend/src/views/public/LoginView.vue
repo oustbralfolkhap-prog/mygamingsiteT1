@@ -20,7 +20,7 @@
       <div class="glass-gold rounded-xl overflow-hidden shadow-2xl">
         <!-- Branding Header -->
         <div class="p-lg text-center border-b border-outline-variant/30 bg-surface-container-low/40">
-          <h1 class="font-display font-bold text-5xl text-primary tracking-tighter mb-xs">Lucky Crown</h1>
+          <h1 class="font-display font-bold text-5xl text-primary tracking-tighter mb-xs">Uptown Slots</h1>
           <p class="text-xs uppercase tracking-widest text-on-surface-variant">Elite Nightlife Gaming</p>
         </div>
 
@@ -275,7 +275,7 @@
 
           <!-- Create VIP Account link -->
           <div v-if="viewMode === 'login'" class="text-center pt-md border-t border-outline-variant/10">
-            <span class="text-xs text-on-surface-variant mr-xs">New to Lucky Crown?</span>
+            <span class="text-xs text-on-surface-variant mr-xs">New to Uptown Slots?</span>
             <router-link to="/register" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
               Create Account
             </router-link>

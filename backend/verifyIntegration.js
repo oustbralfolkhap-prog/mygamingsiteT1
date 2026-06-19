@@ -15,13 +15,13 @@ async function verify() {
   console.log("✅ Connected successfully to MongoDB.");
 
   // 2. Setup Test User
-  let user = await User.findOne({ email: 'integration_test_user@luckycrown.com' });
+  let user = await User.findOne({ email: 'integration_test_user@uptownslots.com' });
   if (user) {
     await user.deleteOne();
   }
   user = await User.create({
     name: 'Integration Test User',
-    email: 'integration_test_user@luckycrown.com',
+    email: 'integration_test_user@uptownslots.com',
     depositBalance: 20.00,
     freeplayBalance: 15.00,
     authProvider: 'email'

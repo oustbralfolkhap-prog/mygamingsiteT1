@@ -47,7 +47,7 @@ async function run() {
   console.log("Creating new Superadmin account...");
   const superadmin = new User({
     name: 'Superadmin',
-    email: 'superadmin@lucky.com',
+    email: 'superadmin@uptownslots.com',
     password: 'zxcv321', // will be hashed by mongoose pre-save hook
     role: 'superadmin',
     isEmailVerified: true,
@@ -55,7 +55,7 @@ async function run() {
   });
 
   await superadmin.save();
-  console.log(`✅ Success! Created new Superadmin:\nName: Superadmin\nEmail: superadmin@lucky.com\nRole: superadmin`);
+  console.log(`✅ Success! Created new Superadmin:\nName: Superadmin\nEmail: superadmin@uptownslots.com\nRole: superadmin`);
 
   await mongoose.disconnect();
   console.log("Connection closed.");

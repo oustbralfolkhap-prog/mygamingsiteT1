@@ -4,7 +4,7 @@
       <!-- Logo -->
       <div class="flex items-center gap-xl">
         <router-link to="/" class="font-display font-bold text-2xl text-primary tracking-tight cursor-pointer">
-          Lucky Crown
+          Uptown Slots
         </router-link>
         <!-- Desktop Nav -->
         <nav class="hidden md:flex gap-lg">

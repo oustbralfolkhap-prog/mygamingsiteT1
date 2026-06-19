@@ -1,4 +1,4 @@
-# 👑 Lucky Crown — Elite Nightlife Gaming Platform
+# 👑 Uptown Slots — Elite Nightlife Gaming Platform
 
 A full-stack web application built with Vue 3, Node.js/Express, and MongoDB Atlas.
 
@@ -18,7 +18,7 @@ A full-stack web application built with Vue 3, Node.js/Express, and MongoDB Atla
 ## Project Structure
 
 ```
-lucky-crown/
+uptown-slots/
 ├── backend/                  # Express API
 │   ├── config/passport.js    # Google OAuth strategy
 │   ├── middleware/auth.js    # JWT protect + requireRole
@@ -49,7 +49,7 @@ lucky-crown/
     │       ├── public/       # Home, Login, Games, GameDetail, AuthCallback
     │       ├── user/         # Dashboard, Spin, Account, Support, Wallet
     │       └── admin/        # AdminDashboard, RoleManagement, Credentials, PaymentQueue, AdminSupport
-    ├── tailwind.config.js    # Full Lucky Crown design system
+    ├── tailwind.config.js    # Full Uptown Slots design system
     └── vite.config.js        # Dev server + API proxy
 ```
 
@@ -75,7 +75,7 @@ npm install
 Edit `backend/.env`:
 
 ```env
-MONGODB_URI=mongodb+srv://<user>:<pass>@<cluster>.mongodb.net/luckycrown
+MONGODB_URI=mongodb+srv://<user>:<pass>@<cluster>.mongodb.net/uptownslots
 GOOGLE_CLIENT_ID=your_google_client_id
 GOOGLE_CLIENT_SECRET=your_google_client_secret
 GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback

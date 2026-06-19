@@ -24,8 +24,13 @@ const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
+const envOrigins = process.env.FRONTEND_URL
+  ? process.env.FRONTEND_URL.split(',').map(o => o.trim())
+  : [];
+
 const allowedOrigins = [
-  process.env.FRONTEND_URL || 'http://localhost:5173',
+  ...envOrigins,
+  'http://localhost:5173',
   'http://localhost:5174'
 ];
 
@@ -44,7 +49,7 @@ app.use(cors({
 }));
 
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'lucky-crown-secret',
+  secret: process.env.SESSION_SECRET || 'uptown-slots-secret',
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -75,7 +80,7 @@ app.use('/api/withdrawals', withdrawalRoutes);
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    message: 'Lucky Crown API is running',
+    message: 'Uptown Slots API is running',
     timestamp: new Date().toISOString()
   });
 });
@@ -92,5 +97,5 @@ app.use((err, req, res, next) => {
 // ─── Start ────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🚀 Lucky Crown API running on http://localhost:${PORT}`);
+  console.log(`🚀 Uptown Slots API running on http://localhost:${PORT}`);
 });
