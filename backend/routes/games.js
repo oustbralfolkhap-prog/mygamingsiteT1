@@ -430,9 +430,9 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
 
     const user = await User.findById(req.user._id);
 
-    // Enforce Rule: Only show/allow if they have more than 1$ in any wallet, and enough in the selected wallet
-    if (user.depositBalance <= 1 && user.freeplayBalance <= 1) {
-      return res.status(400).json({ success: false, message: 'You must have more than $1 in either Deposit or Freeplay wallet to add score.' });
+    // Enforce Rule: Only show/allow if they have enough balance (at least $5 in deposit or $1 in freeplay)
+    if (user.depositBalance < 5 && user.freeplayBalance < 1) {
+      return res.status(400).json({ success: false, message: 'You must have at least $5 in Deposit or $1 in Freeplay wallet to add score.' });
     }
 
     if (walletType === 'deposit') {
