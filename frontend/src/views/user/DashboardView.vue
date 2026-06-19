@@ -55,7 +55,7 @@
             <router-link to="/games" class="btn-primary text-sm">Browse Games</router-link>
           </div>
           <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-lg">
-            <div v-for="acc in gameAccounts.slice(0,4)" :key="acc._id"
+            <div v-for="acc in gameAccounts" :key="acc._id"
               class="glass rounded-xl overflow-hidden group cursor-pointer"
               @click="$router.push('/account')">
               <div class="h-24 relative bg-gradient-to-br from-surface-container to-[#1a0a2e]">
@@ -103,43 +103,6 @@
           </div>
         </div>
       </div>
-
-      <!-- Spin History Table -->
-      <section>
-        <div class="flex justify-between items-center mb-lg">
-          <h3 class="font-display font-semibold text-2xl">Spin History</h3>
-        </div>
-        <div class="glass rounded-xl overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-surface-container-highest/50 border-b border-outline-variant">
-                <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">GAME</th>
-                <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">TIMESTAMP</th>
-                <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">BET</th>
-                <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">MULTIPLIER</th>
-                <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant text-right">PAYOUT</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-outline-variant/20">
-              <tr v-for="row in spinHistory" :key="row.id" class="hover:bg-white/5 transition-colors">
-                <td class="px-lg py-md">
-                  <div class="flex items-center gap-sm">
-                    <span class="material-symbols-outlined text-primary">casino</span>
-                    <span>{{ row.game }}</span>
-                  </div>
-                </td>
-                <td class="px-lg py-md text-on-surface-variant text-sm">{{ row.time }}</td>
-                <td class="px-lg py-md">${{ row.bet }}</td>
-                <td class="px-lg py-md">x{{ row.mult }}</td>
-                <td class="px-lg py-md text-right font-bold"
-                  :class="row.payout > 0 ? 'text-primary' : 'text-error'">
-                  ${{ fmtMoney(row.payout) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
   </AppLayout>
 </template>
@@ -155,12 +118,6 @@ const auth         = useAuthStore()
 const ui           = useUiStore()
 const gameAccounts = ref([])
 const transactions = ref([])
-
-const spinHistory = [
-  { id: 1, game: 'Crown Jewels Deluxe', time: 'Oct 24, 2024 - 14:20', bet: '50.00', mult: 20,  payout: 1000 },
-  { id: 2, game: 'Midnight Heist',      time: 'Oct 24, 2024 - 14:15', bet: '25.00', mult: 0,   payout: 0    },
-  { id: 3, game: 'Golden Dragon 7s',    time: 'Oct 24, 2024 - 14:02', bet: '100.00',mult: 5,   payout: 500  },
-]
 
 onMounted(async () => {
   ui.startLoading('Loading Dashboard Data...')

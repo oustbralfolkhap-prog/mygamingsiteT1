@@ -26,11 +26,11 @@
           class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40">
           
           <!-- Game Cover Graphic -->
-          <div v-if="getGameCover(game.id)" class="aspect-[143/209] w-full overflow-hidden flex items-center justify-center bg-[#171324] relative">
+          <div v-if="getGameCover(game.id)" class="aspect-[143/209] w-full overflow-hidden flex items-center justify-center bg-[#171324] relative p-1.5">
             <!-- Blurred ambient background -->
             <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
             <!-- Crisp centered cover -->
-            <img :src="getGameCover(game.id)" class="w-full h-full object-contain z-10 group-hover:scale-108 transition-transform duration-500 relative" />
+            <img :src="getGameCover(game.id)" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
             <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
           </div>
           

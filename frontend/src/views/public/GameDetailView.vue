@@ -16,7 +16,7 @@
 
         <div class="relative z-10 h-full flex flex-col sm:flex-row items-end px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
           <!-- Game Cover Card on Left -->
-          <div v-if="game && getGameCover(game.id)" class="w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mr-xl flex-shrink-0 hidden sm:block transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative flex items-center justify-center">
+          <div v-if="game && getGameCover(game.id)" class="w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mr-xl flex-shrink-0 hidden sm:block transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative flex items-center justify-center p-1.5">
             <!-- Blurred ambient background -->
             <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
             <!-- Crisp centered cover -->
@@ -174,7 +174,11 @@
                   <div class="absolute inset-0 bg-radial-gradient from-primary/5 via-transparent to-transparent pointer-events-none"></div>
                   <div>
                     <p class="text-[10px] font-bold tracking-widest text-[#d8adff] uppercase">Current Game Score</p>
-                    <p class="font-display font-extrabold text-4xl text-primary mt-sm tracking-tight">
+                    <p v-if="loadingSync" class="font-display font-bold text-2xl text-primary/70 mt-sm tracking-tight animate-pulse flex items-center justify-center gap-1 py-1">
+                      <span class="material-symbols-outlined text-sm animate-spin">sync</span>
+                      Syncing...
+                    </p>
+                    <p v-else class="font-display font-extrabold text-4xl text-primary mt-sm tracking-tight">
                       ${{ myAccount.balance?.toFixed(2) }}
                     </p>
                   </div>
@@ -253,22 +257,23 @@
                 <button
                   v-if="canAddScoreButton"
                   @click="openAddScore"
-                  class="flex-1 btn-primary py-3.5 flex items-center justify-center gap-2 font-display text-base font-bold shadow-gold rounded-xl transition-all cursor-pointer border-0"
+                  :disabled="loadingSync"
+                  class="flex-1 btn-primary py-3.5 flex items-center justify-center gap-2 font-display text-base font-bold shadow-gold rounded-xl transition-all cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <span class="material-symbols-outlined">add_circle</span>
-                  ADD SCORE
+                  <span>{{ loadingSync ? 'SYNCING...' : 'ADD SCORE' }}</span>
                 </button>
 
                 <!-- Withdraw Score Trigger -->
                 <button
                   @click="openWithdraw"
-                  :disabled="!isWithdrawSatisfied"
-                  :class="isWithdrawSatisfied 
+                  :disabled="loadingSync || !isWithdrawSatisfied"
+                  :class="(isWithdrawSatisfied && !loadingSync)
                     ? 'flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 border border-emerald-500/40 text-white shadow-emerald-glow hover:brightness-110 active:scale-95 cursor-pointer font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2' 
                     : 'flex-1 bg-surface-container-highest border border-outline-variant/35 text-on-surface-variant/40 font-bold py-3.5 rounded-xl cursor-not-allowed opacity-40 pointer-events-none flex items-center justify-center gap-2'"
                 >
-                  <span class="material-symbols-outlined">{{ isWithdrawSatisfied ? 'check_circle' : 'lock' }}</span>
-                  <span>REDEEM SCORE</span>
+                  <span class="material-symbols-outlined">{{ (isWithdrawSatisfied && !loadingSync) ? 'check_circle' : 'lock' }}</span>
+                  <span>{{ loadingSync ? 'SYNCING...' : 'REDEEM SCORE' }}</span>
                 </button>
               </div>
             </div>
@@ -596,11 +601,11 @@
               <!-- Submit button -->
               <button
                 @click="handleAddScore"
-                :disabled="submittingAdd || !!addScoreError"
-                class="w-full btn-primary flex items-center justify-center gap-2 mt-md py-3.5 text-base font-bold shadow-gold rounded-xl cursor-pointer border-0"
+                :disabled="loadingSync || submittingAdd || !!addScoreError"
+                class="w-full btn-primary flex items-center justify-center gap-2 mt-md py-3.5 text-base font-bold shadow-gold rounded-xl cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <LoadingSpinner v-if="submittingAdd" size="sm" color="#ffffff" />
-                <span>{{ submittingAdd ? 'LOADING SCORE...' : 'CONFIRM & ADD SCORE' }}</span>
+                <span>{{ loadingSync ? 'WAITING FOR SYNC...' : (submittingAdd ? 'LOADING SCORE...' : 'CONFIRM & ADD SCORE') }}</span>
               </button>
             </div>
           </div>
@@ -625,7 +630,11 @@
             <div class="p-lg space-y-lg">
               <div class="text-center bg-[#171324] border border-outline-variant/20 rounded-xl py-lg space-y-xs">
                 <p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Available Game Score</p>
-                <p class="font-display font-extrabold text-4xl text-primary">${{ myAccount?.balance?.toFixed(2) }}</p>
+                <p v-if="loadingSync" class="font-display font-bold text-2xl text-primary/70 py-1.5 animate-pulse flex items-center justify-center gap-1">
+                  <span class="material-symbols-outlined text-sm animate-spin">sync</span>
+                  Syncing...
+                </p>
+                <p v-else class="font-display font-extrabold text-4xl text-primary">${{ myAccount?.balance?.toFixed(2) }}</p>
                 <div class="pt-sm">
                   <span class="bg-primary/10 border border-primary/30 text-primary px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider">
                     Source: {{ myAccount?.activeWalletSource }}
@@ -637,7 +646,7 @@
               <div class="space-y-sm">
                 <div class="flex justify-between items-center">
                   <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Amount to Redeem</label>
-                  <button @click="withdrawAmount = myAccount?.balance" class="text-xs text-primary font-bold hover:underline bg-transparent border-0 cursor-pointer">REDEEM ALL</button>
+                  <button @click="withdrawAmount = myAccount?.balance" :disabled="loadingSync" class="text-xs text-primary font-bold hover:underline bg-transparent border-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">REDEEM ALL</button>
                 </div>
                 <div class="relative flex items-center">
                   <span class="absolute left-4 text-on-surface-variant font-bold text-lg">$</span>
@@ -646,7 +655,8 @@
                     type="number"
                     min="1"
                     :max="myAccount?.balance"
-                    class="input-field pl-8 text-lg font-bold"
+                    :disabled="loadingSync"
+                    class="input-field pl-8 text-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -675,11 +685,11 @@
               <!-- Submit button -->
               <button
                 @click="handleWithdraw"
-                :disabled="submittingWithdraw || withdrawAmount <= 0 || withdrawAmount > myAccount?.balance"
-                class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 border border-emerald-500/40 text-white shadow-emerald-glow hover:brightness-110 active:scale-95 flex items-center justify-center gap-2 mt-md py-3.5 text-base font-bold rounded-xl cursor-pointer border-0"
+                :disabled="loadingSync || submittingWithdraw || withdrawAmount <= 0 || withdrawAmount > myAccount?.balance"
+                class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 border border-emerald-500/40 text-white shadow-emerald-glow hover:brightness-110 active:scale-95 flex items-center justify-center gap-2 mt-md py-3.5 text-base font-bold rounded-xl cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <LoadingSpinner v-if="submittingWithdraw" size="sm" color="#ffffff" />
-                <span>{{ submittingWithdraw ? 'PROCESSING WITHDRAWAL...' : 'CONFIRM & REDEEM' }}</span>
+                <span>{{ loadingSync ? 'WAITING FOR SYNC...' : (submittingWithdraw ? 'PROCESSING WITHDRAWAL...' : 'CONFIRM & REDEEM') }}</span>
               </button>
             </div>
           </div>
@@ -876,10 +886,15 @@ onMounted(async () => {
 
     if (auth.isLoggedIn) {
       await auth.fetchMe()
-      await syncLiveBalance()
+      await syncLiveBalance(false)
     }
   } catch { router.push('/games') }
   finally { ui.stopLoading() }
+
+  // Background sync (slow, calls external APIs to sync balance in background)
+  if (auth.isLoggedIn && myAccount.value) {
+    syncLiveBalance(true)
+  }
 })
 
 function playGame() {
@@ -915,16 +930,22 @@ async function syncLiveBalance(isManual = false) {
     loadingSync.value = true
   }
   try {
-    // 1. Fetch list to find game account
-    const accRes = await api.get('/games/accounts/my')
-    const foundAcc = accRes.data.data.find(a => a.gameName === route.params.id) || null
-    myAccount.value = foundAcc
+    if (isManual) {
+      if (myAccount.value?._id) {
+        const detailsRes = await api.get(`/games/accounts/${myAccount.value._id}?sync=true`)
+        myAccount.value = detailsRes.data.data.account
+        myTransactions.value = detailsRes.data.data.transactions || []
+      }
+    } else {
+      const accRes = await api.get('/games/accounts/my')
+      const foundAcc = accRes.data.data.find(a => a.gameName === route.params.id) || null
+      myAccount.value = foundAcc
 
-    // 2. Fetch single details to get transaction history
-    if (foundAcc) {
-      const detailsRes = await api.get(`/games/accounts/${foundAcc._id}`)
-      myAccount.value = detailsRes.data.data.account
-      myTransactions.value = detailsRes.data.data.transactions || []
+      if (foundAcc) {
+        const detailsRes = await api.get(`/games/accounts/${foundAcc._id}`)
+        myAccount.value = detailsRes.data.data.account
+        myTransactions.value = detailsRes.data.data.transactions || []
+      }
     }
 
     await auth.fetchMe()

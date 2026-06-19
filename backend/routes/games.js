@@ -65,15 +65,17 @@ router.get('/:gameId', async (req, res) => {
 router.get('/accounts/my', protect, async (req, res) => {
   try {
     const accounts = await GameAccount.find({ userId: req.user._id, status: { $ne: 'closed' } });
-    for (let acc of accounts) {
-      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(acc.gameName)) {
-        try {
-          const liveDetails = await GameOrchestrator.fetchExternalUserDetails(acc.gameName, acc.username, acc);
-          acc.externalId = liveDetails.user_id;
-          acc.balance = liveDetails.balance;
-          await acc.save();
-        } catch (e) {
-          console.warn(`[GameAccount] Failed to auto-sync balance on fetch list for ${acc.gameName}:`, e.message);
+    if (req.query.sync === 'true') {
+      for (let acc of accounts) {
+        if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(acc.gameName)) {
+          try {
+            const liveDetails = await GameOrchestrator.fetchExternalUserDetails(acc.gameName, acc.username, acc);
+            acc.externalId = liveDetails.user_id;
+            acc.balance = liveDetails.balance;
+            await acc.save();
+          } catch (e) {
+            console.warn(`[GameAccount] Failed to auto-sync balance on fetch list for ${acc.gameName}:`, e.message);
+          }
         }
       }
     }
@@ -300,7 +302,7 @@ router.get('/accounts/:id', protect, async (req, res) => {
     const account = await GameAccount.findOne({ _id: req.params.id, userId: req.user._id });
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(account.gameName)) {
+    if (req.query.sync === 'true' && ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(account.gameName)) {
       try {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;

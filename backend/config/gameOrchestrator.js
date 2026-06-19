@@ -357,10 +357,24 @@ class GameOrchestrator {
       try {
         const config = await this.getOrionRequestConfig(credential);
 
-        // 1. Search player to get userId and gameId
-        console.log(`[GameOrchestrator] Searching for ${gameName} player ${username} to prepare transaction... (Attempt ${attempts}/2)`);
-        const details = await this.resolveOrionPlayerIds(credential, username);
-        const { userId, gameId } = details;
+        // 1. Resolve userId and gameId (lookup cached in DB first)
+        const GameAccount = require('../models/GameAccount');
+        const cachedAccount = await GameAccount.findOne({ gameName, username });
+        let userId = cachedAccount?.orionInternalId;
+        let gameId = cachedAccount?.externalId;
+
+        if (!userId || !gameId) {
+          console.log(`[GameOrchestrator] Searching for ${gameName} player ${username} to prepare transaction... (Attempt ${attempts}/2)`);
+          const details = await this.resolveOrionPlayerIds(credential, username);
+          userId = details.userId;
+          gameId = details.gameId;
+
+          if (cachedAccount) {
+            cachedAccount.orionInternalId = userId;
+            cachedAccount.externalId = gameId;
+            await cachedAccount.save();
+          }
+        }
 
         // 2. Fetch transaction redirect URL from AccountsList.aspx
         // We need the viewstate from the search response to trigger the dialog redirect postback
@@ -1120,8 +1134,21 @@ class GameOrchestrator {
         while (attempts < 2) {
           attempts++;
           try {
-            console.log(`[GameOrchestrator] Resolving Orion Stars IDs for ${username}... (Attempt ${attempts}/2)`);
-            const { userId, gameId } = await this.resolveOrionPlayerIds(credential, username);
+            let userId = cachedAccount?.orionInternalId;
+            let gameId = cachedAccount?.externalId;
+
+            if (!userId || !gameId) {
+              console.log(`[GameOrchestrator] Resolving Orion Stars IDs for ${username}... (Attempt ${attempts}/2)`);
+              const resolved = await this.resolveOrionPlayerIds(credential, username);
+              userId = resolved.userId;
+              gameId = resolved.gameId;
+
+              if (cachedAccount) {
+                cachedAccount.orionInternalId = userId;
+                cachedAccount.externalId = gameId;
+                await cachedAccount.save();
+              }
+            }
             
             const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
             const config = await this.getOrionRequestConfig(credential);

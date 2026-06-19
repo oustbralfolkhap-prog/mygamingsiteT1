@@ -15,6 +15,7 @@ const gameAccountSchema = new mongoose.Schema({
   password: { type: String, required: true },
   balance: { type: Number, default: 0 },
   externalId: { type: String },
+  orionInternalId: { type: String },
   activeWalletSource: { type: String, enum: ['deposit', 'freeplay', null], default: null },
   lastChargedAmount: { type: Number, default: 0 },
   status: { type: String, enum: ['active', 'suspended', 'closed'], default: 'active' },
