@@ -818,7 +818,7 @@ const canAddScoreButton = computed(() => {
   if (!auth.isLoggedIn) return false
   const user = auth.user
   if (!user) return false
-  return (user.depositBalance > 1 || user.freeplayBalance > 1)
+  return (user.depositBalance >= 5 || user.freeplayBalance >= 1)
 })
 
 const addScoreError = computed(() => {
