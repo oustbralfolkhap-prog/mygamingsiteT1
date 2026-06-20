@@ -211,7 +211,7 @@ router.patch('/users/:id/role', requireRole('superadmin'), async (req, res) => {
 // ─── Game Credentials ─────────────────────────────────────────────────────────
 router.get('/credentials', async (req, res) => {
   try {
-    const credentials = await GameCredential.find().select('-loginPassword');
+    const credentials = await GameCredential.find().select('-loginPassword -token -tokenExpiresAt -cookie');
     res.json({ success: true, data: credentials });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -220,7 +220,7 @@ router.get('/credentials', async (req, res) => {
 
 router.post('/credentials', async (req, res) => {
   try {
-    const { gameName, gameDisplayName, gameId, loginUsername, loginPassword, apiBaseUrl, webLink, androidLink, iosLink, token, tokenExpiresAt } = req.body;
+    const { gameName, gameDisplayName, gameId, loginUsername, loginPassword, apiBaseUrl, webLink, androidLink, iosLink } = req.body;
 
     const updateFields = { 
       gameName, 
@@ -239,18 +239,18 @@ router.post('/credentials', async (req, res) => {
       updateFields.loginPassword = loginPassword;
     }
 
-    if (token !== undefined) {
-      updateFields.token = token;
-      if (token) {
-        const parsedExpiry = tokenExpiresAt ? new Date(tokenExpiresAt) : null;
-        if (parsedExpiry && parsedExpiry > new Date()) {
-          updateFields.tokenExpiresAt = parsedExpiry;
-        } else {
-          const duration = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(gameName) ? (4 * 60 * 60 * 1000) : (6 * 60 * 60 * 1000);
-          updateFields.tokenExpiresAt = new Date(Date.now() + duration);
-        }
-      } else {
+    // Invalidate existing token if username, password, or base URL changes
+    const existing = await GameCredential.findOne({ gameName });
+    if (existing) {
+      const isUsernameChanged = loginUsername && loginUsername !== existing.loginUsername;
+      const isPasswordChanged = loginPassword && loginPassword.trim() !== '' && loginPassword !== existing.loginPassword;
+      const isBaseUrlChanged = apiBaseUrl && apiBaseUrl !== existing.apiBaseUrl;
+
+      if (isUsernameChanged || isPasswordChanged || isBaseUrlChanged) {
+        console.log(`[Admin API] Credentials changed for ${gameName}. Invalidating cached session token.`);
+        updateFields.token = null;
         updateFields.tokenExpiresAt = null;
+        updateFields.cookie = null;
       }
     }
 
@@ -270,7 +270,13 @@ router.post('/credentials', async (req, res) => {
       status: 'success'
     });
 
-    res.json({ success: true, data: { ...cred.toObject(), loginPassword: '***' } });
+    const responseData = cred.toObject();
+    delete responseData.loginPassword;
+    delete responseData.token;
+    delete responseData.tokenExpiresAt;
+    delete responseData.cookie;
+
+    res.json({ success: true, data: responseData });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -730,10 +736,16 @@ router.post('/credentials/orion-login', async (req, res) => {
       status: 'success'
     });
     
+    const responseData = credential.toObject();
+    delete responseData.loginPassword;
+    delete responseData.token;
+    delete responseData.tokenExpiresAt;
+    delete responseData.cookie;
+
     res.json({
       success: true,
       message: 'Successfully authenticated and session cookie stored!',
-      data: credential
+      data: responseData
     });
   } catch (error) {
     console.error('[Orion Login Route] Error:', error.message);
