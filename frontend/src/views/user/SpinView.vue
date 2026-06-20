@@ -1,16 +1,15 @@
 <template>
-  <div class="min-h-screen bg-background" style="background: radial-gradient(circle at center, #1A122B 0%, #16130B 70%)">
-    <TopNav />
-    <main class="pt-24 pb-xl px-gutter flex flex-col items-center">
-      <router-link to="/" class="self-start flex items-center gap-xs text-on-surface-variant hover:text-primary mb-lg">
+  <AppLayout>
+    <div class="space-y-lg animate-fade-in">
+      <router-link to="/" class="inline-flex items-center gap-xs text-on-surface-variant hover:text-primary mb-md">
         <span class="material-symbols-outlined">arrow_back</span>
         <span class="text-xs font-bold uppercase tracking-wider">Back to Lobby</span>
       </router-link>
 
-      <div class="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-xl items-center">
+      <div class="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-lg lg:gap-xl">
 
         <!-- Left Panel: Stats -->
-        <div class="lg:col-span-3 flex flex-col gap-lg order-2 lg:order-1">
+        <div class="md:col-span-1 lg:col-span-3 flex flex-col gap-lg order-2 lg:order-1">
           <div class="glass p-lg rounded-xl">
             <h2 class="font-display font-semibold text-xl text-primary flex items-center gap-sm mb-md">
               <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">workspace_premium</span>
@@ -48,12 +47,15 @@
               <div class="bg-primary h-full shadow-gold transition-all duration-500"
                 :style="`width: ${(spinData.spinsLeft / spinData.spinsTotal) * 100}%`"></div>
             </div>
+            <div v-if="spinData.spinsLeft <= 0 && countdownText" class="mt-sm text-xs font-bold uppercase tracking-wider text-secondary text-center flex items-center justify-center gap-xs animate-fade-in">
+              <span class="material-symbols-outlined text-sm">schedule</span> Next spin in: {{ countdownText }}
+            </div>
           </div>
         </div>
 
         <!-- Wheel Center -->
-        <div class="lg:col-span-6 flex flex-col items-center order-1 lg:order-2">
-          <div class="relative w-full max-w-[460px] aspect-square flex items-center justify-center">
+        <div class="md:col-span-2 lg:col-span-6 flex flex-col items-center order-1 lg:order-2 justify-self-center w-full max-w-[460px]">
+          <div class="relative w-full aspect-square flex items-center justify-center">
             <!-- Glow rings -->
             <div class="absolute inset-0 rounded-full border-4 border-primary/30 blur-md animate-pulse"></div>
             <div class="absolute inset-[-10px] rounded-full border border-primary/20 pointer-events-none"></div>
@@ -108,14 +110,14 @@
           </div>
 
           <!-- Spin Button -->
-          <div class="mt-xl flex flex-col items-center gap-md">
+          <div class="mt-xl flex flex-col items-center gap-md w-full">
             <button @click="handleSpinClick"
               :disabled="isSpinning || (auth.isLoggedIn && spinData.spinsLeft <= 0) || segments.length === 0"
-              class="relative h-16 w-64 rounded-full gold-gradient border-t border-white/40 shadow-xl active:scale-95
+              class="relative h-16 w-full max-w-xs rounded-full gold-gradient border-t border-white/40 shadow-xl active:scale-95
                      transition-transform overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
               <div class="absolute inset-0 animate-shimmer pointer-events-none"></div>
               <span class="relative z-10 font-display font-extrabold text-xl text-on-primary uppercase tracking-tighter">
-                {{ isSpinning ? 'SPINNING...' : (!auth.isLoggedIn ? 'SPIN NOW' : (spinData.spinsLeft <= 0 ? 'NO SPINS LEFT' : 'SPIN NOW')) }}
+                {{ isSpinning ? 'SPINNING...' : (!auth.isLoggedIn ? 'SPIN NOW' : (spinData.spinsLeft <= 0 ? (countdownText ? countdownText : 'NO SPINS LEFT') : 'SPIN NOW')) }}
               </span>
             </button>
             <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Tap to win elite rewards</p>
@@ -123,7 +125,7 @@
         </div>
 
         <!-- Right: Recent Spins History -->
-        <div class="lg:col-span-3 flex flex-col gap-lg order-3">
+        <div class="md:col-span-1 lg:col-span-3 flex flex-col gap-lg order-3">
           <div class="glass p-lg rounded-xl flex flex-col h-[400px]">
             <h2 class="font-display font-semibold text-xl text-on-surface flex items-center gap-sm mb-md">
               <span class="material-symbols-outlined">history</span> RECENT SPINS
@@ -146,34 +148,31 @@
           </div>
         </div>
       </div>
-    </main>
 
-    <!-- Win Overlay Modal -->
-    <Transition name="fade">
-      <div v-if="showWin" @click="showWin = false"
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-md cursor-pointer">
-        <div class="text-center space-y-md">
-          <h1 class="font-display font-black text-6xl md:text-8xl text-primary drop-shadow-[0_0_30px_rgba(242,202,80,0.8)] uppercase animate-bounce">
-            CONGRATULATIONS!
-          </h1>
-          <p class="font-display font-semibold text-2xl md:text-4xl text-white">YOU UNLOCKED:</p>
-          <div class="inline-block px-8 py-4 bg-primary/10 border border-primary/30 rounded-2xl shadow-gold shadow-lg">
-            <span class="font-display font-black text-4xl md:text-6xl text-gradient-gold uppercase">{{ winAmount }}</span>
+      <!-- Win Overlay Modal -->
+      <Transition name="fade">
+        <div v-if="showWin" @click="showWin = false"
+          class="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-md cursor-pointer">
+          <div class="text-center space-y-md">
+            <h1 class="font-display font-black text-6xl md:text-8xl text-primary drop-shadow-[0_0_30px_rgba(242,202,80,0.8)] uppercase animate-bounce">
+              CONGRATULATIONS!
+            </h1>
+            <p class="font-display font-semibold text-2xl md:text-4xl text-white">YOU UNLOCKED:</p>
+            <div class="inline-block px-8 py-4 bg-primary/10 border border-primary/30 rounded-2xl shadow-gold shadow-lg">
+              <span class="font-display font-black text-4xl md:text-6xl text-gradient-gold uppercase">{{ winAmount }}</span>
+            </div>
+            <p class="text-on-surface-variant text-sm pt-xl">Click anywhere to return to lounge</p>
           </div>
-          <p class="text-on-surface-variant text-sm pt-xl">Click anywhere to return to lounge</p>
         </div>
-      </div>
-    </Transition>
-
-    <AppFooter />
-  </div>
+      </Transition>
+    </div>
+  </AppLayout>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import TopNav    from '@/components/layout/TopNav.vue'
-import AppFooter from '@/components/layout/AppFooter.vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api       from '@/composables/useApi'
@@ -190,7 +189,7 @@ const recentSpins = ref([])
 const segments    = ref([])
 
 const spinData = ref({
-  spinsLeft: 0, spinsTotal: 5, spinsUsed: 0,
+  spinsLeft: 1, spinsTotal: 1, spinsUsed: 0,
   spinStreak: 0, todayEarnings: 0, bestSpin: 0
 })
 
@@ -221,6 +220,37 @@ onMounted(async () => {
   }
 })
 
+const countdownText = ref('')
+let countdownInterval = null
+
+function startCountdown(targetDateIso) {
+  if (countdownInterval) clearInterval(countdownInterval)
+  if (!targetDateIso) return
+
+  const targetTime = new Date(targetDateIso).getTime()
+  
+  const update = () => {
+    const now = Date.now()
+    const diff = targetTime - now
+    if (diff <= 0) {
+      countdownText.value = ''
+      clearInterval(countdownInterval)
+      countdownInterval = null
+      loadEligibility()
+      return
+    }
+
+    const hours = Math.floor(diff / (1000 * 60 * 60))
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
+    const seconds = Math.floor((diff % (1000 * 60)) / 1000)
+
+    countdownText.value = `${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`
+  }
+
+  update()
+  countdownInterval = setInterval(update, 1000)
+}
+
 async function loadEligibility() {
   try {
     const { data } = await api.get('/spin/eligibility')
@@ -229,8 +259,25 @@ async function loadEligibility() {
     
     // Dynamically refresh the player's central wallets in the Pinia store
     await auth.fetchMe()
+
+    // Trigger countdown if spinsLeft is 0 and nextResetAt is present
+    if (spinData.value.spinsLeft <= 0 && spinData.value.nextResetAt) {
+      startCountdown(spinData.value.nextResetAt)
+    } else {
+      countdownText.value = ''
+      if (countdownInterval) {
+        clearInterval(countdownInterval)
+        countdownInterval = null
+      }
+    }
   } catch {}
 }
+
+onUnmounted(() => {
+  if (countdownInterval) {
+    clearInterval(countdownInterval)
+  }
+})
 
 async function loadHistory() {
   try {

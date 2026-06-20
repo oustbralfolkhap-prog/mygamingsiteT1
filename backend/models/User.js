@@ -53,9 +53,12 @@ userSchema.methods.checkAndResetSpins = function () {
 };
 
 userSchema.methods.getSpinsLeft = function () {
-  this.checkAndResetSpins();
-  // Temporarily return 5 spins available for infinite testing spins in this phase
-  return 5;
+  if (!this.lastSpinDate) {
+    return 1;
+  }
+  const timeSinceLastSpin = Date.now() - new Date(this.lastSpinDate).getTime();
+  const twentyFourHours = 24 * 60 * 60 * 1000;
+  return timeSinceLastSpin >= twentyFourHours ? 1 : 0;
 };
 
 // Central pre-save hook to enforce permanent Gravatar URL fallback based on email

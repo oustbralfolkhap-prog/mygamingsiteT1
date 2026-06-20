@@ -236,7 +236,7 @@
           <!-- Back to Login -->
           <div v-if="viewMode !== 'verify'" class="text-center pt-md border-t border-outline-variant/10">
             <span class="text-xs text-on-surface-variant mr-xs">Already a member?</span>
-            <router-link to="/login" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
+            <router-link :to="{ path: '/login', query: { redirect: route.query.redirect } }" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
               Sign In
             </router-link>
           </div>

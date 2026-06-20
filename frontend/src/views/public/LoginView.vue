@@ -276,7 +276,7 @@
           <!-- Create VIP Account link -->
           <div v-if="viewMode === 'login'" class="text-center pt-md border-t border-outline-variant/10">
             <span class="text-xs text-on-surface-variant mr-xs">New to Uptown Slots?</span>
-            <router-link to="/register" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
+            <router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
               Create Account
             </router-link>
           </div>

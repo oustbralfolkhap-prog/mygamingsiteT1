@@ -43,16 +43,20 @@ router.get('/eligibility', protect, async (req, res) => {
 
     const activeSegments = await getActiveSegments();
 
+    const nextResetAt = user.lastSpinDate
+      ? new Date(new Date(user.lastSpinDate).getTime() + 24 * 60 * 60 * 1000).toISOString()
+      : new Date().toISOString();
+
     res.json({
       success: true,
       data: {
         spinsLeft,
-        spinsTotal: user.dailySpinsTotal,
-        spinsUsed: user.dailySpinsUsed,
+        spinsTotal: 1,
+        spinsUsed: spinsLeft === 1 ? 0 : 1,
         spinStreak: user.spinStreak,
         todayEarnings,
         bestSpin: bestSpin?.rewardValue || 0,
-        nextResetAt: new Date(new Date().setHours(24, 0, 0, 0)).toISOString(),
+        nextResetAt,
         segments: activeSegments
       }
     });
@@ -68,10 +72,13 @@ router.post('/spin', protect, async (req, res) => {
     user.checkAndResetSpins();
 
     if (user.getSpinsLeft() <= 0) {
+      const nextResetAt = user.lastSpinDate
+        ? new Date(new Date(user.lastSpinDate).getTime() + 24 * 60 * 60 * 1000).toISOString()
+        : new Date().toISOString();
       return res.status(400).json({
         success: false,
-        message: 'No spins remaining today',
-        nextResetAt: new Date(new Date().setHours(24, 0, 0, 0)).toISOString()
+        message: 'You can only spin the wheel once every 24 hours.',
+        nextResetAt
       });
     }
 

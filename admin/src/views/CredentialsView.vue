@@ -194,7 +194,7 @@
               <td class="px-lg py-md text-sm text-on-surface-variant">{{ cred.updated }}</td>
               <td class="px-lg py-md text-right">
                 <div class="flex gap-xs items-center justify-end">
-                  <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName)" @click="refreshToken(cred)" class="text-primary text-xs font-bold hover:underline">Refresh</button>
+                  <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(cred.gameName)" @click="refreshToken(cred)" class="text-primary text-xs font-bold hover:underline">Refresh</button>
                   <span v-else class="text-on-surface-variant text-xs italic">N/A</span>
                 </div>
               </td>
@@ -410,11 +410,21 @@ async function fetchCredentials() {
           }
           const maxDuration = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName) ? (4 * 60 * 60 * 1000) : (6 * 60 * 60 * 1000)
           tokenPercent = Math.min(100, Math.max(10, Math.round((diffMs / maxDuration) * 100)))
+        } else {
+          // Token exists but is expired. Since backend auto-renews, show as active/auto-renewing.
+          status = 'active'
+          tokenExpiry = 'Auto-renewing'
+          tokenPercent = 100
         }
       } else if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName)) {
         // Dynamic signature authentication
         status = 'active'
         tokenExpiry = 'Dynamic Signature'
+        tokenPercent = 100
+      } else {
+        // No token yet, but auto-renewal handles it.
+        status = 'active'
+        tokenExpiry = 'Auto-renewing'
         tokenPercent = 100
       }
       
