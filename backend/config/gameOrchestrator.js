@@ -13,6 +13,7 @@ const forcedProxyAgent = proxyUrl ? new HttpsProxyAgent(proxyUrl) : null;
 const GAMEVAULT_COMPATIBLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'];
 const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure'];
 const ORION_COMPATIBLE_GAMES = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'];
+const GAMEROOM_COMPATIBLE_GAMES = ['game_room', 'cash_machine'];
 
 class GameOrchestrator {
   static getGameDisplayName(gameName) {
@@ -88,7 +89,7 @@ class GameOrchestrator {
       timeout: 15000
     };
 
-    const isProxyRequired = ['fire_kirin', 'panda_masters'].includes(credential.gameName);
+    const isProxyRequired = ['fire_kirin', 'panda_masters', ...GAMEROOM_COMPATIBLE_GAMES].includes(credential.gameName);
     const agent = isProxyRequired ? forcedProxyAgent : usProxyAgent;
     if (agent) {
       config.httpsAgent = agent;
@@ -111,7 +112,7 @@ class GameOrchestrator {
       'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'
     };
 
-    const isProxyRequired = ['fire_kirin', 'panda_masters'].includes(credential.gameName);
+    const isProxyRequired = ['fire_kirin', 'panda_masters', ...GAMEROOM_COMPATIBLE_GAMES].includes(credential.gameName);
     const agent = isProxyRequired ? forcedProxyAgent : usProxyAgent;
 
     const requestConfig = { headers, timeout: 15000 };
@@ -613,7 +614,7 @@ class GameOrchestrator {
    * @param {string} requestedPassword - The player password to set
    */
   static async createExternalAccount(gameName, user, requestedUsername, requestedPassword) {
-    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES].includes(gameName)) {
+    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
@@ -621,6 +622,82 @@ class GameOrchestrator {
     let credential = await GameCredential.findOne({ gameName });
     if (!credential) {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
+    }
+
+    if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
+      let token = await this.getValidToken(credential);
+      const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
+      const baseUrl = credential.apiBaseUrl || defaultUrl;
+      const url = `${baseUrl}/api/player/playerInsert`;
+      const agent = forcedProxyAgent || usProxyAgent;
+      
+      let attempts = 0;
+      const maxAttempts = 3;
+      while (attempts < maxAttempts) {
+        attempts++;
+        try {
+          const querystring = require('querystring');
+          const payload = querystring.stringify({
+            username: requestedUsername,
+            nickname: '',
+            money: 0,
+            password: requestedPassword,
+            password_confirmation: requestedPassword
+          });
+          
+          console.log(`[GameOrchestrator] Creating ${gameName} player account for ${requestedUsername}... (Attempt ${attempts}/${maxAttempts})`);
+          const res = await axios.post(url, payload, {
+            headers: {
+              'Accept': 'application/json, text/javascript, */*; q=0.01',
+              'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+              'Authorization': `Bearer ${token}`,
+              'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+              'Origin': baseUrl,
+              'Referer': `${baseUrl}/admin/player/insert`
+            },
+            httpsAgent: agent,
+            timeout: 20000
+          });
+          
+          const resData = res.data || {};
+          if (resData.code === 0 && resData.data) {
+            console.log(`[GameOrchestrator] ${gameName} player account created:`, resData.data);
+            return {
+              username: requestedUsername,
+              password: requestedPassword,
+              externalId: String(resData.data.id)
+            };
+          }
+          
+          if (resData.code === 1 || resData.message?.includes('already exists')) {
+            throw new Error(`Username already exists on the ${gameName === 'cash_machine' ? 'Cash Machine' : 'Game Room'} server.`);
+          }
+          
+          if ((resData.status_code === 401 || resData.message?.includes('token')) && attempts < maxAttempts) {
+            console.warn(`[GameOrchestrator] ${gameName} token invalidation detected during account creation. Renewing token and retrying...`);
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            token = await this.getValidToken(credential);
+            continue;
+          }
+          
+          throw new Error(resData.message || `Account creation returned code ${resData.code}`);
+        } catch (error) {
+          if (error.message && error.message.includes('already exists')) {
+            throw error;
+          }
+          console.error(`[GameOrchestrator] ${gameName} Account Creation Error:`, error.message);
+          if (attempts >= maxAttempts) {
+            throw new Error(`${gameName} Account Creation Error: ${error.response?.data?.message || error.message}`);
+          }
+          credential.token = null;
+          credential.tokenExpiresAt = null;
+          await credential.save();
+          token = await this.getValidToken(credential);
+          await new Promise(resolve => setTimeout(resolve, 1500));
+        }
+      }
     }
 
     if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
@@ -874,6 +951,59 @@ class GameOrchestrator {
    * Logs in to the external API to renew token.
    */
   static async loginExternalGame(credential) {
+    const gameName = credential.gameName;
+    if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
+      const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
+      const baseUrl = credential.apiBaseUrl || defaultUrl;
+      const loginUrl = `${baseUrl}/api/login`;
+      const agent = forcedProxyAgent || usProxyAgent;
+      
+      const headers = {
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+        'Accept-Language': 'en-GB,en-US;q=0.9,en;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+        'Referer': `${baseUrl}/admin/login`,
+        'Origin': baseUrl,
+        'authorization': 'Bearer null'
+      };
+      
+      try {
+        const querystring = require('querystring');
+        const loginPayload = querystring.stringify({
+          username: credential.loginUsername,
+          password: credential.loginPassword,
+          captcha: '1234'
+        });
+        
+        console.log(`[GameOrchestrator] ${gameName} Login: Submitting credentials...`);
+        const res = await axios.post(loginUrl, loginPayload, {
+          headers: {
+            ...headers,
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+          },
+          httpsAgent: agent,
+          timeout: 20000
+        });
+        
+        const loginData = res.data || {};
+        if (loginData.token) {
+          credential.token = loginData.token;
+          if (loginData.expires_time) {
+            credential.tokenExpiresAt = new Date(loginData.expires_time * 1000);
+          } else {
+            credential.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
+          }
+          await credential.save();
+          console.log(`[GameOrchestrator] ${gameName} token renewed and cached.`);
+          return credential.token;
+        }
+        throw new Error(loginData.message || 'Login failed without token');
+      } catch (error) {
+        console.error(`[GameOrchestrator] ${gameName} login failed:`, error.message);
+        throw new Error(`${gameName} API Authentication Error: ${error.response?.data?.message || error.message}`);
+      }
+    }
+
     if (EGAME_COMPATIBLE_GAMES.includes(credential.gameName)) {
       const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
       const loginUrl = `${baseUrl}/api/user/login`;
@@ -1012,6 +1142,72 @@ class GameOrchestrator {
       const credential = await GameCredential.findOne({ gameName });
       if (!credential) {
         throw new Error(`Credentials not found for ${gameName}.`);
+      }
+
+      if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
+        let token = await this.getValidToken(credential);
+        const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
+        const baseUrl = credential.apiBaseUrl || defaultUrl;
+        const url = `${baseUrl}/api/player/playerList?account=${username}`;
+        const agent = forcedProxyAgent || usProxyAgent;
+        
+        let attempts = 0;
+        const maxAttempts = 3;
+        while (attempts < maxAttempts) {
+          attempts++;
+          try {
+            console.log(`[GameOrchestrator] Fetching ${gameName} user details for ${username}... (Attempt ${attempts}/${maxAttempts})`);
+            const res = await axios.get(url, {
+              headers: {
+                'Accept': 'application/json, text/javascript, */*; q=0.01',
+                'Authorization': `Bearer ${token}`,
+                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+                'Origin': baseUrl,
+                'Referer': `${baseUrl}/admin/player/playerList`
+              },
+              httpsAgent: agent,
+              timeout: 20000
+            });
+            
+            const resData = res.data || {};
+            if (resData.status_code === 200 && Array.isArray(resData.data)) {
+              const list = resData.data;
+              const found = list.find(u => u.Account === username || u.account === username);
+              if (found) {
+                console.log(`[GameOrchestrator] ${gameName} user details fetched successfully:`, found);
+                if (cachedAccount && found.id) {
+                  cachedAccount.externalId = String(found.id);
+                  await cachedAccount.save();
+                }
+                return {
+                  user_id: String(found.id),
+                  balance: Number(found.score !== undefined ? found.score : (found.balance || 0))
+                };
+              }
+            }
+            
+            if ((resData.status_code === 401 || resData.message?.includes('token')) && attempts < maxAttempts) {
+              console.warn(`[GameOrchestrator] ${gameName} token invalidation detected during fetch details. Renewing token and retrying...`);
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              token = await this.getValidToken(credential);
+              continue;
+            }
+            
+            throw new Error(resData.message || `User not found in playerList response.`);
+          } catch (error) {
+            console.error(`[GameOrchestrator] ${gameName} fetchDetails attempt ${attempts} failed:`, error.message);
+            if (attempts >= maxAttempts) {
+              throw error;
+            }
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            token = await this.getValidToken(credential);
+            await new Promise(resolve => setTimeout(resolve, 1500));
+          }
+        }
       }
 
       if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
@@ -1273,6 +1469,93 @@ class GameOrchestrator {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
 
+      if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
+        let token = await this.getValidToken(credential);
+        const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
+        const baseUrl = credential.apiBaseUrl || defaultUrl;
+        const agent = forcedProxyAgent || usProxyAgent;
+        
+        let availableBalance = '0.00';
+        try {
+          const moneyRes = await axios.post(`${baseUrl}/api/agent/getMoney`, {}, {
+            headers: {
+              'Accept': 'application/json, text/javascript, */*; q=0.01',
+              'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+              'Authorization': `Bearer ${token}`,
+              'Origin': baseUrl,
+              'Referer': `${baseUrl}/admin/player/recharge`
+            },
+            httpsAgent: agent,
+            timeout: 20000
+          });
+          if (moneyRes.data && moneyRes.data.status_code === 200) {
+            availableBalance = moneyRes.data.data;
+          }
+        } catch (moneyErr) {
+          console.warn(`[GameOrchestrator] ${gameName}: Failed to get store available balance, defaulting to 0.00:`, moneyErr.message);
+        }
+
+        const url = `${baseUrl}/api/player/agentRecharge`;
+        
+        let attempts = 0;
+        const maxAttempts = 3;
+        while (attempts < maxAttempts) {
+          attempts++;
+          try {
+            const querystring = require('querystring');
+            const payload = querystring.stringify({
+              id: String(externalId),
+              available_balance: String(availableBalance),
+              opera_type: 0,
+              bonus: 0,
+              balance: Number(amount),
+              remark: ''
+            });
+
+            console.log(`[GameOrchestrator] Sending ${gameName} recharge for ${username} (+$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+            const res = await axios.post(url, payload, {
+              headers: {
+                'Accept': 'application/json, text/javascript, */*; q=0.01',
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'Authorization': `Bearer ${token}`,
+                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+                'Origin': baseUrl,
+                'Referer': `${baseUrl}/admin/player/recharge`
+              },
+              httpsAgent: agent,
+              timeout: 20000
+            });
+
+            const resData = res.data || {};
+            if (resData.code === 0) {
+              console.log(`[GameOrchestrator] ${gameName} recharge successful!`);
+              return true;
+            }
+
+            if ((resData.status_code === 401 || resData.message?.includes('token')) && attempts < maxAttempts) {
+              console.warn(`[GameOrchestrator] ${gameName} token invalidation detected during recharge. Renewing token and retrying...`);
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              token = await this.getValidToken(credential);
+              continue;
+            }
+
+            throw new Error(resData.message || `Recharge failed with code: ${resData.code}`);
+          } catch (error) {
+            console.error(`[GameOrchestrator] ${gameName} recharge attempt ${attempts} failed:`, error.message);
+            if (attempts >= maxAttempts) {
+              throw new Error(`${gameName} Recharge Error: ${error.response?.data?.message || error.message}`);
+            }
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            token = await this.getValidToken(credential);
+            await new Promise(resolve => setTimeout(resolve, 1500));
+          }
+        }
+      }
+
       if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
         let token = await this.getValidToken(credential);
         const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
@@ -1433,6 +1716,71 @@ class GameOrchestrator {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
 
+      if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
+        let token = await this.getValidToken(credential);
+        const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
+        const baseUrl = credential.apiBaseUrl || defaultUrl;
+        const url = `${baseUrl}/api/player/agentWithdraw`;
+        const agent = forcedProxyAgent || usProxyAgent;
+        
+        let attempts = 0;
+        const maxAttempts = 3;
+        while (attempts < maxAttempts) {
+          attempts++;
+          try {
+            const querystring = require('querystring');
+            const payload = querystring.stringify({
+              id: String(externalId),
+              customer_balance: Number(currentBalance),
+              opera_type: 1,
+              balance: Number(amount),
+              remark: ''
+            });
+
+            console.log(`[GameOrchestrator] Sending ${gameName} withdraw for ${username} (-$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+            const res = await axios.post(url, payload, {
+              headers: {
+                'Accept': 'application/json, text/javascript, */*; q=0.01',
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'Authorization': `Bearer ${token}`,
+                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+                'Origin': baseUrl,
+                'Referer': `${baseUrl}/admin/player/withdraw`
+              },
+              httpsAgent: agent,
+              timeout: 20000
+            });
+
+            const resData = res.data || {};
+            if (resData.code === 0) {
+              console.log(`[GameOrchestrator] ${gameName} withdraw successful!`);
+              return true;
+            }
+
+            if ((resData.status_code === 401 || resData.message?.includes('token')) && attempts < maxAttempts) {
+              console.warn(`[GameOrchestrator] ${gameName} token invalidation detected during withdrawal. Renewing token and retrying...`);
+              credential.token = null;
+              credential.tokenExpiresAt = null;
+              await credential.save();
+              token = await this.getValidToken(credential);
+              continue;
+            }
+
+            throw new Error(resData.message || `Withdrawal failed with code: ${resData.code}`);
+          } catch (error) {
+            console.error(`[GameOrchestrator] ${gameName} withdraw attempt ${attempts} failed:`, error.message);
+            if (attempts >= maxAttempts) {
+              throw new Error(`${gameName} Withdraw Error: ${error.response?.data?.message || error.message}`);
+            }
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            token = await this.getValidToken(credential);
+            await new Promise(resolve => setTimeout(resolve, 1500));
+          }
+        }
+      }
+
       if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
         let token = await this.getValidToken(credential);
         const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
@@ -1586,13 +1934,76 @@ class GameOrchestrator {
    * Resets a player's password on the external game server.
    */
   static async resetExternalPassword(gameName, externalId, username, newPassword) {
-    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES].includes(gameName)) {
+    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
     const credential = await GameCredential.findOne({ gameName });
     if (!credential) {
       throw new Error(`Credentials not found for ${gameName}.`);
+    }
+
+    if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
+      let token = await this.getValidToken(credential);
+      const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
+      const baseUrl = credential.apiBaseUrl || defaultUrl;
+      const url = `${baseUrl}/api/player/reset`;
+      const agent = forcedProxyAgent || usProxyAgent;
+      
+      let attempts = 0;
+      const maxAttempts = 3;
+      while (attempts < maxAttempts) {
+        attempts++;
+        try {
+          const querystring = require('querystring');
+          const payload = querystring.stringify({
+            id: String(externalId),
+            password: newPassword,
+            password_confirmation: newPassword
+          });
+
+          console.log(`[GameOrchestrator] Resetting ${gameName} password for ${username}... (Attempt ${attempts}/${maxAttempts})`);
+          const res = await axios.post(url, payload, {
+            headers: {
+              'Accept': 'application/json, text/javascript, */*; q=0.01',
+              'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+              'Authorization': `Bearer ${token}`,
+              'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+              'Origin': baseUrl,
+              'Referer': `${baseUrl}/admin/player/resetpw`
+            },
+            httpsAgent: agent,
+            timeout: 20000
+          });
+
+          const resData = res.data || {};
+          if (resData.code === 0) {
+            console.log(`[GameOrchestrator] ${gameName} password reset successful!`);
+            return true;
+          }
+
+          if ((resData.status_code === 401 || resData.message?.includes('token')) && attempts < maxAttempts) {
+            console.warn(`[GameOrchestrator] ${gameName} token invalidation detected during password reset. Renewing token and retrying...`);
+            credential.token = null;
+            credential.tokenExpiresAt = null;
+            await credential.save();
+            token = await this.getValidToken(credential);
+            continue;
+          }
+
+          throw new Error(resData.message || `Password reset failed with status: ${resData.status_code}`);
+        } catch (error) {
+          console.error(`[GameOrchestrator] ${gameName} password reset attempt ${attempts} failed:`, error.message);
+          if (attempts >= maxAttempts) {
+            throw new Error(`${gameName} Password Reset Error: ${error.response?.data?.message || error.message}`);
+          }
+          credential.token = null;
+          credential.tokenExpiresAt = null;
+          await credential.save();
+          token = await this.getValidToken(credential);
+          await new Promise(resolve => setTimeout(resolve, 1500));
+        }
+      }
     }
 
     if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
