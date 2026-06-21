@@ -61,6 +61,54 @@ app.use(session({
 app.use(passport.initialize());
 app.use(passport.session());
 
+// Enforce production domain/referer restrictions
+app.use((req, res, next) => {
+  // Allow health checks, diagnostic endpoints, and Google OAuth flow redirection
+  const exemptPaths = [
+    '/api/health',
+    '/api/auth/test-smtp',
+    '/api/auth/google',
+    '/api/auth/google/callback'
+  ];
+
+  if (exemptPaths.some(p => req.path === p || req.path.startsWith(p))) {
+    return next();
+  }
+
+  // Only enforce this domain lockdown in production environment
+  if (process.env.NODE_ENV === 'production') {
+    const origin = req.headers.origin;
+    const referer = req.headers.referer;
+
+    const isAllowed = (urlStr) => {
+      if (!urlStr) return false;
+      return envOrigins.some(allowedOrigin => {
+        try {
+          const allowedHost = new URL(allowedOrigin).host;
+          const currentHost = new URL(urlStr).host;
+          return currentHost === allowedHost;
+        } catch (e) {
+          return urlStr.includes(allowedOrigin);
+        }
+      });
+    };
+
+    const hasValidOrigin = origin && isAllowed(origin);
+    const hasValidReferer = referer && isAllowed(referer);
+
+    if (!hasValidOrigin && !hasValidReferer) {
+      console.warn(`[SECURITY] Blocked request to ${req.path} from Origin: ${origin}, Referer: ${referer}`);
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: This API only responds to requests originating from the official platform domain.'
+      });
+    }
+  }
+
+  next();
+});
+
+
 // ─── Database ─────────────────────────────────────────────────────────────────
 mongoose.connect(process.env.MONGODB_URI)
   .then(() => console.log('✅ MongoDB Atlas connected'))
