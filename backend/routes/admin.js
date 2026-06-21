@@ -35,6 +35,32 @@ router.get('/dashboard', async (req, res) => {
       createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
     });
 
+    // Calculate Today's Deposits and Withdrawals (since local midnight)
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const depositsTodayAgg = await PaymentConfirmation.aggregate([
+      {
+        $match: {
+          status: 'approved',
+          createdAt: { $gte: startOfToday }
+        }
+      },
+      { $group: { _id: null, total: { $sum: '$amount' } } }
+    ]);
+    const totalDepositsToday = depositsTodayAgg[0]?.total || 0;
+
+    const withdrawalsTodayAgg = await WithdrawalRequest.aggregate([
+      {
+        $match: {
+          status: 'approved',
+          createdAt: { $gte: startOfToday }
+        }
+      },
+      { $group: { _id: null, total: { $sum: '$amount' } } }
+    ]);
+    const totalWithdrawalsToday = withdrawalsTodayAgg[0]?.total || 0;
+
     const recentLogs = await AuditLog.find()
       .sort({ createdAt: -1 })
       .limit(10)
@@ -49,7 +75,9 @@ router.get('/dashboard', async (req, res) => {
           pendingPayments,
           pendingPaymentsTotal: pendingPaymentsTotal[0]?.total || 0,
           grossRevenue,
-          chatVolume
+          chatVolume,
+          totalDepositsToday,
+          totalWithdrawalsToday
         },
         recentActivity: recentLogs
       }

@@ -11,7 +11,7 @@
     </div>
 
     <!-- KPI Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-lg mb-xl">
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-lg mb-xl">
       <div v-for="kpi in kpis" :key="kpi.label"
         class="glass p-lg rounded-xl transition-all hover:border-primary/40 hover:shadow-gold-sm group">
         <div class="flex justify-between items-start mb-md">
@@ -24,55 +24,14 @@
           </span>
         </div>
         <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-xs">{{ kpi.label }}</p>
-        <h3 class="font-display font-semibold text-2xl text-on-surface">{{ kpi.value }}</h3>
+        <h3 class="font-display font-semibold text-xl sm:text-2xl text-on-surface">{{ kpi.value }}</h3>
       </div>
     </div>
 
     <!-- Main Grid -->
     <div class="grid grid-cols-12 gap-lg">
-      <!-- Left: Queues -->
+      <!-- Left: Activity Log -->
       <div class="col-span-12 lg:col-span-8 flex flex-col gap-lg">
-
-
-        <!-- Pending Payouts -->
-        <section class="glass rounded-xl overflow-hidden">
-          <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center">
-            <h4 class="font-display font-semibold text-xl text-on-surface">Pending Payouts</h4>
-            <span class="bg-primary text-on-primary px-3 py-1 rounded-full text-xs font-bold">$24,500.00</span>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left">
-              <thead class="bg-surface-container-low text-xs uppercase text-on-surface-variant">
-                <tr>
-                  <th class="px-lg py-md">User</th>
-                  <th class="px-lg py-md">Method</th>
-                  <th class="px-lg py-md">Amount</th>
-                  <th class="px-lg py-md">Time</th>
-                  <th class="px-lg py-md">Actions</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-outline-variant">
-                <tr v-for="p in pendingPayouts" :key="p.id" class="hover:bg-surface-variant/30 transition-all">
-                  <td class="px-lg py-md text-sm text-on-surface">{{ p.user }}</td>
-                  <td class="px-lg py-md text-sm text-on-surface-variant">{{ p.method }}</td>
-                  <td class="px-lg py-md font-bold text-primary">${{ p.amount }}</td>
-                  <td class="px-lg py-md text-sm text-on-surface-variant">{{ p.time }}</td>
-                  <td class="px-lg py-md">
-                    <div class="flex gap-2">
-                      <router-link to="/payments" class="p-1 text-primary hover:bg-primary/20 rounded transition-all">
-                        <span class="material-symbols-outlined">check_circle</span>
-                      </router-link>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-
-      <!-- Right: Activity + Health -->
-      <div class="col-span-12 lg:col-span-4 flex flex-col gap-lg">
         <section class="glass rounded-xl flex-grow overflow-hidden">
           <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low flex items-center justify-between">
             <h4 class="font-display font-semibold text-xl text-on-surface">Activity Log</h4>
@@ -94,7 +53,10 @@
             </div>
           </div>
         </section>
+      </div>
 
+      <!-- Right: Server Health -->
+      <div class="col-span-12 lg:col-span-4 flex flex-col gap-lg">
         <section class="glass p-lg rounded-xl">
           <h4 class="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-md">Server Health</h4>
           <div class="space-y-md">
@@ -135,26 +97,25 @@ let interval
 const kpis = ref([
   { label: 'GROSS REVENUE',  value: '$0.00', icon: 'payments', iconBg: 'bg-primary/10',   iconColor: 'text-primary',   trend: '+12.5%', trendColor: 'text-primary',   trendIcon: 'trending_up' },
   { label: 'ACTIVE PLAYERS', value: '0',     icon: 'group',    iconBg: 'bg-secondary/10', iconColor: 'text-secondary', trend: '+4.2%',  trendColor: 'text-secondary', trendIcon: 'trending_up' },
+  { label: 'DEPOSITS TODAY', value: '$0.00', icon: 'download', iconBg: 'bg-primary/10',   iconColor: 'text-primary',   trend: 'Today',  trendColor: 'text-primary',   trendIcon: 'trending_up' },
+  { label: 'WITHDRAWALS TODAY', value: '$0.00', icon: 'upload', iconBg: 'bg-error/10',   iconColor: 'text-error',   trend: 'Today',  trendColor: 'text-error',   trendIcon: 'trending_down' },
   { label: 'CHAT VOLUME',    value: '0/day', icon: 'forum',    iconBg: 'bg-tertiary/10',  iconColor: 'text-tertiary',  trend: 'Stable', trendColor: 'text-on-surface-variant', trendIcon: 'horizontal_rule' },
-  { label: 'HOUSE EDGE %',   value: '2.41%',  icon: 'casino',   iconBg: 'bg-error/10',     iconColor: 'text-error',     trend: '-1.5%',  trendColor: 'text-error',     trendIcon: 'trending_down' },
 ])
 
-const pendingPayouts = ref([])
 const activityLogs = ref([])
 
 onMounted(async () => {
   interval = setInterval(() => { latency.value = Math.floor(Math.random() * 20) + 5 }, 3000)
 
   try {
-    const [{ data: dashRes }, { data: withdrawRes }] = await Promise.all([
-      api.get('/admin/dashboard'),
-      api.get('/withdrawals/admin/requests')
-    ])
+    const { data: dashRes } = await api.get('/admin/dashboard')
 
     if (dashRes.success) {
       kpis.value[0].value = `$${Number(dashRes.data.kpis.grossRevenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       kpis.value[1].value = Number(dashRes.data.kpis.activeUsers || 0).toLocaleString()
-      kpis.value[2].value = `${Number(dashRes.data.kpis.chatVolume || 0)}/day`
+      kpis.value[2].value = `$${Number(dashRes.data.kpis.totalDepositsToday || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      kpis.value[3].value = `$${Number(dashRes.data.kpis.totalWithdrawalsToday || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      kpis.value[4].value = `${Number(dashRes.data.kpis.chatVolume || 0)}/day`
       
       activityLogs.value = (dashRes.data.recentActivity || []).map(log => {
         let icon = 'info'
@@ -178,21 +139,6 @@ onMounted(async () => {
           desc: `Actor: <span class="text-primary">${log.actorId?.name || 'System'}</span> - ${log.details || ''}`
         }
       })
-    }
-
-
-
-    if (withdrawRes.success) {
-      pendingPayouts.value = (withdrawRes.data || [])
-        .filter(w => w.status === 'pending')
-        .slice(0, 5)
-        .map(w => ({
-          id: w._id || w.id,
-          user: w.userId?.name || 'Guest',
-          method: w.method,
-          amount: Number(w.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          time: formatTimeAgo(w.createdAt)
-        }))
     }
   } catch (err) {
     console.error('Error fetching admin dashboard data:', err)
