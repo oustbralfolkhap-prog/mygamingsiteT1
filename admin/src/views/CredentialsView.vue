@@ -135,7 +135,7 @@
         <!-- Actions -->
         <div class="px-md pb-md sm:px-lg sm:pb-lg flex flex-col gap-sm">
           <template v-if="cred.isConfigured">
-            <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
+            <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
               <span class="material-symbols-outlined text-sm">refresh</span> REFRESH TOKEN
             </button>
             <div class="flex gap-sm">
