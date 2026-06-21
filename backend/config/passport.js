@@ -3,6 +3,42 @@ const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/User');
 const { sendWelcomeEmail } = require('./mail');
 
+async function generateUniqueUsername(displayName, email) {
+  let base = '';
+  if (displayName) {
+    base = displayName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  } else if (email) {
+    base = email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+  
+  if (!base || base.length < 3) {
+    base = 'player';
+  }
+
+  base = base.slice(0, 15);
+
+  let username = base;
+  let exists = true;
+  let counter = 0;
+
+  while (exists) {
+    if (counter > 0) {
+      username = `${base}${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+    const user = await User.findOne({ username });
+    if (!user) {
+      exists = false;
+    }
+    counter++;
+    if (counter > 20) {
+      username = `player_${Date.now().toString().slice(-6)}`;
+      break;
+    }
+  }
+
+  return username;
+}
+
 passport.use(new GoogleStrategy({
   clientID: process.env.GOOGLE_CLIENT_ID,
   clientSecret: process.env.GOOGLE_CLIENT_SECRET,
@@ -32,14 +68,19 @@ passport.use(new GoogleStrategy({
       if (!user.avatar || user.avatar.startsWith('https://lh3.googleusercontent.com')) {
         user.avatar = profile.photos[0]?.value || '';
       }
+      if (!user.username) {
+        user.username = await generateUniqueUsername(profile.displayName, email);
+      }
       await user.save();
       return done(null, user);
     }
 
     // Create new customer
+    const generatedUsername = await generateUniqueUsername(profile.displayName, email);
     user = await User.create({
       googleId: profile.id,
       name: profile.displayName,
+      username: generatedUsername,
       email: email,
       avatar: profile.photos[0]?.value || '',
       authProvider: 'google',

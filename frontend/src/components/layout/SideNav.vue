@@ -81,6 +81,7 @@ const navItems = [
   { to: '/games',     icon: 'sports_esports',    label: 'Games'     },
   { to: '/dashboard', icon: 'dashboard',         label: 'Dashboard' },
   { to: '/wallet',    icon: 'account_balance_wallet', label: 'Wallet' },
+  { to: '/profile',   icon: 'person',            label: 'Profile'   },
   { to: '/spin',      icon: 'casino',            label: 'Spin Wheel'},
   { to: '/support',   icon: 'support_agent',     label: 'Support'   },
 ]

@@ -86,6 +86,16 @@ const routes = [
     } 
   },
   { 
+    path: '/profile',   
+    name: 'Profile',       
+    component: () => import('@/views/user/ProfileView.vue'),      
+    meta: { 
+      requiresAuth: true,
+      title: 'VIP Profile & Settings — Uptown Slots',
+      description: 'Update your display name, choose a unique username, verify personal details, and change your account password.'
+    } 
+  },
+  { 
     path: '/support',   
     name: 'Support',       
     component: () => import('@/views/user/SupportView.vue'),      
