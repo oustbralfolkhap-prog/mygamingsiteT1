@@ -4,7 +4,8 @@ const jwt = require('jsonwebtoken');
 const { protect } = require('../middleware/auth');
 const { AuditLog } = require('../models/index');
 const User = require('../models/User');
-const nodemailer = require('nodemailer');
+const { sendOtpEmail, sendWelcomeEmail } = require('../config/mail');
+
 const router = express.Router();
 
 const generateToken = (userId) => {
@@ -12,59 +13,6 @@ const generateToken = (userId) => {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d'
   });
 };
-
-// ─── Professional Nodemailer OTP Service Transporter ──────────────────────────
-async function sendOtpEmail(email, otp) {
-  // Always log the OTP to the console first for frictionless local development and testing!
-  console.log('\n==================================================');
-  console.log(`👑 [OTP SERVICE] VERIFICATION CODE FOR ${email.toUpperCase()}: ${otp}`);
-  console.log('==================================================\n');
-
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    console.log('ℹ️ [OTP SERVICE] SMTP credentials not set in .env. Skipping real email delivery.');
-    return;
-  }
-
-  try {
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: parseInt(process.env.SMTP_PORT || '587'),
-      secure: process.env.SMTP_PORT === '465',
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
-      }
-    });
-
-    const mailOptions = {
-      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <${process.env.SMTP_USER}>`,
-      to: email,
-      subject: `👑 Verify Your Uptown Slots VIP Account — Code: ${otp}`,
-      html: `
-        <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 28px; border-radius: 16px; border: 1px solid #ffd700; max-width: 500px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
-          <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">UPTOWN SLOTS</h2>
-          <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Elite Nightlife Gaming</p>
-          <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
-            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Welcome to the elite inner circle, VIP.</p>
-            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Please use the secure One-Time Password (OTP) below to verify your email and activate your account:</p>
-            <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
-              <span style="font-family: monospace; font-size: 36px; font-weight: bold; color: #ffd700; letter-spacing: 6px;">${otp}</span>
-            </div>
-            <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes. If you did not request this, you can safely ignore this email.</p>
-          </div>
-          <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
-            <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Uptown Slots VIP Lounge</p>
-          </div>
-        </div>
-      `
-    };
-
-    await transporter.sendMail(mailOptions);
-    console.log(`✉️ [OTP SERVICE] Real verification email successfully sent to ${email}`);
-  } catch (error) {
-    console.error('❌ [OTP SERVICE] SMTP email delivery failed:', error.message);
-  }
-}
 
 // ─── Register with Email & Password ──────────────────────────────────────────
 router.post('/register', async (req, res) => {
@@ -188,6 +136,9 @@ router.post('/verify-otp', async (req, res) => {
     user.emailOtp = undefined;
     user.emailOtpExpires = undefined;
     await user.save();
+
+    // Send welcome email asynchronously in background
+    sendWelcomeEmail(user.email, user.name);
 
     const token = generateToken(user._id);
 
