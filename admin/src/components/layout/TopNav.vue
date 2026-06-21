@@ -1,5 +1,5 @@
 <template>
-  <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-outline-variant shadow-md">
+  <header class="fixed top-0 w-full md:left-64 md:w-[calc(100%-16rem)] z-50 bg-background/80 backdrop-blur-xl border-b border-outline-variant shadow-md">
     <div class="flex justify-between items-center px-sm py-sm md:px-gutter md:py-md">
       <!-- Logo -->
       <div class="flex items-center gap-xs sm:gap-sm md:gap-xl">
@@ -8,7 +8,7 @@
           <span class="material-symbols-outlined text-2xl">menu</span>
         </button>
 
-        <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer flex items-center gap-xs no-underline">
+        <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer md:hidden flex items-center gap-xs no-underline">
           <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-9 w-9 object-contain" />
           <div class="flex flex-col leading-none">
             <span class="text-sm font-bold text-primary">Uptown</span>
