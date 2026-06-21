@@ -36,8 +36,13 @@
           <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low flex items-center justify-between">
             <h4 class="font-display font-semibold text-xl text-on-surface">Activity Log</h4>
           </div>
-          <div class="p-lg space-y-lg relative">
-            <div class="absolute left-10 top-lg bottom-lg w-px bg-outline-variant"></div>
+          
+          <div v-if="logsLoading" class="p-xl flex flex-col items-center justify-center gap-sm min-h-[300px]">
+            <LoadingSpinner size="lg" />
+            <p class="text-on-surface-variant text-sm">Loading activity logs...</p>
+          </div>
+          <div v-else class="p-lg space-y-lg relative">
+            <div v-if="activityLogs.length > 0" class="absolute left-10 top-lg bottom-lg w-px bg-outline-variant"></div>
             <div v-for="log in activityLogs" :key="log.id" class="relative flex items-start gap-md">
               <div class="z-10 w-8 h-8 rounded-full flex items-center justify-center shadow-lg flex-shrink-0"
                 :class="log.bgClass">
@@ -50,6 +55,10 @@
                 </div>
                 <p class="text-xs text-on-surface-variant" v-html="log.desc"></p>
               </div>
+            </div>
+            <div v-if="activityLogs.length === 0" class="text-center py-xl">
+              <span class="material-symbols-outlined text-on-surface-variant text-5xl block mb-sm">info</span>
+              <p class="text-on-surface-variant text-sm">No recent activity logs found</p>
             </div>
           </div>
         </section>
@@ -90,6 +99,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 
 const latency = ref(12)
 let interval
@@ -102,11 +112,13 @@ const kpis = ref([
   { label: 'CHAT VOLUME',    value: '0/day', icon: 'forum',    iconBg: 'bg-tertiary/10',  iconColor: 'text-tertiary',  trend: 'Stable', trendColor: 'text-on-surface-variant', trendIcon: 'horizontal_rule' },
 ])
 
+const logsLoading = ref(false)
 const activityLogs = ref([])
 
 onMounted(async () => {
   interval = setInterval(() => { latency.value = Math.floor(Math.random() * 20) + 5 }, 3000)
 
+  logsLoading.value = true
   try {
     const { data: dashRes } = await api.get('/admin/dashboard')
 
@@ -142,6 +154,8 @@ onMounted(async () => {
     }
   } catch (err) {
     console.error('Error fetching admin dashboard data:', err)
+  } finally {
+    logsLoading.value = false
   }
 })
 
