@@ -73,9 +73,12 @@
               <!-- Username -->
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Username</label>
-                <input v-model="profileForm.username" placeholder="Choose a username" required
-                  class="input-field" />
-                <p class="text-[10px] text-on-surface-variant">Used to log in and identify your profile. Must be unique.</p>
+                <div class="flex items-center gap-md bg-surface-container-high border border-outline-variant/30 rounded-lg p-md">
+                  <span class="material-symbols-outlined text-primary text-sm">lock</span>
+                  <input :value="profileForm.username" readonly
+                    class="bg-transparent border-none flex-1 text-on-surface outline-none cursor-default font-mono" />
+                </div>
+                <p class="text-[10px] text-on-surface-variant/70">Your unique VIP username is locked and cannot be changed.</p>
               </div>
 
               <!-- First Name -->
@@ -284,10 +287,6 @@ async function handleSaveProfile() {
     ui.warning('Display name cannot be empty.')
     return
   }
-  if (!profileForm.value.username.trim()) {
-    ui.warning('Username cannot be empty.')
-    return
-  }
   
   if (profileForm.value.age) {
     const ageNum = Number(profileForm.value.age)
@@ -301,7 +300,6 @@ async function handleSaveProfile() {
   try {
     const payload = {
       name: profileForm.value.name,
-      username: profileForm.value.username,
       firstName: profileForm.value.firstName,
       lastName: profileForm.value.lastName,
       age: profileForm.value.age,

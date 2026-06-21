@@ -1,7 +1,8 @@
 const express = require('express');
 const { protect, requireRole } = require('../middleware/auth');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest } = require('../models/index');
+const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
@@ -387,7 +388,7 @@ router.get('/payments', async (req, res) => {
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
-      .populate('userId', 'name email avatar vipTier')
+      .populate('userId', 'name username vipTier')
       .populate('receivingAccountId', 'name tag type qrCodeUrl')
       .populate('reviewedBy', 'name email');
 
@@ -763,6 +764,267 @@ router.post('/credentials/orion-login', async (req, res) => {
     });
   } catch (error) {
     console.error('[Orion Login Route] Error:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Registered Players Management (Admin/Superadmin) ──────────────────────────
+
+// 1. List all players (role: 'user') with search & pagination (NO email, NO avatar)
+router.get('/players', async (req, res) => {
+  try {
+    const { search, page = 1, limit = 20 } = req.query;
+    const query = { role: 'user' };
+
+    if (search) {
+      const searchRegex = new RegExp(search.trim(), 'i');
+      query.$or = [
+        { username: searchRegex },
+        { name: searchRegex },
+        { firstName: searchRegex },
+        { lastName: searchRegex }
+      ];
+    }
+
+    const players = await User.find(query)
+      .select('-password -email -avatar -plainPassword')
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(Number(limit));
+
+    const total = await User.countDocuments(query);
+
+    res.json({
+      success: true,
+      data: players,
+      pagination: { page, limit, total }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 2. Get single player complete dossier (NO email, NO avatar)
+router.get('/players/:id', async (req, res) => {
+  try {
+    const player = await User.findOne({ _id: req.params.id, role: 'user' })
+      .select('-password -email -avatar -plainPassword');
+
+    if (!player) {
+      return res.status(404).json({ success: false, message: 'Player not found.' });
+    }
+
+    // Fetch associated game accounts
+    const gameAccounts = await GameAccount.find({ userId: player._id }).sort({ createdAt: -1 });
+
+    // Fetch transactions
+    const transactions = await ScoreTransaction.find({ userId: player._id }).sort({ createdAt: -1 });
+
+    // Fetch deposit confirmations (P2P)
+    const deposits = await PaymentConfirmation.find({ userId: player._id })
+      .sort({ createdAt: -1 })
+      .populate('reviewedBy', 'name');
+
+    // Fetch withdrawal requests (P2P)
+    const withdrawals = await WithdrawalRequest.find({ userId: player._id })
+      .sort({ createdAt: -1 })
+      .populate('processedBy', 'name');
+
+    res.json({
+      success: true,
+      data: {
+        player,
+        gameAccounts,
+        transactions,
+        deposits,
+        withdrawals
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 3. Update player details & wallet balances (NO email, NO avatar editing)
+router.patch('/players/:id', async (req, res) => {
+  try {
+    const { name, firstName, lastName, age, gender, vipTier, vipPoints, depositBalance, freeplayBalance, status, password } = req.body;
+    const player = await User.findOne({ _id: req.params.id, role: 'user' });
+
+    if (!player) {
+      return res.status(404).json({ success: false, message: 'Player not found.' });
+    }
+
+    if (name !== undefined) player.name = name;
+    if (firstName !== undefined) player.firstName = firstName;
+    if (lastName !== undefined) player.lastName = lastName;
+    
+    if (age !== undefined && age !== null && age !== '') {
+      const parsedAge = parseInt(age);
+      if (isNaN(parsedAge) || parsedAge < 18 || parsedAge >= 100) {
+        return res.status(400).json({ success: false, message: 'Age must be 18 years or older and less than 100.' });
+      }
+      player.age = parsedAge;
+    }
+
+    if (gender !== undefined) player.gender = gender;
+    if (vipTier !== undefined) player.vipTier = vipTier;
+    if (vipPoints !== undefined) player.vipPoints = Number(vipPoints);
+    if (depositBalance !== undefined) player.depositBalance = Number(depositBalance);
+    if (freeplayBalance !== undefined) player.freeplayBalance = Number(freeplayBalance);
+    if (status !== undefined) player.status = status;
+
+    if (password && password.trim() !== '') {
+      if (password.length < 6) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+      }
+      player.password = password; // mongoose hook hashes this automatically
+    }
+
+    await player.save();
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'ADMIN_UPDATE_PLAYER_PROFILE',
+      entityType: 'User',
+      entityId: player._id,
+      metadata: { username: player.username },
+      status: 'success'
+    });
+
+    const responseObj = player.toObject();
+    delete responseObj.password;
+    delete responseObj.email;
+    delete responseObj.avatar;
+
+    res.json({ success: true, data: responseObj });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 4. Delete player user and their game accounts
+router.delete('/players/:id', requireRole('superadmin'), async (req, res) => {
+  try {
+    const player = await User.findOneAndDelete({ _id: req.params.id, role: 'user' });
+    if (!player) {
+      return res.status(404).json({ success: false, message: 'Player not found.' });
+    }
+
+    // Clean up associated data
+    await GameAccount.deleteMany({ userId: player._id });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'ADMIN_DELETE_PLAYER',
+      entityType: 'User',
+      entityId: req.params.id,
+      metadata: { username: player.username },
+      status: 'success'
+    });
+
+    res.json({ success: true, message: 'Player and all associated game accounts deleted successfully.' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 5. Update a player's game account credentials (username, password, balance, status, notes)
+router.patch('/players/:id/game-accounts/:accountId', async (req, res) => {
+  try {
+    const { username, password, balance, status, notes } = req.body;
+    const account = await GameAccount.findOne({ _id: req.params.accountId, userId: req.params.id });
+
+    if (!account) {
+      return res.status(404).json({ success: false, message: 'Game account not found.' });
+    }
+
+    if (username !== undefined) account.username = username;
+    if (password !== undefined) account.password = password;
+    if (balance !== undefined) account.balance = Number(balance);
+    if (status !== undefined) account.status = status;
+    if (notes !== undefined) account.notes = notes;
+
+    await account.save();
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'ADMIN_UPDATE_PLAYER_GAME_ACCOUNT',
+      entityType: 'GameAccount',
+      entityId: account._id,
+      metadata: { gameName: account.gameName, username: account.username },
+      status: 'success'
+    });
+
+    res.json({ success: true, data: account });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 5b. Register a new game account for player
+router.post('/players/:id/game-accounts', async (req, res) => {
+  try {
+    const { gameName, gameDisplayName, username, password } = req.body;
+    const player = await User.findOne({ _id: req.params.id, role: 'user' });
+
+    if (!player) {
+      return res.status(404).json({ success: false, message: 'Player not found.' });
+    }
+
+    const existing = await GameAccount.findOne({ userId: player._id, gameName });
+    if (existing) {
+      return res.status(400).json({ success: false, message: 'Player already has a credential for this game system.' });
+    }
+
+    const account = await GameAccount.create({
+      userId: player._id,
+      gameName,
+      gameDisplayName,
+      username,
+      password,
+      status: 'active'
+    });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'ADMIN_CREATE_PLAYER_GAME_ACCOUNT',
+      entityType: 'GameAccount',
+      entityId: account._id,
+      metadata: { gameName, username },
+      status: 'success'
+    });
+
+    res.status(201).json({ success: true, data: account });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 6. Delete a player's game account
+router.delete('/players/:id/game-accounts/:accountId', async (req, res) => {
+  try {
+    const account = await GameAccount.findOneAndDelete({ _id: req.params.accountId, userId: req.params.id });
+    if (!account) {
+      return res.status(404).json({ success: false, message: 'Game account not found.' });
+    }
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'ADMIN_DELETE_PLAYER_GAME_ACCOUNT',
+      entityType: 'GameAccount',
+      entityId: req.params.accountId,
+      metadata: { gameName: account.gameName, username: account.username },
+      status: 'success'
+    });
+
+    res.json({ success: true, message: 'Game account removed successfully.' });
+  } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 });

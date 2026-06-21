@@ -53,7 +53,10 @@ router.patch('/profile', protect, async (req, res) => {
 
     if (username !== undefined && username.trim()) {
       const trimmedUsername = username.trim().toLowerCase();
-      // Check for character format if desired, otherwise just uniqueness
+      // If the user already has a username set, reject any attempt to change it
+      if (user.username && user.username !== trimmedUsername) {
+        return res.status(400).json({ success: false, message: 'You cannot change your username.' });
+      }
       if (trimmedUsername.length < 3) {
         return res.status(400).json({ success: false, message: 'Username must be at least 3 characters long.' });
       }

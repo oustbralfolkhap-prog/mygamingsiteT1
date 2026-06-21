@@ -193,7 +193,7 @@
             <span class="material-symbols-outlined text-on-secondary-container text-3xl">person</span>
           </div>
           <p class="font-bold text-on-surface">{{ selectedThread.userId?.name || 'Guest User' }}</p>
-          <p class="text-xs text-on-surface-variant">{{ selectedThread.userId?.email || 'N/A' }}</p>
+          <p class="text-xs text-on-surface-variant">@{{ selectedThread.userId?.username || 'N/A' }}</p>
           <span class="badge-vip mt-1 inline-block uppercase">{{ selectedThread.userId?.vipTier || 'Bronze' }}</span>
         </div>
 

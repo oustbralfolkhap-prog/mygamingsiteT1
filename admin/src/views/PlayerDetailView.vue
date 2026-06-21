@@ -1,0 +1,906 @@
+<template>
+  <AppLayout>
+    <div class="space-y-6">
+      <!-- Breadcrumbs & Back Button -->
+      <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+        <router-link to="/players" class="hover:text-primary transition-colors flex items-center gap-1 font-bold">
+          <span class="material-symbols-outlined text-sm">arrow_back</span>
+          <span>BACK TO USERS</span>
+        </router-link>
+        <span class="text-outline-variant">/</span>
+        <span class="font-mono text-primary font-bold">@{{ dossier.player?.username || 'player_dossier' }}</span>
+      </div>
+
+      <!-- Loading State -->
+      <div v-if="loadingDossier" class="flex flex-col items-center justify-center py-20">
+        <LoadingSpinner size="lg" color="#ffd700" />
+        <p class="text-on-surface-variant mt-4 text-sm font-semibold">Retrieving player dossier...</p>
+      </div>
+
+      <div v-else-if="!dossier.player" class="text-center py-20 bg-surface-container rounded-2xl border border-outline-variant/30">
+        <span class="material-symbols-outlined text-error text-5xl mb-3 block">error</span>
+        <p class="text-on-surface text-lg font-bold">Player Not Found</p>
+        <p class="text-on-surface-variant text-xs mt-1">The requested user does not exist or has been removed.</p>
+      </div>
+
+      <div v-else class="space-y-6">
+        <!-- Player Overview Summary Header Card -->
+        <div class="glass rounded-2xl p-6 border border-outline-variant/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 shadow-xl relative overflow-hidden">
+          <div class="absolute -right-20 -bottom-20 w-60 h-60 bg-primary/5 blur-3xl rounded-full pointer-events-none"></div>
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-surface-container-highest border border-outline-variant/40 flex items-center justify-center">
+              <span class="material-symbols-outlined text-4xl text-primary">account_circle</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="font-display font-bold text-2xl md:text-3xl text-on-surface">{{ dossier.player.name }}</h1>
+                <span :class="getStatusClass(dossier.player.status)" class="px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider border border-current/10">
+                  {{ dossier.player.status }}
+                </span>
+              </div>
+              <p class="text-sm font-mono text-primary mt-0.5">@{{ dossier.player.username }}</p>
+              <div class="flex items-center gap-3 mt-2">
+                <span class="badge-vip uppercase text-[10px]">{{ dossier.player.vipTier }}</span>
+                <span class="text-xs text-on-surface-variant font-medium">VIP Points: {{ dossier.player.vipPoints }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Balances -->
+          <div class="flex gap-4 w-full md:w-auto">
+            <div class="bg-surface-container-high/40 border border-outline-variant/20 rounded-xl p-3 flex-1 md:w-36 text-center shadow-inner">
+              <span class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider block">Cash Balance</span>
+              <span class="text-xl font-bold text-primary font-mono block mt-1">${{ fmtMoney(dossier.player.depositBalance) }}</span>
+            </div>
+            <div class="bg-surface-container-high/40 border border-outline-variant/20 rounded-xl p-3 flex-1 md:w-36 text-center shadow-inner">
+              <span class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider block">Promo Balance</span>
+              <span class="text-xl font-bold text-secondary font-mono block mt-1">${{ fmtMoney(dossier.player.freeplayBalance) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Styled Tabs -->
+        <div class="flex border-b border-outline-variant/30 gap-1 bg-surface-container/30 p-1.5 rounded-xl border">
+          <button
+            v-for="t in tabs"
+            :key="t.id"
+            @click="activeTab = t.id"
+            :class="activeTab === t.id ? 'bg-primary text-on-primary font-bold shadow-gold-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/40'"
+            class="flex-1 md:flex-none px-6 py-2.5 rounded-lg text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer font-semibold flex items-center justify-center gap-2"
+          >
+            <span class="material-symbols-outlined text-base">{{ t.icon }}</span>
+            <span>{{ t.label }}</span>
+          </button>
+        </div>
+
+        <!-- ── TAB 1: Game Accounts ── -->
+        <div v-if="activeTab === 'games'" class="space-y-6">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="font-display font-bold text-xl text-on-surface">Registered Game Systems</h2>
+              <p class="text-on-surface-variant text-xs mt-0.5">Edit, delete, or register new game client credentials for this user.</p>
+            </div>
+            <button @click="showAddGameAccount = true" class="bg-primary/10 hover:bg-primary text-primary hover:text-white px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-1 cursor-pointer border border-primary/20">
+              <span class="material-symbols-outlined text-xs">add</span> Register Game Account
+            </button>
+          </div>
+
+          <!-- New Game Account Form Card (Collapsible) -->
+          <div v-if="showAddGameAccount" class="bg-surface-container p-5 rounded-2xl border border-primary/30 space-y-4 shadow-lg">
+            <div class="flex justify-between items-center border-b border-outline-variant/30 pb-2">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">sports_esports</span>
+                <span>Register New Game Credential</span>
+              </h4>
+              <button @click="showAddGameAccount = false" class="text-on-surface-variant hover:text-error transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-sm">close</span>
+              </button>
+            </div>
+            <form @submit.prevent="createGameAccount" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="space-y-1">
+                <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Game System</label>
+                <select v-model="newGameForm.gameName" required class="input-field-dark bg-[#110e07]">
+                  <option v-for="g in gameCatalog" :key="g.id" :value="g.id">{{ g.name }}</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Game Username</label>
+                <input v-model="newGameForm.username" required class="input-field-dark" placeholder="e.g. fire_user1" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Game Password</label>
+                <input v-model="newGameForm.password" required class="input-field-dark" placeholder="e.g. pass123" />
+              </div>
+              <div class="sm:col-span-3 flex justify-end gap-2 pt-2">
+                <button type="button" @click="showAddGameAccount = false" class="px-4 py-2 bg-surface-container-high border border-outline-variant text-on-surface rounded-lg text-xs font-bold uppercase transition-all cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" :disabled="creatingGameAccount" class="px-6 py-2 bg-primary text-on-primary rounded-lg text-xs font-bold uppercase transition-all flex items-center gap-1 cursor-pointer">
+                  <span v-if="creatingGameAccount" class="w-3 h-3 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
+                  <span>Submit</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Empty State -->
+          <div v-if="dossier.gameAccounts?.length === 0" class="text-center py-16 bg-surface-container rounded-2xl border border-outline-variant/20 shadow-sm">
+            <span class="material-symbols-outlined text-on-surface-variant text-5xl block mb-3">sports_esports</span>
+            <p class="text-on-surface-variant text-base font-semibold">No game system accounts registered.</p>
+            <p class="text-on-surface-variant/70 text-xs mt-1">Register a game account to configure credentials and track system statistics.</p>
+          </div>
+
+          <!-- Credentials Cards Grid (Matching CredentialsView layout) -->
+          <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <div v-for="acc in dossier.gameAccounts" :key="acc._id"
+              class="glass rounded-xl overflow-hidden group hover:border-primary/45 hover:shadow-gold-sm transition-all duration-300 flex flex-col justify-between">
+              <div>
+                <!-- Card Header -->
+                <div class="p-4 border-b border-outline-variant flex justify-between items-start gap-2">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-surface-container-highest flex items-center justify-center flex-shrink-0">
+                      <span class="material-symbols-outlined text-primary text-xl">sports_esports</span>
+                    </div>
+                    <div class="min-w-0">
+                      <h3 class="font-display font-semibold text-base text-on-surface truncate">{{ acc.gameDisplayName }}</h3>
+                      <p class="text-[9px] text-on-surface-variant uppercase font-mono truncate">
+                        DB REF: {{ acc._id }}
+                      </p>
+                    </div>
+                  </div>
+                  <!-- Status Pill Badge -->
+                  <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border flex-shrink-0"
+                    :class="{
+                      'border-success/30 text-success bg-success/10': acc.status === 'active',
+                      'border-error/30 text-error bg-error/10': acc.status === 'suspended' || acc.status === 'closed'
+                    }">
+                    {{ acc.status }}
+                  </span>
+                </div>
+
+                <!-- Credential Fields -->
+                <div class="p-4 space-y-3">
+                  <div>
+                    <label class="text-[10px] text-on-surface-variant uppercase tracking-wider block mb-1 font-bold">Game Username</label>
+                    <div class="flex items-center gap-2 bg-surface-container-low border border-outline-variant rounded-lg px-3 py-1.5 min-w-0">
+                      <span class="text-xs text-on-surface font-mono flex-grow truncate">{{ acc.username }}</span>
+                      <button @click="copy(acc.username)" class="text-on-surface-variant hover:text-primary transition-colors flex-shrink-0 cursor-pointer">
+                        <span class="material-symbols-outlined text-sm">content_copy</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="text-[10px] text-on-surface-variant uppercase tracking-wider block mb-1 font-bold">Password</label>
+                    <div class="flex items-center gap-2 bg-surface-container-low border border-outline-variant rounded-lg px-3 py-1.5 min-w-0">
+                      <span class="text-xs text-on-surface font-mono flex-grow truncate">
+                        {{ acc.showPass ? acc.password : '••••••••••••' }}
+                      </span>
+                      <button @click="acc.showPass = !acc.showPass" class="text-on-surface-variant hover:text-primary transition-colors flex-shrink-0 cursor-pointer">
+                        <span class="material-symbols-outlined text-sm">{{ acc.showPass ? 'visibility_off' : 'visibility' }}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="flex justify-between items-center bg-[#110e07] px-3 py-2 rounded-lg border border-outline-variant/10 text-xs">
+                    <span class="text-on-surface-variant uppercase font-bold text-[9px] tracking-wider">Platform Balance</span>
+                    <span class="font-bold text-primary font-mono">${{ fmtMoney(acc.balance) }}</span>
+                  </div>
+
+                  <div v-if="acc.notes" class="p-2 bg-[#110e07]/60 rounded-lg text-on-surface-variant text-[10px] italic border border-outline-variant/5">
+                    💡 {{ acc.notes }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card Actions -->
+              <div class="p-4 pt-0 border-t border-outline-variant/10 mt-3 flex gap-2">
+                <button @click="openEditGameAccount(acc)" class="flex-1 bg-surface-container border border-outline-variant hover:border-primary/40 hover:text-primary text-on-surface text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
+                  <span class="material-symbols-outlined text-sm">edit</span> EDIT
+                </button>
+                <button @click="deleteGameAccount(acc._id)" class="flex-1 bg-surface-container border border-outline-variant hover:border-error/40 hover:text-error text-on-surface-variant text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
+                  <span class="material-symbols-outlined text-sm">delete</span> DELETE
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── TAB 2: Wallet Transactions & Financials ── -->
+        <div v-if="activeTab === 'transactions'" class="space-y-6">
+          <div>
+            <h2 class="font-display font-bold text-xl text-on-surface">Wallet Financial Metrics</h2>
+            <p class="text-on-surface-variant text-xs mt-0.5">Real-time summaries and transactional logs for P2P cashier processes.</p>
+          </div>
+
+          <!-- Metrics KPI Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <!-- Total Deposits -->
+            <div class="glass rounded-xl p-5 border border-outline-variant/30 flex flex-col justify-between shadow-md relative overflow-hidden">
+              <span class="material-symbols-outlined text-primary text-3xl absolute right-4 top-4 opacity-20">payments</span>
+              <div>
+                <span class="text-xs text-on-surface-variant uppercase font-bold tracking-wider block">Total Deposits</span>
+                <span class="text-2xl font-bold text-primary font-mono block mt-2">${{ fmtMoney(walletMetrics.totalDeposits) }}</span>
+              </div>
+              <p class="text-[10px] text-on-surface-variant/80 mt-3">Sum of all approved cashier loads</p>
+            </div>
+
+            <!-- Total Withdrawals -->
+            <div class="glass rounded-xl p-5 border border-outline-variant/30 flex flex-col justify-between shadow-md relative overflow-hidden">
+              <span class="material-symbols-outlined text-secondary text-3xl absolute right-4 top-4 opacity-20">account_balance_wallet</span>
+              <div>
+                <span class="text-xs text-on-surface-variant uppercase font-bold tracking-wider block">Total Withdrawals</span>
+                <span class="text-2xl font-bold text-secondary font-mono block mt-2">${{ fmtMoney(walletMetrics.totalWithdrawals) }}</span>
+              </div>
+              <p class="text-[10px] text-on-surface-variant/80 mt-3">Sum of all approved payout requests</p>
+            </div>
+
+            <!-- Last Withdrawal -->
+            <div class="glass rounded-xl p-5 border border-outline-variant/30 flex flex-col justify-between shadow-md relative overflow-hidden">
+              <span class="material-symbols-outlined text-tertiary text-3xl absolute right-4 top-4 opacity-20">history</span>
+              <div>
+                <span class="text-xs text-on-surface-variant uppercase font-bold tracking-wider block">Last Withdrawal</span>
+                <span class="text-xs font-bold text-on-surface block mt-2 whitespace-normal break-words" :title="walletMetrics.lastWithdrawalFormatted">
+                  {{ walletMetrics.lastWithdrawalFormatted }}
+                </span>
+              </div>
+              <p class="text-[10px] text-on-surface-variant/80 mt-3">Date & amount of last approved payout</p>
+            </div>
+
+            <!-- Deposit After Last Withdrawal -->
+            <div class="glass rounded-xl p-5 border border-outline-variant/30 flex flex-col justify-between shadow-md relative overflow-hidden">
+              <span class="material-symbols-outlined text-success text-3xl absolute right-4 top-4 opacity-20 font-bold">trending_up</span>
+              <div>
+                <span class="text-xs text-on-surface-variant uppercase font-bold tracking-wider block">Deposit After Last Withdrawal</span>
+                <span class="text-2xl font-bold text-success font-mono block mt-2">${{ fmtMoney(walletMetrics.depositAfterLastWithdrawal) }}</span>
+              </div>
+              <p class="text-[10px] text-on-surface-variant/80 mt-3">Approved deposits made after last payout</p>
+            </div>
+          </div>
+
+          <!-- Transaction Tables -->
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <!-- P2P Deposits Log -->
+            <div class="glass rounded-2xl border border-outline-variant/30 overflow-hidden shadow-lg flex flex-col">
+              <div class="p-4 bg-surface-container border-b border-outline-variant flex justify-between items-center">
+                <h3 class="font-display font-semibold text-sm text-primary uppercase tracking-wider flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-lg">arrow_downward</span>
+                  <span>Approved & Recent Deposits</span>
+                </h3>
+              </div>
+              <div class="flex-1 overflow-x-auto">
+                <table class="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr class="bg-surface-container-high border-b border-outline-variant/40 font-bold text-on-surface-variant uppercase tracking-wider">
+                      <th class="p-3">Ticket ID</th>
+                      <th class="p-3">Method</th>
+                      <th class="p-3 text-right">Amount</th>
+                      <th class="p-3">Date</th>
+                      <th class="p-3 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-outline-variant/10">
+                    <tr v-if="dossier.deposits?.length === 0">
+                      <td colspan="5" class="p-8 text-center text-on-surface-variant italic">No deposit logs found.</td>
+                    </tr>
+                    <tr v-for="d in dossier.deposits" :key="d._id" class="hover:bg-background/20 transition-colors">
+                      <td class="p-3 font-mono text-[10px] text-on-surface">{{ d.ticketId }}</td>
+                      <td class="p-3 text-on-surface uppercase">{{ d.method }}</td>
+                      <td class="p-3 text-right font-bold text-primary">${{ fmtMoney(d.amount) }}</td>
+                      <td class="p-3 text-[10px] text-on-surface-variant">{{ formatDate(d.createdAt) }}</td>
+                      <td class="p-3 text-center">
+                        <span :class="getStatusClass(d.status)" class="px-2 py-0.5 rounded-full text-[9px] uppercase font-bold tracking-wider">
+                          {{ d.status }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- P2P Withdrawals Log -->
+            <div class="glass rounded-2xl border border-outline-variant/30 overflow-hidden shadow-lg flex flex-col">
+              <div class="p-4 bg-surface-container border-b border-outline-variant flex justify-between items-center">
+                <h3 class="font-display font-semibold text-sm text-secondary uppercase tracking-wider flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-lg">arrow_upward</span>
+                  <span>Approved & Recent Withdrawals</span>
+                </h3>
+              </div>
+              <div class="flex-1 overflow-x-auto">
+                <table class="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr class="bg-surface-container-high border-b border-outline-variant/40 font-bold text-on-surface-variant uppercase tracking-wider">
+                      <th class="p-3">Ticket ID</th>
+                      <th class="p-3">Method</th>
+                      <th class="p-3 text-right">Amount</th>
+                      <th class="p-3">Date</th>
+                      <th class="p-3 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-outline-variant/10">
+                    <tr v-if="dossier.withdrawals?.length === 0">
+                      <td colspan="5" class="p-8 text-center text-on-surface-variant italic">No withdrawal logs found.</td>
+                    </tr>
+                    <tr v-for="w in dossier.withdrawals" :key="w._id" class="hover:bg-background/20 transition-colors">
+                      <td class="p-3 font-mono text-[10px] text-on-surface">{{ w.ticketId }}</td>
+                      <td class="p-3 text-on-surface uppercase">{{ w.method }}</td>
+                      <td class="p-3 text-right font-bold text-secondary">${{ fmtMoney(w.amount) }}</td>
+                      <td class="p-3 text-[10px] text-on-surface-variant">{{ formatDate(w.createdAt) }}</td>
+                      <td class="p-3 text-center">
+                        <span :class="getStatusClass(w.status)" class="px-2 py-0.5 rounded-full text-[9px] uppercase font-bold tracking-wider">
+                          {{ w.status }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── TAB 3: Settings & Profile ── -->
+        <div v-if="activeTab === 'profile'" class="space-y-6">
+          <div>
+            <h2 class="font-display font-bold text-xl text-on-surface">Update Player Profile Settings</h2>
+            <p class="text-on-surface-variant text-xs mt-0.5">Edit basic metadata, adjust wallet balances, and configure safety statuses.</p>
+          </div>
+
+          <div class="glass p-6 rounded-2xl border border-outline-variant/30 shadow-md">
+            <form @submit.prevent="updatePlayerProfile" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Display Name</label>
+                <input v-model="editProfileForm.name" required class="input-field-dark" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Username</label>
+                <input :value="dossier.player?.username" disabled readonly class="input-field-dark bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">First Name</label>
+                <input v-model="editProfileForm.firstName" class="input-field-dark" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Last Name</label>
+                <input v-model="editProfileForm.lastName" class="input-field-dark" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Age</label>
+                <input v-model.number="editProfileForm.age" type="number" class="input-field-dark" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Gender</label>
+                <select v-model="editProfileForm.gender" class="input-field-dark bg-[#110e07]">
+                  <option value="">Select Gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Prefer Not To Say">Prefer Not To Say</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">VIP Tier</label>
+                <select v-model="editProfileForm.vipTier" class="input-field-dark bg-[#110e07]">
+                  <option value="bronze">Bronze</option>
+                  <option value="silver">Silver</option>
+                  <option value="gold">Gold</option>
+                  <option value="platinum">Platinum</option>
+                  <option value="diamond">Diamond</option>
+                  <option value="black_diamond">Black Diamond</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">VIP Points</label>
+                <input v-model.number="editProfileForm.vipPoints" type="number" class="input-field-dark" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Deposit Cash Balance ($)</label>
+                <input v-model.number="editProfileForm.depositBalance" type="number" step="0.01" class="input-field-dark font-mono text-primary font-bold" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Promo Balance ($)</label>
+                <input v-model.number="editProfileForm.freeplayBalance" type="number" step="0.01" class="input-field-dark font-mono text-secondary font-bold" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Account Status</label>
+                <select v-model="editProfileForm.status" class="input-field-dark bg-[#110e07]">
+                  <option value="active">Active</option>
+                  <option value="suspended">Suspended</option>
+                  <option value="banned">Banned</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Reset Platform Password</label>
+                <input v-model="editProfileForm.password" type="password" placeholder="Enter new password to change" class="input-field-dark" />
+              </div>
+
+              <div class="md:col-span-2 pt-4 flex flex-col sm:flex-row gap-3">
+                <button type="submit" :disabled="savingProfile" class="flex-1 btn-primary py-3 rounded-xl font-bold uppercase flex items-center justify-center gap-2 cursor-pointer">
+                  <span v-if="savingProfile" class="w-4 h-4 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
+                  <span>{{ savingProfile ? 'Saving Changes...' : 'Save Profile Details' }}</span>
+                </button>
+                <button v-if="auth.isSuperAdmin" type="button" @click="handleDeletePlayer" :disabled="deletingPlayer" class="px-6 bg-error hover:bg-error-container hover:text-on-error-container text-white py-3 rounded-xl font-bold uppercase transition-all flex items-center justify-center gap-1 cursor-pointer">
+                  <span v-if="deletingPlayer" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                  <span class="material-symbols-outlined text-sm">delete</span>
+                  <span>Delete Player Account</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Account Edit Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showEditGameModal" @click.self="showEditGameModal = false" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-md p-md">
+          <div class="bg-surface w-full max-w-md rounded-2xl border border-outline-variant/30 overflow-hidden shadow-2xl">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-lg text-primary flex items-center gap-sm">
+                <span class="material-symbols-outlined">edit</span>
+                <span>Edit Game Account Credentials</span>
+              </h3>
+              <button @click="showEditGameModal = false" class="cursor-pointer">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <form @submit.prevent="updateGameAccount" class="p-lg space-y-md">
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Game System</label>
+                <input :value="editGameForm.gameDisplayName" disabled readonly class="w-full bg-[#110e07]/40 border border-outline-variant/30 rounded-lg p-md text-xs text-on-surface-variant cursor-not-allowed outline-none font-bold" />
+              </div>
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Game Username</label>
+                <input v-model="editGameForm.username" required class="input-field-dark" />
+              </div>
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Game Password</label>
+                <input v-model="editGameForm.password" required class="input-field-dark" />
+              </div>
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Game Balance ($)</label>
+                <input v-model.number="editGameForm.balance" type="number" step="0.01" class="input-field-dark font-mono" />
+              </div>
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Account Status</label>
+                <select v-model="editGameForm.status" class="input-field-dark bg-[#110e07]">
+                  <option value="active">Active</option>
+                  <option value="suspended">Suspended</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </div>
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Internal Notes</label>
+                <textarea v-model="editGameForm.notes" rows="2" class="input-field-dark text-xs" placeholder="Add optional balance/playtime logs..."></textarea>
+              </div>
+              <div class="flex gap-md pt-md">
+                <button type="button" @click="showEditGameModal = false" class="flex-1 bg-surface-container border border-outline-variant text-on-surface font-bold py-2 rounded-xl transition-all cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" :disabled="savingGameAccount" class="flex-1 bg-primary text-on-primary font-bold py-2 rounded-xl transition-all flex items-center justify-center gap-sm cursor-pointer shadow-gold-sm">
+                  <span v-if="savingGameAccount" class="w-4 h-4 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
+                  <span>Save changes</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- Custom Theme Confirmation Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showConfirmModal" @click.self="cancelConfirm" class="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 backdrop-blur-sm p-md animate-fade-in text-on-surface">
+          <div class="bg-surface w-full max-w-sm rounded-2xl border border-outline-variant/30 overflow-hidden shadow-2xl p-6 space-y-4">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-4xl" :class="confirmType === 'danger' ? 'text-error animate-pulse' : 'text-primary'">
+                {{ confirmType === 'danger' ? 'warning' : 'help' }}
+              </span>
+              <div>
+                <h3 class="font-display font-semibold text-lg text-on-surface">{{ confirmTitle }}</h3>
+              </div>
+            </div>
+            
+            <p class="text-xs text-on-surface-variant leading-relaxed">
+              {{ confirmMessage }}
+            </p>
+
+            <div class="flex gap-3 pt-2">
+              <button type="button" @click="cancelConfirm" class="flex-1 bg-surface-container border border-outline-variant hover:border-outline text-on-surface text-xs font-bold py-2.5 rounded-xl transition-all cursor-pointer">
+                Cancel
+              </button>
+              <button type="button" @click="executeConfirm" class="flex-1 text-xs font-bold py-2.5 rounded-xl transition-all cursor-pointer shadow-md"
+                :class="confirmType === 'danger' ? 'bg-error text-white hover:bg-error-container' : 'bg-primary text-on-primary hover:bg-primary/95'">
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+  </AppLayout>
+</template>
+
+<script setup>
+import { ref, onMounted, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { useAuthStore } from '@/store/auth'
+import { useUiStore } from '@/store/ui'
+import api from '@/composables/useApi'
+
+const auth = useAuthStore()
+const ui = useUiStore()
+const route = useRoute()
+const router = useRouter()
+
+// Custom Confirmation States
+const showConfirmModal = ref(false)
+const confirmTitle = ref('')
+const confirmMessage = ref('')
+const confirmType = ref('warning')
+let confirmCallback = null
+
+function triggerConfirm({ title, message, type = 'warning', onConfirm }) {
+  confirmTitle.value = title
+  confirmMessage.value = message
+  confirmType.value = type
+  confirmCallback = onConfirm
+  showConfirmModal.value = true
+}
+
+function cancelConfirm() {
+  showConfirmModal.value = false
+  confirmCallback = null
+}
+
+function executeConfirm() {
+  showConfirmModal.value = false
+  if (confirmCallback) {
+    confirmCallback()
+  }
+}
+
+// View State
+const loadingDossier = ref(true)
+const activeTab = ref('games')
+const dossier = ref({
+  player: null,
+  gameAccounts: [],
+  transactions: [],
+  deposits: [],
+  withdrawals: []
+})
+
+const tabs = [
+  { id: 'games', label: 'Game Accounts', icon: 'sports_esports' },
+  { id: 'transactions', label: 'Wallet Transactions', icon: 'account_balance_wallet' },
+  { id: 'profile', label: 'Profile & Settings', icon: 'settings' }
+]
+
+// Edit Profile Form State
+const savingProfile = ref(false)
+const editProfileForm = ref({
+  name: '',
+  firstName: '',
+  lastName: '',
+  age: null,
+  gender: '',
+  vipTier: 'bronze',
+  vipPoints: 0,
+  depositBalance: 0,
+  freeplayBalance: 0,
+  status: 'active',
+  password: ''
+})
+
+// Delete Player State
+const deletingPlayer = ref(false)
+
+// Game Account Addition State
+const showAddGameAccount = ref(false)
+const creatingGameAccount = ref(false)
+const newGameForm = ref({
+  gameName: 'fire_kirin',
+  username: '',
+  password: ''
+})
+
+const gameCatalog = [
+  { id: 'fire_kirin', name: 'Fire Kirin' },
+  { id: 'orion_stars', name: 'Orion Stars' },
+  { id: 'juwa', name: 'Juwa' },
+  { id: 'juwa_2', name: 'Juwa 2.0' },
+  { id: 'game_vault', name: 'Game Vault' },
+  { id: 'vegas_sweep', name: 'Vegas Sweep' },
+  { id: 'panda_masters', name: 'Panda Masters' },
+  { id: 'golden_treasure', name: 'Golden Treasure' },
+  { id: 'vblink', name: 'Vblink' },
+  { id: 'milkyway', name: 'Milky Way' },
+  { id: 'ultra_panda', name: 'Ultra Panda' },
+  { id: 'egame', name: 'Egame' },
+  { id: 'cash_machine', name: 'Cash Machine' },
+  { id: 'game_room', name: 'Game Room' }
+]
+
+// Game Account Editing State
+const showEditGameModal = ref(false)
+const savingGameAccount = ref(false)
+const editGameForm = ref({
+  id: '',
+  gameDisplayName: '',
+  username: '',
+  password: '',
+  balance: 0,
+  status: 'active',
+  notes: ''
+})
+
+// --- REAL-TIME WALLET METRICS COMPUTED ---
+const walletMetrics = computed(() => {
+  const approvedDeposits = dossier.value.deposits?.filter(d => d.status === 'approved') || []
+  const approvedWithdrawals = dossier.value.withdrawals?.filter(w => w.status === 'approved') || []
+
+  // 1. Total deposits
+  const totalDeposits = approvedDeposits.reduce((sum, d) => sum + d.amount, 0)
+
+  // 2. Total withdrawals
+  const totalWithdrawals = approvedWithdrawals.reduce((sum, w) => sum + w.amount, 0)
+
+  // 3. Last withdrawal
+  let lastWithdrawal = null
+  let lastWithdrawalFormatted = 'None'
+  if (approvedWithdrawals.length > 0) {
+    // Already sorted by createdAt: -1 in database/fetched data
+    lastWithdrawal = approvedWithdrawals[0]
+    lastWithdrawalFormatted = `${formatDateShort(lastWithdrawal.createdAt)} - $${fmtMoney(lastWithdrawal.amount)}`
+  }
+
+  // 4. Deposit after last withdrawal
+  let depositAfterLastWithdrawal = 0
+  if (lastWithdrawal) {
+    const lastWithdrawalTime = new Date(lastWithdrawal.createdAt).getTime()
+    const matchingDeposits = approvedDeposits.filter(d => new Date(d.createdAt).getTime() > lastWithdrawalTime)
+    depositAfterLastWithdrawal = matchingDeposits.reduce((sum, d) => sum + d.amount, 0)
+  } else {
+    // If no withdrawals, it is the sum of all deposits
+    depositAfterLastWithdrawal = totalDeposits
+  }
+
+  return {
+    totalDeposits,
+    totalWithdrawals,
+    lastWithdrawalFormatted,
+    depositAfterLastWithdrawal
+  }
+})
+
+// Methods
+async function fetchPlayerDossier() {
+  loadingDossier.value = true
+  const userId = route.params.id
+  try {
+    const { data } = await api.get(`/admin/players/${userId}`)
+    // Ensure reactivity with showPass properties
+    const resData = data.data
+    if (resData.gameAccounts) {
+      resData.gameAccounts = resData.gameAccounts.map(acc => ({
+        ...acc,
+        showPass: false
+      }))
+    }
+    dossier.value = resData
+
+    // Populate profile form
+    if (dossier.value.player) {
+      editProfileForm.value = {
+        name: dossier.value.player.name || '',
+        firstName: dossier.value.player.firstName || '',
+        lastName: dossier.value.player.lastName || '',
+        age: dossier.value.player.age || null,
+        gender: dossier.value.player.gender || '',
+        vipTier: dossier.value.player.vipTier || 'bronze',
+        vipPoints: dossier.value.player.vipPoints || 0,
+        depositBalance: dossier.value.player.depositBalance || 0,
+        freeplayBalance: dossier.value.player.freeplayBalance || 0,
+        status: dossier.value.player.status || 'active',
+        password: ''
+      }
+    }
+  } catch (error) {
+    ui.error(error.response?.data?.message || 'Failed to retrieve player dossier details.')
+  } finally {
+    loadingDossier.value = false
+  }
+}
+
+onMounted(() => {
+  fetchPlayerDossier()
+})
+
+// Update profile details
+async function updatePlayerProfile() {
+  savingProfile.value = true
+  try {
+    const userId = dossier.value.player._id
+    const { data } = await api.patch(`/admin/players/${userId}`, editProfileForm.value)
+    dossier.value.player = data.data
+    editProfileForm.value.password = ''
+    ui.success('Player profile details updated successfully!')
+  } catch (error) {
+    ui.error(error.response?.data?.message || 'Failed to update player profile details.')
+  } finally {
+    savingProfile.value = false
+  }
+}
+
+// Delete Player
+function handleDeletePlayer() {
+  triggerConfirm({
+    title: 'Delete Player Account',
+    message: '⚠️ WARNING: Are you absolutely sure you want to permanently delete this player account and all their registered game credentials? This action is irreversible.',
+    type: 'danger',
+    onConfirm: async () => {
+      deletingPlayer.value = true
+      try {
+        const userId = dossier.value.player._id
+        await api.delete(`/admin/players/${userId}`)
+        ui.success('Player account and associated credentials successfully deleted.')
+        router.push('/players')
+      } catch (error) {
+        ui.error(error.response?.data?.message || 'Failed to delete player account.')
+      } finally {
+        deletingPlayer.value = false
+      }
+    }
+  })
+}
+
+// Add Game Account
+async function createGameAccount() {
+  creatingGameAccount.value = true
+  try {
+    const userId = dossier.value.player._id
+    const payload = {
+      gameName: newGameForm.value.gameName,
+      gameDisplayName: gameCatalog.find(g => g.id === newGameForm.value.gameName)?.name || 'External System',
+      username: newGameForm.value.username,
+      password: newGameForm.value.password
+    }
+    const { data } = await api.post(`/admin/players/${userId}/game-accounts`, payload)
+    dossier.value.gameAccounts.unshift({ ...data.data, showPass: false })
+    showAddGameAccount.value = false
+    newGameForm.value = { gameName: 'fire_kirin', username: '', password: '' }
+    ui.success('Game credentials registered successfully!')
+  } catch (error) {
+    ui.error(error.response?.data?.message || 'Failed to register game credentials.')
+  } finally {
+    creatingGameAccount.value = false
+  }
+}
+
+// Edit Game Account
+function openEditGameAccount(acc) {
+  editGameForm.value = {
+    id: acc._id,
+    gameDisplayName: acc.gameDisplayName,
+    username: acc.username,
+    password: acc.password,
+    balance: acc.balance || 0,
+    status: acc.status || 'active',
+    notes: acc.notes || ''
+  }
+  showEditGameModal.value = true
+}
+
+async function updateGameAccount() {
+  savingGameAccount.value = true
+  try {
+    const userId = dossier.value.player._id
+    const accountId = editGameForm.value.id
+    const { data } = await api.patch(`/admin/players/${userId}/game-accounts/${accountId}`, editGameForm.value)
+
+    const index = dossier.value.gameAccounts.findIndex(a => a._id === accountId)
+    if (index !== -1) {
+      dossier.value.gameAccounts[index] = { ...data.data, showPass: false }
+    }
+    showEditGameModal.value = false
+    ui.success('Game account credentials saved successfully!')
+  } catch (error) {
+    ui.error(error.response?.data?.message || 'Failed to save game account credentials.')
+  } finally {
+    savingGameAccount.value = false
+  }
+}
+
+// Delete Game Account
+function deleteGameAccount(accountId) {
+  triggerConfirm({
+    title: 'Delete Game Account',
+    message: 'Are you sure you want to permanently delete this game account? This will clear all configuration and connection details for this system.',
+    type: 'danger',
+    onConfirm: async () => {
+      try {
+        const userId = dossier.value.player._id
+        await api.delete(`/admin/players/${userId}/game-accounts/${accountId}`)
+        dossier.value.gameAccounts = dossier.value.gameAccounts.filter(a => a._id !== accountId)
+        ui.success('Game account credentials removed successfully.')
+      } catch (error) {
+        ui.error(error.response?.data?.message || 'Failed to remove game account.')
+      }
+    }
+  })
+}
+
+// Helpers
+function getStatusClass(status) {
+  if (status === 'active' || status === 'approved') return 'bg-success/20 text-success'
+  if (status === 'pending') return 'bg-warning/20 text-warning'
+  return 'bg-error/20 text-error'
+}
+
+function fmtMoney(v = 0) {
+  return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+// Formatting dates
+function formatDate(dateStr) {
+  if (!dateStr) return 'N/A'
+  return new Date(dateStr).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+function formatDateShort(dateStr) {
+  if (!dateStr) return 'N/A'
+  return new Date(dateStr).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  })
+}
+
+function copy(text) {
+  navigator.clipboard.writeText(text)
+    .then(() => ui.success('Copied to clipboard!'))
+    .catch(() => ui.error('Failed to copy.'))
+}
+</script>
+
+<style scoped>
+.glass {
+  background: rgba(30, 26, 17, 0.45);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 215, 0, 0.08);
+}
+.input-field-dark {
+  width: 100%;
+  background: #110e07;
+  border: 1px solid rgba(255, 215, 0, 0.15);
+  border-radius: 8px;
+  padding: 12px;
+  color: #fff;
+  outline: none;
+  transition: all 0.2s;
+  font-size: 0.875rem;
+}
+.input-field-dark:focus {
+  border-color: var(--color-primary, #ffd700);
+  box-shadow: 0 0 8px rgba(255, 215, 0, 0.15);
+}
+.badge-vip {
+  background: linear-gradient(135deg, #ffd700 0%, #b8860b 100%);
+  color: #000;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+</style>

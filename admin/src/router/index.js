@@ -18,6 +18,18 @@ const routes = [
     meta: { requiresAuth: true, requiresAdmin: true }
   },
   {
+    path: '/players',
+    name: 'Players',
+    component: () => import('@/views/PlayersView.vue'),
+    meta: { requiresAuth: true, requiresAgent: true }
+  },
+  {
+    path: '/players/:id',
+    name: 'PlayerDetail',
+    component: () => import('@/views/PlayerDetailView.vue'),
+    meta: { requiresAuth: true, requiresAgent: true }
+  },
+  {
     path: '/credentials',
     name: 'Credentials',
     component: () => import('@/views/CredentialsView.vue'),

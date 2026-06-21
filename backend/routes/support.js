@@ -39,7 +39,7 @@ router.get('/threads', protect, async (req, res) => {
 
     const threads = await ChatThread.find(query)
       .sort({ lastMessageAt: -1 })
-      .populate('userId', 'name email avatar vipTier')
+      .populate('userId', 'name username vipTier')
       .populate('assignedAgentId', 'name email avatar');
 
     res.json({ success: true, data: threads });
@@ -55,7 +55,7 @@ router.get('/active', protect, async (req, res) => {
     let thread = await ChatThread.findOne({
       userId: req.user._id,
       status: { $in: ['open', 'assigned'] }
-    }).populate('userId', 'name email avatar vipTier')
+    }).populate('userId', 'name username vipTier')
       .populate('assignedAgentId', 'name email avatar');
 
     if (!thread) {
@@ -76,7 +76,7 @@ router.get('/active', protect, async (req, res) => {
 
       // Fetch again to populate
       thread = await ChatThread.findById(thread._id)
-        .populate('userId', 'name email avatar vipTier');
+        .populate('userId', 'name username vipTier');
     }
 
     res.json({ success: true, data: thread });
@@ -89,7 +89,7 @@ router.get('/active', protect, async (req, res) => {
 router.get('/threads/:id/messages', protect, async (req, res) => {
   try {
     const thread = await ChatThread.findById(req.params.id)
-      .populate('userId', 'name email avatar')
+      .populate('userId', 'name username')
       .populate('assignedAgentId', 'name email avatar');
 
     if (!thread) return res.status(404).json({ success: false, message: 'Thread not found' });
@@ -161,7 +161,7 @@ router.patch('/threads/:id/assign', protect, requireRole('agent', 'admin', 'supe
       req.params.id,
       { assignedAgentId: req.user._id, status: 'assigned' },
       { new: true }
-    ).populate('userId', 'name email');
+    ).populate('userId', 'name username');
 
     res.json({ success: true, data: thread });
   } catch (error) {

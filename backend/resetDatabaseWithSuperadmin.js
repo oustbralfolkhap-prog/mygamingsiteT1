@@ -47,6 +47,7 @@ async function run() {
   console.log("Creating new Superadmin account...");
   const superadmin = new User({
     name: 'Superadmin',
+    username: 'superadmin',
     email: 'superadmin@uptownslots.com',
     password: 'zxcv321', // will be hashed by mongoose pre-save hook
     role: 'superadmin',

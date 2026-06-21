@@ -98,7 +98,7 @@
                   </div>
                   <div>
                     <p class="font-bold text-on-surface">{{ selectedRequest.user }}</p>
-                    <p class="text-xs text-on-surface-variant">{{ selectedRequest.email }}</p>
+                    <p class="text-xs text-on-surface-variant">@{{ selectedRequest.username }}</p>
                     <span class="badge-vip uppercase">{{ selectedRequest.vipTier }}</span>
                   </div>
                 </div>
@@ -474,7 +474,7 @@ async function fetchWithdrawalsSilent() {
       id: w._id || w.id,
       userId: w.userId?._id,
       user: w.userId?.name || 'Guest',
-      email: w.userId?.email || 'N/A',
+      username: w.userId?.username || 'N/A',
       vipTier: w.userId?.vipTier || 'Bronze',
       method: w.method,
       amount: w.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
@@ -519,7 +519,7 @@ async function fetchWithdrawals() {
       id: w._id || w.id,
       userId: w.userId?._id,
       user: w.userId?.name || 'Guest',
-      email: w.userId?.email || 'N/A',
+      username: w.userId?.username || 'N/A',
       vipTier: w.userId?.vipTier || 'Bronze',
       method: w.method,
       amount: w.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),

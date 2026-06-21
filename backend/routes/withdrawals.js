@@ -129,7 +129,7 @@ router.get('/admin/requests', async (req, res) => {
     
     const requests = await WithdrawalRequest.find(query)
       .sort({ createdAt: -1 })
-      .populate('userId', 'name email avatar vipTier')
+      .populate('userId', 'name username vipTier')
       .populate('processedBy', 'name email');
 
     res.json({ success: true, data: requests });

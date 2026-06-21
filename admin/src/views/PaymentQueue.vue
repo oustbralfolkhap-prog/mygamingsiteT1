@@ -86,7 +86,7 @@
                 </div>
                 <div>
                   <p class="font-bold text-on-surface">{{ selectedPayment.user }}</p>
-                  <p class="text-xs text-on-surface-variant">{{ selectedPayment.email }}</p>
+                  <p class="text-xs text-on-surface-variant">@{{ selectedPayment.username }}</p>
                   <span class="badge-vip uppercase">{{ selectedPayment.vipTier }}</span>
                 </div>
               </div>
@@ -369,7 +369,7 @@ async function fetchPaymentsSilent() {
       id: p._id || p.id,
       userId: p.userId?._id,
       user: p.userId?.name || 'Guest',
-      email: p.userId?.email || 'N/A',
+      username: p.userId?.username || 'N/A',
       vipTier: p.userId?.vipTier || 'Bronze',
       method: p.method?.replace('_', ' ') || 'Deposit',
       amount: p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
@@ -463,7 +463,7 @@ async function fetchPayments() {
       id: p._id || p.id,
       userId: p.userId?._id,
       user: p.userId?.name || 'Guest',
-      email: p.userId?.email || 'N/A',
+      username: p.userId?.username || 'N/A',
       vipTier: p.userId?.vipTier || 'Bronze',
       method: p.method?.replace('_', ' ') || 'Deposit',
       amount: p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),

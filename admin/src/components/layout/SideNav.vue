@@ -63,6 +63,7 @@ const ui     = useUiStore()
 const adminItems = [
   { to: '/',             icon: 'admin_panel_settings', label: 'Dashboard'   },
   { to: '/roles',       icon: 'manage_accounts',      label: 'Roles'       },
+  { to: '/players',     icon: 'group',                label: 'Users'       },
   { to: '/credentials', icon: 'key',                  label: 'Credentials' },
   { to: '/payments',    icon: 'payments',             label: 'Payments'    },
   { to: '/withdrawals', icon: 'account_balance_wallet', label: 'Withdrawals' },

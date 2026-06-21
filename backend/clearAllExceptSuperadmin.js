@@ -44,12 +44,17 @@ async function run() {
   const deleteUsersResult = await User.deleteMany({ role: { $ne: 'superadmin' } });
   console.log(`Successfully deleted ${deleteUsersResult.deletedCount} user/staff account(s).`);
 
-  // Verify superadmin count
+  // Verify superadmin count and assign username if missing
   const superadmins = await User.find({ role: 'superadmin' });
   console.log(`Currently there are ${superadmins.length} Superadmin account(s) preserved in the database.`);
-  superadmins.forEach(sa => {
-    console.log(`- Superadmin Email: ${sa.email}`);
-  });
+  for (let sa of superadmins) {
+    if (!sa.username) {
+      sa.username = 'superadmin';
+      await sa.save();
+      console.log(`- Assigned default username 'superadmin' to ${sa.email}`);
+    }
+    console.log(`- Superadmin Email: ${sa.email}, Username: ${sa.username}`);
+  }
 
   await mongoose.disconnect();
   console.log("Connection closed.");
