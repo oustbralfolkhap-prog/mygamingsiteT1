@@ -35,7 +35,7 @@
           </div>
 
           <!-- Email/Password Login Form -->
-          <form @submit.prevent="handleLogin" class="space-y-md">
+          <form @submit.prevent="handleLogin" novalidate class="space-y-md">
             <!-- General Error Block -->
             <div v-if="formErrors.general" class="bg-error-container/20 border border-error/30 text-error p-md rounded-xl text-xs flex items-center gap-sm animate-fade-in text-left">
               <span class="material-symbols-outlined text-lg shrink-0">error</span>
@@ -105,6 +105,9 @@ import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+
 const router = useRouter()
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -126,6 +129,9 @@ async function handleLogin() {
   let hasErrors = false
   if (!emailInput.value.trim()) {
     formErrors.value.email = 'Email address is required.'
+    hasErrors = true
+  } else if (!emailRegex.test(emailInput.value.trim())) {
+    formErrors.value.email = 'Please enter a valid email address.'
     hasErrors = true
   }
   if (!passwordInput.value) {

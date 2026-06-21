@@ -58,7 +58,7 @@
           </div>
 
           <!-- Forms -->
-          <form @submit.prevent="handleSubmit" class="space-y-md">
+          <form @submit.prevent="handleSubmit" novalidate class="space-y-md">
             <!-- General Error Block -->
             <div v-if="formErrors.general" class="bg-error-container/20 border border-error/30 text-error p-md rounded-xl text-xs flex items-center gap-sm animate-fade-in text-left">
               <span class="material-symbols-outlined text-lg shrink-0">error</span>
@@ -302,6 +302,9 @@ import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+
 const route         = useRoute()
 const router        = useRouter()
 const auth          = useAuthStore()
@@ -367,6 +370,9 @@ async function loginEmail() {
   let hasErrors = false
   if (!emailInput.value.trim()) {
     formErrors.value.email = 'Email address is required.'
+    hasErrors = true
+  } else if (!emailRegex.test(emailInput.value.trim())) {
+    formErrors.value.email = 'Please enter a valid email address.'
     hasErrors = true
   }
   if (!passwordInput.value) {
@@ -487,6 +493,9 @@ async function handleSendForgotOtp() {
 
   if (!emailInput.value.trim()) {
     formErrors.value.email = 'Please enter your email address.'
+    return
+  } else if (!emailRegex.test(emailInput.value.trim())) {
+    formErrors.value.email = 'Please enter a valid email address.'
     return
   }
 
