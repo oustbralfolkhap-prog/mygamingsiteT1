@@ -9,6 +9,17 @@ export const useUiStore = defineStore('ui', () => {
   const screenLoading = ref(false)
   const loadingMessage = ref('')
 
+  // Mobile sidebar open state
+  const isSidebarOpen = ref(false)
+
+  function toggleSidebar() {
+    isSidebarOpen.value = !isSidebarOpen.value
+  }
+
+  function closeSidebar() {
+    isSidebarOpen.value = false
+  }
+
   function startLoading(message = 'Securing administrative panel...') {
     loadingMessage.value = message
     screenLoading.value = true
@@ -59,6 +70,9 @@ export const useUiStore = defineStore('ui', () => {
     notifications,
     screenLoading,
     loadingMessage,
+    isSidebarOpen,
+    toggleSidebar,
+    closeSidebar,
     startLoading,
     stopLoading,
     showSnackbar,

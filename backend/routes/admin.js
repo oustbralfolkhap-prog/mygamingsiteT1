@@ -1,7 +1,7 @@
 const express = require('express');
 const { protect, requireRole } = require('../middleware/auth');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
@@ -22,6 +22,18 @@ router.get('/dashboard', async (req, res) => {
       { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
 
+    // Calculate Gross Revenue (approved deposits sum)
+    const approvedPaymentsTotal = await PaymentConfirmation.aggregate([
+      { $match: { status: 'approved' } },
+      { $group: { _id: null, total: { $sum: '$amount' } } }
+    ]);
+    const grossRevenue = approvedPaymentsTotal[0]?.total || 0;
+
+    // Calculate Chat Volume (messages in the last 24 hours)
+    const chatVolume = await ChatMessage.countDocuments({
+      createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
+    });
+
     const recentLogs = await AuditLog.find()
       .sort({ createdAt: -1 })
       .limit(10)
@@ -34,7 +46,9 @@ router.get('/dashboard', async (req, res) => {
           totalUsers,
           activeUsers,
           pendingPayments,
-          pendingPaymentsTotal: pendingPaymentsTotal[0]?.total || 0
+          pendingPaymentsTotal: pendingPaymentsTotal[0]?.total || 0,
+          grossRevenue,
+          chatVolume
         },
         recentActivity: recentLogs
       }

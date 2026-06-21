@@ -2,7 +2,7 @@
   <AppLayout :show-side="false">
     <div class="flex h-[calc(100vh-90px)] overflow-hidden rounded-2xl glass border border-outline-variant">
       <!-- Thread List -->
-      <div class="w-80 flex-shrink-0 border-r border-outline-variant flex flex-col bg-surface-container">
+      <div :class="selectedThread ? 'hidden md:flex' : 'flex'" class="w-full md:w-80 flex-shrink-0 border-r border-outline-variant flex flex-col bg-surface-container">
         <div class="p-lg border-b border-outline-variant">
           <router-link to="/" class="flex items-center gap-xs text-on-surface-variant hover:text-primary mb-sm">
             <span class="material-symbols-outlined text-sm">arrow_back</span>
@@ -62,23 +62,28 @@
       </div>
 
       <!-- Chat Panel -->
-      <div class="flex-1 flex flex-col">
+      <div :class="selectedThread ? 'flex' : 'hidden md:flex'" class="flex-grow flex-shrink flex flex-col min-w-0">
         <template v-if="selectedThread">
           <!-- Chat Header -->
-          <div class="px-lg py-md border-b border-outline-variant bg-surface-container flex items-center justify-between">
-            <div class="flex items-center gap-md">
-              <div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center">
+          <div class="px-md sm:px-lg py-md border-b border-outline-variant bg-surface-container flex items-center justify-between">
+            <div class="flex items-center gap-sm sm:gap-md min-w-0">
+              <!-- Mobile Back Button -->
+              <button @click="selectedThread = null" class="md:hidden text-on-surface-variant hover:text-primary mr-xs flex items-center justify-center cursor-pointer flex-shrink-0">
+                <span class="material-symbols-outlined text-2xl">arrow_back</span>
+              </button>
+
+              <div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center flex-shrink-0">
                 <span class="material-symbols-outlined text-on-secondary-container">person</span>
               </div>
-              <div>
-                <p class="font-bold text-on-surface">{{ selectedThread.userId?.name || 'Guest User' }}</p>
+              <div class="min-w-0">
+                <p class="font-bold text-on-surface truncate">{{ selectedThread.userId?.name || 'Guest User' }}</p>
                 <div class="flex items-center gap-xs">
-                  <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                  <span class="text-xs text-on-surface-variant">Online · {{ selectedThread.caseNumber }}</span>
+                  <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0"></span>
+                  <span class="text-xs text-on-surface-variant truncate">Online · {{ selectedThread.caseNumber }}</span>
                 </div>
               </div>
             </div>
-            <div class="flex items-center gap-sm">
+            <div class="flex items-center gap-sm flex-shrink-0">
               <span class="px-2 py-1 rounded-full text-xs font-bold border"
                 :class="{
                   'border-primary/30 text-primary bg-primary/10': selectedThread.status === 'open',
@@ -97,7 +102,7 @@
           </div>
 
           <!-- Messages -->
-          <div ref="messagesEl" class="flex-1 overflow-y-auto p-lg space-y-md bg-background/40">
+          <div ref="messagesEl" class="flex-1 overflow-y-auto p-md sm:p-lg space-y-md bg-background/40">
             <div v-for="msg in currentMessages" :key="msg._id || msg.id"
               class="flex gap-md"
               :class="isStaffSender(msg) ? 'flex-row-reverse' : ''">
@@ -105,7 +110,7 @@
                 :class="isStaffSender(msg) ? 'bg-primary text-on-primary' : 'bg-surface-container-highest text-on-surface-variant'">
                 <span class="material-symbols-outlined text-sm">{{ isStaffSender(msg) ? 'support_agent' : 'person' }}</span>
               </div>
-              <div class="max-w-[70%]">
+              <div class="max-w-[85%] md:max-w-[70%]">
                 <div class="rounded-2xl px-lg py-md shadow"
                   :class="isStaffSender(msg)
                     ? 'gold-gradient text-on-primary rounded-tr-sm'
@@ -143,14 +148,14 @@
           </div>
 
           <!-- Input Area -->
-          <div class="p-lg border-t border-outline-variant bg-surface-container">
-            <div class="flex items-end gap-md">
-              <div class="flex-1 bg-surface-container-low rounded-2xl border border-outline-variant focus-within:border-primary transition-all p-md">
+          <div class="p-md sm:p-lg border-t border-outline-variant bg-surface-container">
+            <div class="flex items-end gap-sm sm:gap-md">
+              <div class="flex-1 bg-surface-container-low rounded-2xl border border-outline-variant focus-within:border-primary transition-all p-sm sm:p-md min-w-0">
                 <textarea v-model="messageInput" @keydown.enter.exact.prevent="sendMessage"
                   placeholder="Type your reply... (Enter to send)"
                   class="w-full bg-transparent border-none outline-none text-sm text-on-surface resize-none max-h-32 min-h-[2rem] placeholder:text-on-surface-variant"
                   rows="1"></textarea>
-                <div class="flex justify-between items-center mt-sm pt-sm border-t border-outline-variant/30">
+                <div class="flex justify-between items-center mt-xs pt-xs sm:mt-sm sm:pt-sm border-t border-outline-variant/30">
                   <div class="flex gap-sm">
                     <button @click="triggerFileInput" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center">
                       <span class="material-symbols-outlined text-lg">attach_file</span>
@@ -163,10 +168,10 @@
               <button
                 @click="sendMessage"
                 :disabled="sending || (!messageInput.trim() && !attachmentPreview)"
-                class="w-12 h-12 gold-gradient rounded-2xl flex items-center justify-center shadow-gold active:scale-95 transition-transform flex-shrink-0 disabled:opacity-50"
+                class="w-10 h-10 sm:w-12 sm:h-12 gold-gradient rounded-2xl flex items-center justify-center shadow-gold active:scale-95 transition-transform flex-shrink-0 disabled:opacity-50 cursor-pointer"
               >
                 <LoadingSpinner v-if="sending" size="sm" color="#ffffff" />
-                <span v-else class="material-symbols-outlined text-on-primary">send</span>
+                <span v-else class="material-symbols-outlined text-on-primary text-sm sm:text-base">send</span>
               </button>
             </div>
           </div>
@@ -182,7 +187,7 @@
       </div>
 
       <!-- Right: Player Info Panel -->
-      <div v-if="selectedThread" class="w-64 flex-shrink-0 border-l border-outline-variant bg-surface-container flex flex-col p-lg gap-lg overflow-y-auto">
+      <div v-if="selectedThread" class="hidden lg:flex w-64 flex-shrink-0 border-l border-outline-variant bg-surface-container flex flex-col p-lg gap-lg overflow-y-auto">
         <div class="text-center">
           <div class="w-16 h-16 rounded-full bg-secondary-container mx-auto flex items-center justify-center mb-sm">
             <span class="material-symbols-outlined text-on-secondary-container text-3xl">person</span>

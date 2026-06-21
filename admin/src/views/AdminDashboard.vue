@@ -1,11 +1,11 @@
 <template>
   <AppLayout>
-    <div class="mb-lg flex justify-between items-end">
+    <div class="mb-lg flex flex-col sm:flex-row justify-between items-start sm:items-end gap-md mb-lg">
       <div>
         <h2 class="font-display font-semibold text-2xl text-on-surface">System Overview</h2>
         <p class="text-sm text-on-surface-variant">Real-time performance analytics and operations.</p>
       </div>
-      <button class="glass text-primary px-md py-sm rounded-lg text-xs font-bold flex items-center gap-2 hover:bg-surface-variant transition-all">
+      <button class="glass text-primary px-md py-sm rounded-lg text-xs font-bold flex items-center gap-2 hover:bg-surface-variant transition-all cursor-pointer">
         <span class="material-symbols-outlined text-sm">download</span> Export Report
       </button>
     </div>
@@ -40,22 +40,22 @@
           </div>
           <div class="divide-y divide-outline-variant">
             <div v-for="ticket in supportTickets" :key="ticket.id"
-              class="p-md flex items-center justify-between hover:bg-surface-variant/30 transition-all group">
-              <div class="flex items-center gap-md">
-                <div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center">
+              class="p-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-md hover:bg-surface-variant/30 transition-all group min-w-0">
+              <div class="flex items-center gap-md min-w-0">
+                <div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center flex-shrink-0">
                   <span class="material-symbols-outlined text-primary">person</span>
                 </div>
-                <div>
-                  <p class="font-bold text-on-surface">{{ ticket.user }}</p>
-                  <p class="text-sm text-on-surface-variant">{{ ticket.message }}</p>
+                <div class="min-w-0">
+                  <p class="font-bold text-on-surface truncate">{{ ticket.user }}</p>
+                  <p class="text-sm text-on-surface-variant truncate" :title="ticket.message">{{ ticket.message }}</p>
                 </div>
               </div>
-              <div class="flex items-center gap-lg">
+              <div class="flex items-center gap-sm sm:gap-lg w-full sm:w-auto justify-between sm:justify-end flex-shrink-0">
                 <span class="text-xs px-2 py-1 border rounded uppercase font-bold"
                   :class="ticket.priority === 'High Priority' ? 'text-error border-error' : 'text-on-surface-variant border-outline-variant'">
                   {{ ticket.priority }}
                 </span>
-                <router-link to="/support" class="btn-primary text-xs px-md py-sm opacity-0 group-hover:opacity-100 transition-opacity">
+                <router-link to="/support" class="btn-primary text-xs px-md py-sm sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                   CLAIM
                 </router-link>
               </div>
@@ -155,47 +155,110 @@
       </div>
     </div>
 
-    <!-- System Lockdown FAB -->
-    <button class="fixed bottom-lg right-lg w-16 h-16 bg-error text-on-error rounded-full shadow-2xl
-                   flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-50 group">
-      <span class="material-symbols-outlined text-2xl group-hover:animate-pulse">lock_person</span>
-    </button>
   </AppLayout>
 </template>
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import api from '@/composables/useApi'
 
 const latency = ref(12)
 let interval
 
-onMounted(() => {
+const kpis = ref([
+  { label: 'GROSS REVENUE',  value: '$0.00', icon: 'payments', iconBg: 'bg-primary/10',   iconColor: 'text-primary',   trend: '+12.5%', trendColor: 'text-primary',   trendIcon: 'trending_up' },
+  { label: 'ACTIVE PLAYERS', value: '0',     icon: 'group',    iconBg: 'bg-secondary/10', iconColor: 'text-secondary', trend: '+4.2%',  trendColor: 'text-secondary', trendIcon: 'trending_up' },
+  { label: 'CHAT VOLUME',    value: '0/day', icon: 'forum',    iconBg: 'bg-tertiary/10',  iconColor: 'text-tertiary',  trend: 'Stable', trendColor: 'text-on-surface-variant', trendIcon: 'horizontal_rule' },
+  { label: 'HOUSE EDGE %',   value: '2.41%',  icon: 'casino',   iconBg: 'bg-error/10',     iconColor: 'text-error',     trend: '-1.5%',  trendColor: 'text-error',     trendIcon: 'trending_down' },
+])
+
+const supportTickets = ref([])
+const pendingPayouts = ref([])
+const activityLogs = ref([])
+
+onMounted(async () => {
   interval = setInterval(() => { latency.value = Math.floor(Math.random() * 20) + 5 }, 3000)
+
+  try {
+    const { data: dashRes } = await api.get('/admin/dashboard')
+    if (dashRes.success) {
+      kpis.value[0].value = `$${Number(dashRes.data.kpis.grossRevenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      kpis.value[1].value = Number(dashRes.data.kpis.activeUsers || 0).toLocaleString()
+      kpis.value[2].value = `${Number(dashRes.data.kpis.chatVolume || 0)}/day`
+      
+      activityLogs.value = (dashRes.data.recentActivity || []).map(log => {
+        let icon = 'info'
+        let bgClass = 'bg-surface-container-highest text-on-surface-variant'
+        if (log.action.includes('login') || log.action.includes('auth')) {
+          icon = 'security'
+          bgClass = 'bg-secondary-container text-on-secondary-container'
+        } else if (log.action.includes('payout') || log.action.includes('withdraw') || log.action.includes('approve') || log.action.includes('confirm')) {
+          icon = 'payments'
+          bgClass = 'bg-primary text-on-primary'
+        } else if (log.action.includes('alert') || log.action.includes('fail') || log.action.includes('error') || log.action.includes('invalid')) {
+          icon = 'warning'
+          bgClass = 'bg-error/20 text-error'
+        }
+        return {
+          id: log._id,
+          title: log.action.toUpperCase().replace(/_/g, ' '),
+          time: formatTimeAgo(log.createdAt),
+          icon,
+          bgClass,
+          desc: `Actor: <span class="text-primary">${log.actorId?.name || 'System'}</span> - ${log.details || ''}`
+        }
+      })
+    }
+  } catch (err) {
+    console.error('Error fetching admin dashboard statistics:', err)
+  }
+
+  try {
+    const { data: supportRes } = await api.get('/support/threads')
+    if (supportRes.success) {
+      supportTickets.value = (supportRes.data || [])
+        .filter(t => t.status === 'open' || t.status === 'assigned')
+        .slice(0, 5)
+        .map(t => ({
+          id: t._id || t.id,
+          user: t.userId?.name || 'Guest User',
+          message: t.lastMessage || 'Awaiting support...',
+          priority: t.priority === 'Urgent' ? 'Urgent' : t.priority === 'High' ? 'High Priority' : 'Standard'
+        }))
+    }
+  } catch (err) {
+    console.error('Error fetching pending support tickets:', err)
+  }
+
+  try {
+    const { data: withdrawRes } = await api.get('/withdrawals/admin/requests')
+    if (withdrawRes.success) {
+      pendingPayouts.value = (withdrawRes.data || [])
+        .filter(w => w.status === 'pending')
+        .slice(0, 5)
+        .map(w => ({
+          id: w._id || w.id,
+          user: w.userId?.name || 'Guest',
+          method: w.method,
+          amount: Number(w.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          time: formatTimeAgo(w.createdAt)
+        }))
+    }
+  } catch (err) {
+    console.error('Error fetching pending withdrawals:', err)
+  }
 })
+
 onUnmounted(() => clearInterval(interval))
 
-const kpis = [
-  { label: 'GROSS REVENUE',  value: '$1,284,590', icon: 'payments', iconBg: 'bg-primary/10',   iconColor: 'text-primary',   trend: '+12.5%', trendColor: 'text-primary',   trendIcon: 'trending_up' },
-  { label: 'ACTIVE PLAYERS', value: '42,903',     icon: 'group',    iconBg: 'bg-secondary/10', iconColor: 'text-secondary', trend: '+4.2%',  trendColor: 'text-secondary', trendIcon: 'trending_up' },
-  { label: 'CHAT VOLUME',    value: '1,240/hr',   icon: 'forum',    iconBg: 'bg-tertiary/10',  iconColor: 'text-tertiary',  trend: 'Stable', trendColor: 'text-on-surface-variant', trendIcon: 'horizontal_rule' },
-  { label: 'HOUSE EDGE %',   value: '2.41%',      icon: 'casino',   iconBg: 'bg-error/10',     iconColor: 'text-error',     trend: '-1.5%',  trendColor: 'text-error',     trendIcon: 'trending_down' },
-]
-
-const supportTickets = [
-  { id: 1, user: 'JamesVegas_88',   message: 'Withdrawal Delay: "Waiting for 2 hours..."',    priority: 'High Priority' },
-  { id: 2, user: 'LuckySpinner_XP', message: 'Bonus Inquiry: "How to use welcome promo?"',   priority: 'Standard' },
-]
-
-const pendingPayouts = [
-  { id: 1, user: 'VIP_Whale_01',    method: 'USDT (ERC20)', amount: '12,000.00', time: '4m ago' },
-  { id: 2, user: 'PokerFace_Mike',  method: 'Mastercard',   amount: '450.00',    time: '12m ago' },
-]
-
-const activityLogs = [
-  { id: 1, title: 'Security Alert', time: 'JUST NOW',   icon: 'security',  bgClass: 'bg-secondary-container text-on-secondary-container', desc: 'User <span class="text-primary">NeonRacer</span> failed 2FA' },
-  { id: 2, title: 'VIP Level Up',   time: '15 MIN AGO', icon: 'star',      bgClass: 'bg-primary text-on-primary', desc: 'Player <span class="text-secondary">DiamondDev</span> reached Platinum' },
-  { id: 3, title: 'System Backup',  time: '1 HR AGO',   icon: 'database',  bgClass: 'bg-surface-container-highest text-on-surface-variant', desc: 'Daily database snapshot completed successfully.' },
-  { id: 4, title: 'Large Bet Alert',time: '2 HR AGO',   icon: 'warning',   bgClass: 'bg-error/20 text-error', desc: 'Unusual betting pattern on Neon Slots. Stake: $5k.' },
-]
+function formatTimeAgo(dateString) {
+  const diff = Date.now() - new Date(dateString).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'JUST NOW'
+  if (mins < 60) return `${mins} MIN AGO`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `${hrs} HR AGO`
+  return new Date(dateString).toLocaleDateString()
+}
 </script>

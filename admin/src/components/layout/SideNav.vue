@@ -1,16 +1,33 @@
 <template>
-  <aside class="fixed left-0 top-0 h-full w-64 z-40 bg-surface-container shadow-xl hidden md:flex flex-col p-lg">
+  <!-- Mobile backdrop overlay -->
+  <div v-if="ui.isSidebarOpen" @click="ui.closeSidebar()" 
+    class="fixed inset-0 bg-black/60 backdrop-blur-xs z-[59] md:hidden transition-all duration-300"></div>
+
+  <aside 
+    :class="[
+      ui.isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
+      !showSide ? 'md:hidden' : ''
+    ]"
+    class="fixed left-0 top-0 h-full w-64 z-[60] md:z-40 bg-surface-container shadow-xl flex flex-col p-lg transition-transform duration-300 ease-in-out">
     <!-- Branding -->
-    <div class="mb-xl pt-4">
-      <router-link to="/" class="font-display font-bold text-2xl text-primary leading-none block">
-        Uptown Slots
-      </router-link>
-      <p class="text-xs text-on-surface-variant mt-1 uppercase tracking-widest">Admin Command Center</p>
+    <div class="mb-xl pt-4 flex justify-between items-start">
+      <div>
+        <router-link to="/" @click="ui.closeSidebar()" class="font-display font-bold text-2xl text-primary leading-none block">
+          Uptown Slots
+        </router-link>
+        <p class="text-xs text-on-surface-variant mt-1 uppercase tracking-widest">Admin Command Center</p>
+      </div>
+      
+      <!-- Mobile Close Button -->
+      <button @click="ui.closeSidebar()" class="md:hidden p-1 text-on-surface-variant hover:text-error transition-colors cursor-pointer flex items-center justify-center">
+        <span class="material-symbols-outlined text-2xl">close</span>
+      </button>
     </div>
 
     <!-- Nav Items -->
     <nav class="flex-1 flex flex-col gap-1">
       <router-link v-for="item in adminItems" :key="item.to" :to="item.to"
+        @click="ui.closeSidebar()"
         :class="isActive(item.to) ? 'sidebar-item-active' : 'sidebar-item'">
         <span class="material-symbols-outlined text-xl">{{ item.icon }}</span>
         <span class="uppercase tracking-wider text-xs font-bold">{{ item.label }}</span>
@@ -18,7 +35,7 @@
     </nav>
 
     <!-- Logout CTA -->
-    <button @click="auth.logout()"
+    <button @click="handleLogout"
       class="mt-auto bg-surface-container-high border border-outline-variant hover:border-error/40 hover:text-error text-on-surface font-bold py-md rounded-xl text-center uppercase tracking-wider text-xs active:scale-95 transition-all block">
       LOGOUT SYSTEM
     </button>
@@ -26,11 +43,21 @@
 </template>
 
 <script setup>
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
+import { useUiStore } from '@/store/ui'
 
-const route = useRoute()
-const auth  = useAuthStore()
+defineProps({
+  showSide: {
+    type: Boolean,
+    default: true
+  }
+})
+
+const route  = useRoute()
+const router = useRouter()
+const auth   = useAuthStore()
+const ui     = useUiStore()
 
 const adminItems = [
   { to: '/',             icon: 'admin_panel_settings', label: 'Dashboard'   },
@@ -41,6 +68,12 @@ const adminItems = [
   { to: '/support',     icon: 'headset_mic',          label: 'Live Chat'   },
   { to: '/spin-prizes', icon: 'casino',               label: 'Spin Prizes' },
 ]
+
+async function handleLogout() {
+  ui.closeSidebar()
+  await auth.logout()
+  router.push('/login')
+}
 
 function isActive(path) {
   if (path === '/') return route.path === '/'

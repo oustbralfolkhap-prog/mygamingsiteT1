@@ -1,10 +1,6 @@
 <template>
   <AppLayout>
     <div class="space-y-lg animate-fade-in">
-      <router-link to="/" class="inline-flex items-center gap-xs text-on-surface-variant hover:text-primary mb-md">
-        <span class="material-symbols-outlined">arrow_back</span>
-        <span class="text-xs font-bold uppercase tracking-wider">Back to Lobby</span>
-      </router-link>
 
       <div class="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-lg lg:gap-xl">
 

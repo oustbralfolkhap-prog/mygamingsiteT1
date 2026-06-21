@@ -1,12 +1,12 @@
 <template>
   <AppLayout>
-    <div class="mb-xl flex justify-between items-end">
+    <div class="mb-xl flex flex-col sm:flex-row justify-between items-start sm:items-end gap-md mb-xl">
       <div>
-        <h1 class="font-display font-bold text-5xl text-on-surface">Withdrawals</h1>
-        <p class="text-on-surface-variant text-lg mt-1">Review, audit and complete payout requests for players.</p>
+        <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Withdrawals</h1>
+        <p class="text-on-surface-variant text-base md:text-lg mt-1">Review, audit and complete payout requests for players.</p>
       </div>
       <!-- Configure Payout Methods Button -->
-      <button @click="openPayoutModal" class="btn-secondary px-lg py-md flex items-center justify-center gap-2 cursor-pointer shadow-purple">
+      <button @click="openPayoutModal" class="btn-secondary px-lg py-md flex items-center justify-center gap-2 cursor-pointer shadow-purple flex-shrink-0">
         <span class="material-symbols-outlined text-sm">settings</span>
         <span>CONFIGURE PAYOUTS</span>
       </button>
@@ -36,22 +36,22 @@
           <div class="divide-y divide-outline-variant/20">
             <div v-for="w in filteredRequests" :key="w.id"
               @click="selectRequest(w)"
-              class="p-md flex items-center justify-between cursor-pointer transition-all border-b border-outline-variant/10"
+              class="p-md flex items-center justify-between gap-sm cursor-pointer transition-all border-b border-outline-variant/10 min-w-0"
               :class="selectedRequest?.id === w.id ? 'bg-secondary/5 border-l-2 border-secondary' : 'hover:bg-surface-variant/20'">
-              <div class="flex items-center gap-md">
-                <div class="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center">
+              <div class="flex items-center gap-md min-w-0">
+                <div class="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center flex-shrink-0">
                   <span class="material-symbols-outlined text-secondary text-sm">person</span>
                 </div>
-                <div>
+                <div class="min-w-0">
                   <div class="flex items-center gap-sm">
-                    <p class="font-bold text-on-surface">{{ w.user }}</p>
+                    <p class="font-bold text-on-surface truncate">{{ w.user }}</p>
                   </div>
-                  <p class="text-xs text-on-surface-variant">{{ w.method }} · {{ w.time }}</p>
+                  <p class="text-xs text-on-surface-variant truncate">{{ w.method }} · {{ w.time }}</p>
                 </div>
               </div>
-              <div class="text-right">
+              <div class="text-right flex-shrink-0">
                 <p class="font-bold text-error">${{ w.amount }}</p>
-                <span class="text-xs px-2 py-0.5 rounded-full font-bold uppercase"
+                <span class="text-xs px-2 py-0.5 rounded-full font-bold uppercase inline-block mt-0.5"
                   :class="{
                     'bg-on-surface-variant/10 text-on-surface-variant': w.status === 'pending',
                     'bg-primary/10 text-primary': w.status === 'approved',
@@ -104,27 +104,27 @@
                 </div>
 
                 <!-- Payout Target details -->
-                <div class="grid grid-cols-2 gap-md">
-                  <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20">
-                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs">Payout Amount</p>
-                    <p class="font-bold text-sm text-error">${{ selectedRequest.amount }}</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                  <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
+                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Payout Amount</p>
+                    <p class="font-bold text-sm text-error truncate">${{ selectedRequest.amount }}</p>
                   </div>
-                  <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20">
-                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs">Payout Method</p>
-                    <p class="font-bold text-sm text-on-surface capitalize">{{ selectedRequest.method }}</p>
+                  <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
+                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Payout Method</p>
+                    <p class="font-bold text-sm text-on-surface capitalize truncate">{{ selectedRequest.method }}</p>
                   </div>
-                  <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 col-span-2">
-                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs">Receiver Tag / Address</p>
-                    <div class="flex items-center gap-sm mt-0.5">
-                      <p class="font-mono font-bold text-sm text-secondary truncate">{{ selectedRequest.receiverTag }}</p>
-                      <button @click="copy(selectedRequest.receiverTag)" class="text-secondary hover:text-white transition-colors cursor-pointer p-0.5">
+                  <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 sm:col-span-2 min-w-0">
+                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Receiver Tag / Address</p>
+                    <div class="flex items-center gap-sm mt-0.5 min-w-0">
+                      <p class="font-mono font-bold text-sm text-secondary truncate flex-grow">{{ selectedRequest.receiverTag }}</p>
+                      <button @click="copy(selectedRequest.receiverTag)" class="text-secondary hover:text-white transition-colors cursor-pointer p-0.5 flex-shrink-0">
                         <span class="material-symbols-outlined text-xs">content_copy</span>
                       </button>
                     </div>
                   </div>
-                  <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 col-span-2">
-                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs">Receiver Account Name</p>
-                    <p class="font-bold text-sm text-on-surface mt-0.5">{{ selectedRequest.receiverName }}</p>
+                  <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 sm:col-span-2 min-w-0">
+                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Receiver Account Name</p>
+                    <p class="font-bold text-sm text-on-surface mt-0.5 truncate">{{ selectedRequest.receiverName }}</p>
                   </div>
                 </div>
 

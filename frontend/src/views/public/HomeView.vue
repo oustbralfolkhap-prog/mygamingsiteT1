@@ -10,25 +10,25 @@
           <div class="absolute inset-0 opacity-20"
             style="background: radial-gradient(ellipse at 70% 50%, rgba(93,3,202,0.6) 0%, transparent 70%)"></div>
         </div>
-        <div class="absolute inset-0 bg-gradient-to-r from-background via-background/50 to-transparent flex items-center px-xl">
+        <div class="absolute inset-0 bg-gradient-to-r from-background via-background/50 to-transparent flex items-center px-md md:px-xl">
           <div class="max-w-xl">
             <span class="bg-primary-container text-on-primary-container px-md py-xs rounded-full text-xs font-bold uppercase inline-block mb-md">
               PREMIUM EXPERIENCE
             </span>
-            <h2 class="font-display font-bold text-4xl md:text-6xl text-primary mb-md leading-tight">
+            <h2 class="font-display font-bold text-3xl sm:text-4xl md:text-6xl text-primary mb-md leading-tight">
               Fortune Favors<br/>the Elite
             </h2>
-            <p class="text-lg text-on-surface-variant mb-xl max-w-md">
+            <p class="text-sm sm:text-lg text-on-surface-variant mb-xl max-w-md">
               Step into the most exclusive digital gaming lounge. High stakes, instant rewards, and unmatched precision.
             </p>
-            <div class="flex gap-md">
+            <div class="flex flex-col sm:flex-row gap-sm sm:gap-md">
               <router-link to="/spin"
-                class="gold-gradient text-on-primary px-xl py-md rounded-xl font-bold text-lg shadow-gold flex items-center gap-md active:scale-95 transition-all">
-                <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">casino</span>
+                class="gold-gradient text-on-primary px-md py-sm sm:px-xl sm:py-md rounded-xl font-bold text-sm sm:text-lg shadow-gold flex items-center justify-center gap-xs sm:gap-md active:scale-95 transition-all">
+                <span class="material-symbols-outlined text-base sm:text-lg" style="font-variation-settings:'FILL' 1">casino</span>
                 Spin to Win
               </router-link>
               <router-link to="/games"
-                class="glass text-on-surface px-xl py-md rounded-xl font-bold text-lg active:scale-95 transition-all hover:bg-surface-variant">
+                class="glass text-on-surface px-md py-sm sm:px-xl sm:py-md rounded-xl font-bold text-sm sm:text-lg flex items-center justify-center active:scale-95 transition-all hover:bg-surface-variant">
                 Explore All
               </router-link>
             </div>
@@ -82,15 +82,15 @@
         <div class="lg:col-span-2">
           <div class="flex items-center justify-between mb-lg">
             <h3 class="font-display font-semibold text-2xl text-on-surface">Game Library</h3>
-            <select class="bg-surface-container border border-outline-variant text-on-surface-variant rounded-lg px-md py-xs text-xs">
-              <option>All Platforms</option>
-              <option>Fish Games</option>
-              <option>Slots</option>
-              <option>Table</option>
+            <select v-model="selectedCategory" class="bg-surface-container border border-outline-variant text-on-surface-variant rounded-lg px-md py-xs text-xs outline-none focus:border-primary transition-all">
+              <option value="all">All Platforms</option>
+              <option value="fish">Fish Games</option>
+              <option value="slots">Slots</option>
+              <option value="table">Table Games</option>
             </select>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-lg">
-            <router-link v-for="game in gameLibrary" :key="game.id" :to="`/games/${game.id}`"
+            <router-link v-for="game in filteredGames" :key="game.id" :to="`/games/${game.id}`"
               class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40">
               
               <!-- Game Cover Graphic -->
@@ -132,18 +132,18 @@
                   ${{ formatBalance(auth.user?.depositBalance) }}
                 </h4>
                 <div class="mt-md flex items-center gap-xs text-secondary text-sm">
-                  <span class="material-symbols-outlined text-sm">trending_up</span>
-                  <span>+15% this week</span>
+                  <span class="material-symbols-outlined text-sm">workspace_premium</span>
+                  <span>{{ auth.user?.vipPoints?.toLocaleString() }} VIP XP Points</span>
                 </div>
               </div>
               <div class="space-y-md mb-xl">
                 <p class="text-xs uppercase tracking-widest text-on-surface-variant">VIP PROGRESS</p>
                 <div class="w-full bg-background h-3 rounded-full overflow-hidden border border-outline-variant">
-                  <div class="bg-primary shadow-gold h-full w-3/4"></div>
+                  <div class="bg-primary shadow-gold h-full" :style="`width: ${vipProgress.percent}%`"></div>
                 </div>
                 <div class="flex justify-between text-xs font-bold">
-                  <span class="text-on-surface capitalize">{{ auth.user?.vipTier }} Tier</span>
-                  <span class="text-primary">Next Tier</span>
+                  <span class="text-on-surface capitalize">{{ auth.user?.vipTier?.replace('_',' ') }} Tier</span>
+                  <span class="text-primary">{{ vipProgress.nextLabel }}</span>
                 </div>
               </div>
               <div class="space-y-sm">
@@ -173,12 +173,14 @@
 </template>
 
 <script setup>
+import { ref, computed } from 'vue'
 import TopNav    from '@/components/layout/TopNav.vue'
 import SideNav   from '@/components/layout/SideNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAuthStore } from '@/store/auth'
 
 const auth = useAuthStore()
+const selectedCategory = ref('all')
 
 function formatBalance(val = 0) {
   return Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -205,11 +207,52 @@ const trendingGames = [
 ]
 
 const gameLibrary = [
-  { id: 'milkyway',     displayName: 'Milky Way',     icon: 'token', color1: '#1a0a2e', color2: '#221144' },
-  { id: 'panda_masters',displayName: 'Panda Masters', icon: 'diamond', color1: '#1a2e0a', color2: '#334411' },
-  { id: 'vegas_sweep',  displayName: 'Vegas Sweep',   icon: 'emoji_events', color1: '#2e0a1a', color2: '#441133' },
-  { id: 'golden_treasure',displayName: 'Golden Treasure',icon: 'auto_awesome', color1: '#2e2a0a', color2: '#443311' },
-  { id: 'ultra_panda',  displayName: 'Ultra Panda',   icon: 'pets', color1: '#0a2e2e', color2: '#114444' },
-  { id: 'vblink',       displayName: 'Vblink',        icon: 'bolt', color1: '#0a1a2e', color2: '#113344' },
+  { id: 'fire_kirin',     displayName: 'Fire Kirin',     category: 'fish',   icon: 'local_fire_department', color1: '#1a0a2e', color2: '#3d1144' },
+  { id: 'orion_stars',    displayName: 'Orion Stars',    category: 'fish',   icon: 'star',                  color1: '#0a1a3e', color2: '#112266' },
+  { id: 'juwa',           displayName: 'Juwa',           category: 'slots',  icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
+  { id: 'juwa_2',         displayName: 'Juwa 2.0',       category: 'slots',  icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
+  { id: 'game_vault',     displayName: 'Game Vault',     category: 'slots',  icon: 'lock',                  color1: '#2e1a0a', color2: '#441122' },
+  { id: 'vegas_sweep',    displayName: 'Vegas Sweep',    category: 'slots',  icon: 'emoji_events',          color1: '#2e0a1a', color2: '#441133' },
+  { id: 'panda_masters',  displayName: 'Panda Masters',  category: 'fish',   icon: 'pets',                  color1: '#1a2e0a', color2: '#334411' },
+  { id: 'golden_treasure',displayName: 'Golden Treasure',category: 'slots',  icon: 'workspace_premium',     color1: '#2e2a0a', color2: '#443311' },
+  { id: 'vblink',         displayName: 'Vblink',         category: 'table',  icon: 'bolt',                  color1: '#0a1a2e', color2: '#113344' },
+  { id: 'milkyway',       displayName: 'Milky Way',      category: 'fish',   icon: 'token',                 color1: '#1a0a2e', color2: '#221144' },
+  { id: 'ultra_panda',    displayName: 'Ultra Panda',    category: 'fish',   icon: 'sports_esports',        color1: '#0a2e2e', color2: '#114444' },
+  { id: 'egame',          displayName: 'Egame',          category: 'table',  icon: 'videogame_asset',       color1: '#2e0a2e', color2: '#441144' },
+  { id: 'cash_machine',   displayName: 'Cash Machine',   category: 'slots',  icon: 'atm',                   color1: '#2e2e0a', color2: '#444411' },
+  { id: 'game_room',      displayName: 'Game Room',      category: 'table',  icon: 'meeting_room',          color1: '#2e1a2e', color2: '#442244' }
 ]
+
+const filteredGames = computed(() => {
+  if (selectedCategory.value === 'all') return gameLibrary
+  return gameLibrary.filter(g => g.category === selectedCategory.value)
+})
+
+const vipProgress = computed(() => {
+  const points = auth.user?.vipPoints || 0
+  const tier = auth.user?.vipTier || 'bronze'
+  
+  const tiers = {
+    bronze: { limit: 1000, next: 'Silver' },
+    silver: { limit: 5000, next: 'Gold' },
+    gold: { limit: 15000, next: 'Platinum' },
+    platinum: { limit: 50000, next: 'Diamond' },
+    diamond: { limit: 150000, next: 'Black Diamond' },
+    black_diamond: { limit: Infinity, next: null }
+  }
+  
+  const currentTier = tiers[tier] || tiers.bronze
+  if (currentTier.limit === Infinity) {
+    return {
+      nextLabel: 'Max Level',
+      percent: 100
+    }
+  }
+  
+  const percent = Math.min(100, Math.max(0, (points / currentTier.limit) * 100))
+  return {
+    nextLabel: `${currentTier.next} Tier`,
+    percent
+  }
+})
 </script>

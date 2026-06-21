@@ -2,8 +2,8 @@
   <AppLayout>
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-md mb-xl">
       <div>
-        <h1 class="font-display font-bold text-5xl text-on-surface">Game Credentials</h1>
-        <p class="text-on-surface-variant text-lg mt-1">Manage API tokens and login credentials for all integrated game providers.</p>
+        <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Game Credentials</h1>
+        <p class="text-on-surface-variant text-base md:text-lg mt-1">Manage API tokens and login credentials for all integrated game providers.</p>
       </div>
     </div>
 
@@ -12,19 +12,19 @@
       <div v-for="cred in combinedCredentials" :key="cred.gameName"
         class="glass rounded-xl overflow-hidden group hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300">
         <!-- Header -->
-        <div class="p-lg border-b border-outline-variant flex justify-between items-start">
-          <div class="flex items-center gap-md">
-            <div class="w-12 h-12 rounded-xl bg-surface-container-highest flex items-center justify-center">
+        <div class="p-md sm:p-lg border-b border-outline-variant flex justify-between items-start gap-sm">
+          <div class="flex items-center gap-md min-w-0">
+            <div class="w-12 h-12 rounded-xl bg-surface-container-highest flex items-center justify-center flex-shrink-0">
               <span class="material-symbols-outlined text-primary">sports_esports</span>
             </div>
-            <div>
-              <h3 class="font-display font-semibold text-lg text-on-surface">{{ cred.displayName }}</h3>
-              <p class="text-xs text-on-surface-variant uppercase tracking-wider font-mono">
+            <div class="min-w-0">
+              <h3 class="font-display font-semibold text-lg text-on-surface truncate">{{ cred.displayName }}</h3>
+              <p class="text-xs text-on-surface-variant uppercase tracking-wider font-mono truncate">
                 ID: {{ cred.isConfigured ? cred.gameId : 'unconfigured' }}
               </p>
             </div>
           </div>
-          <span class="px-2 py-1 rounded-full text-xs font-bold uppercase border"
+          <span class="px-2 py-1 rounded-full text-xs font-bold uppercase border flex-shrink-0"
             :class="{
               'border-primary/30 text-primary bg-primary/10': cred.status === 'active',
               'border-error/30 text-error bg-error/10': cred.status === 'expired',
@@ -35,25 +35,25 @@
         </div>
 
         <!-- Credential Fields -->
-        <div class="p-lg space-y-md">
+        <div class="p-md sm:p-lg space-y-md">
           <!-- GameVault / Vegas Sweep / Juwa / Juwa 2.0 Fields (Agent ID / Secret Key) -->
           <template v-if="['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(cred.gameName)">
             <div>
               <label class="text-xs text-on-surface-variant uppercase tracking-wider block mb-xs font-bold">Agent ID</label>
-              <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm">
-                <span class="text-sm text-on-surface font-mono flex-grow">{{ cred.isConfigured ? cred.gameId : 'Not Configured' }}</span>
-                <button v-if="cred.isConfigured" @click="copy(cred.gameId)" class="text-on-surface-variant hover:text-primary transition-colors">
+              <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm min-w-0">
+                <span class="text-sm text-on-surface font-mono flex-grow truncate">{{ cred.isConfigured ? cred.gameId : 'Not Configured' }}</span>
+                <button v-if="cred.isConfigured" @click="copy(cred.gameId)" class="text-on-surface-variant hover:text-primary transition-colors flex-shrink-0">
                   <span class="material-symbols-outlined text-sm">content_copy</span>
                 </button>
               </div>
             </div>
             <div>
               <label class="text-xs text-on-surface-variant uppercase tracking-wider block mb-xs font-bold">Secret Key</label>
-              <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm">
-                <span class="text-sm text-on-surface font-mono flex-grow">
+              <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm min-w-0">
+                <span class="text-sm text-on-surface font-mono flex-grow truncate">
                   {{ cred.isConfigured ? (cred.showPass ? cred.password : '••••••••••••') : 'Not Configured' }}
                 </span>
-                <button v-if="cred.isConfigured" @click="cred.showPass = !cred.showPass" class="text-on-surface-variant hover:text-primary transition-colors">
+                <button v-if="cred.isConfigured" @click="cred.showPass = !cred.showPass" class="text-on-surface-variant hover:text-primary transition-colors flex-shrink-0">
                   <span class="material-symbols-outlined text-sm">{{ cred.showPass ? 'visibility_off' : 'visibility' }}</span>
                 </button>
               </div>
@@ -64,20 +64,20 @@
           <template v-else>
             <div>
               <label class="text-xs text-on-surface-variant uppercase tracking-wider block mb-xs font-bold">Login Username</label>
-              <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm">
-                <span class="text-sm text-on-surface font-mono flex-grow">{{ cred.isConfigured ? cred.username : 'Not Configured' }}</span>
-                <button v-if="cred.isConfigured" @click="copy(cred.username)" class="text-on-surface-variant hover:text-primary transition-colors">
+              <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm min-w-0">
+                <span class="text-sm text-on-surface font-mono flex-grow truncate">{{ cred.isConfigured ? cred.username : 'Not Configured' }}</span>
+                <button v-if="cred.isConfigured" @click="copy(cred.username)" class="text-on-surface-variant hover:text-primary transition-colors flex-shrink-0">
                   <span class="material-symbols-outlined text-sm">content_copy</span>
                 </button>
               </div>
             </div>
             <div>
               <label class="text-xs text-on-surface-variant uppercase tracking-wider block mb-xs font-bold">Password</label>
-              <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm">
-                <span class="text-sm text-on-surface font-mono flex-grow">
+              <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm min-w-0">
+                <span class="text-sm text-on-surface font-mono flex-grow truncate">
                   {{ cred.isConfigured ? (cred.showPass ? cred.password : '••••••••••••') : 'Not Configured' }}
                 </span>
-                <button v-if="cred.isConfigured" @click="cred.showPass = !cred.showPass" class="text-on-surface-variant hover:text-primary transition-colors">
+                <button v-if="cred.isConfigured" @click="cred.showPass = !cred.showPass" class="text-on-surface-variant hover:text-primary transition-colors flex-shrink-0">
                   <span class="material-symbols-outlined text-sm">{{ cred.showPass ? 'visibility_off' : 'visibility' }}</span>
                 </button>
               </div>
@@ -87,7 +87,7 @@
           <!-- API Base URL -->
           <div>
             <label class="text-xs text-on-surface-variant uppercase tracking-wider block mb-xs font-bold">API Base URL</label>
-            <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm">
+            <div class="flex items-center gap-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm min-w-0">
               <span class="text-sm text-on-surface font-mono truncate flex-grow">
                 {{ cred.isConfigured ? (cred.apiBaseUrl || 'Using default') : 'Not Configured' }}
               </span>
@@ -95,13 +95,13 @@
           </div>
 
           <!-- Token Status (Only for non-signature configured games) -->
-          <div v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName) && cred.isConfigured" class="rounded-lg p-md border mb-md"
+          <div v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName) && cred.isConfigured" class="rounded-lg p-sm sm:p-md border mb-md"
             :class="cred.status === 'active' ? 'border-primary/20 bg-primary/5' : 'border-error/20 bg-error/5'">
-            <div class="flex justify-between items-center mb-sm">
-              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+            <div class="flex justify-between items-center mb-sm gap-xs">
+              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant truncate">
                 {{ ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName) ? 'Session Cookie Status' : 'API Token Status' }}
               </span>
-              <span class="text-xs font-bold" :class="cred.status === 'active' ? 'text-primary' : 'text-error'">
+              <span class="text-xs font-bold flex-shrink-0" :class="cred.status === 'active' ? 'text-primary' : 'text-error'">
                 {{ cred.tokenExpiry }}
               </span>
             </div>
@@ -133,7 +133,7 @@
         </div>
 
         <!-- Actions -->
-        <div class="px-lg pb-lg flex flex-col gap-sm">
+        <div class="px-md pb-md sm:px-lg sm:pb-lg flex flex-col gap-sm">
           <template v-if="cred.isConfigured">
             <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
               <span class="material-symbols-outlined text-sm">refresh</span> REFRESH TOKEN

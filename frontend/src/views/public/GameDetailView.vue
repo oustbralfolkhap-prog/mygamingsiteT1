@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-background">
     <TopNav />
     <SideNav />
-    <main class="md:ml-64 min-h-screen flex flex-col">
+    <main class="md:ml-64 min-h-screen flex flex-col pt-20">
       <!-- Hero -->
       <section class="relative w-full h-[60vh] min-h-[420px] overflow-hidden">
         <div class="absolute inset-0 z-0 bg-[#11091c]">
@@ -14,7 +14,7 @@
         <div class="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent z-[1]"></div>
         <div class="absolute inset-0 bg-gradient-to-r from-background via-transparent to-transparent z-[1]"></div>
 
-        <div class="relative z-10 h-full flex flex-col sm:flex-row items-end px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
+        <div class="relative z-10 h-full flex flex-col sm:flex-row items-end px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
           <!-- Game Cover Card on Left -->
           <div v-if="game && getGameCover(game.id)" class="w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mr-xl flex-shrink-0 hidden sm:block transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative flex items-center justify-center p-1.5">
             <!-- Blurred ambient background -->
@@ -24,46 +24,46 @@
           </div>
           
           <div class="flex-grow flex flex-col justify-end z-10">
-            <div class="flex items-center gap-sm mb-md">
+            <div class="flex items-center gap-sm mb-md flex-wrap">
               <span class="bg-primary text-on-primary text-xs px-2 py-0.5 rounded-full font-bold" v-if="game?.hot">HOT</span>
               <span class="bg-secondary-container text-white text-xs px-2 py-0.5 rounded-full" v-if="game?.category">{{ game?.category }}</span>
-              <div class="flex items-center gap-1 ml-4">
+              <div class="flex items-center gap-1 sm:ml-4">
                 <span class="material-symbols-outlined text-primary text-sm" style="font-variation-settings:'FILL' 1">star</span>
                 <span class="font-display font-semibold text-lg text-on-surface">4.9</span>
                 <span class="text-sm text-on-surface-variant">(2.4k reviews)</span>
               </div>
             </div>
-            <h2 class="font-display font-extrabold text-6xl md:text-8xl text-white mb-lg tracking-tighter leading-tight">
+            <h2 class="font-display font-extrabold text-3xl sm:text-5xl md:text-8xl text-white mb-lg tracking-tighter leading-tight">
               {{ game?.displayName }}
             </h2>
             
-            <div class="flex flex-wrap gap-md">
+            <div class="flex flex-wrap gap-xs sm:gap-md">
               <!-- 4 Button Row under game name -->
               <!-- Web Play -->
               <a :href="game?.webLink || 'https://web.gamevault999.com'" target="_blank" @click="handlePlayLink($event, game?.webLink || 'https://web.gamevault999.com')"
-                class="btn-primary text-xl py-4 px-10 flex items-center gap-2 shadow-gold no-underline">
-                <span class="material-symbols-outlined">language</span>
+                class="btn-primary text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 flex items-center gap-2 shadow-gold no-underline">
+                <span class="material-symbols-outlined text-sm sm:text-base md:text-lg">language</span>
                 PLAY WEB
               </a>
               <!-- Android Download -->
               <a :href="game?.androidLink || 'https://play.google.com'" target="_blank" @click="handlePlayLink($event, game?.androidLink || 'https://play.google.com')"
-                class="btn-secondary text-xl py-4 px-10 flex items-center gap-2 bg-[#1a2e0a] border border-[#334411] text-[#b4ffab] no-underline rounded-xl active:scale-95 transition-transform hover:brightness-110">
-                <span class="material-symbols-outlined">android</span>
+                class="btn-secondary text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 flex items-center gap-2 bg-[#1a2e0a] border border-[#334411] text-[#b4ffab] no-underline rounded-xl active:scale-95 transition-transform hover:brightness-110">
+                <span class="material-symbols-outlined text-sm sm:text-base md:text-lg">android</span>
                 ANDROID
               </a>
               <!-- iOS App Store -->
               <a :href="game?.iosLink || 'https://apps.apple.com'" target="_blank" @click="handlePlayLink($event, game?.iosLink || 'https://apps.apple.com')"
-                class="btn-ghost text-xl py-4 px-10 flex items-center gap-2 bg-[#1a0a2e] border border-[#221144] text-[#d7a8ff] no-underline rounded-xl active:scale-95 transition-transform hover:brightness-110">
-                <span class="material-symbols-outlined">phone_iphone</span>
+                class="btn-ghost text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 flex items-center gap-2 bg-[#1a0a2e] border border-[#221144] text-[#d7a8ff] no-underline rounded-xl active:scale-95 transition-transform hover:brightness-110">
+                <span class="material-symbols-outlined text-sm sm:text-base md:text-lg">phone_iphone</span>
                 IOS
               </a>
               
               <!-- Create Account or Account Connected Status -->
-              <button v-if="!myAccount" @click="handleCreateAccountClick" class="btn-ghost text-xl py-4 px-10 border border-primary/50 text-primary hover:bg-primary/10 transition-colors rounded-xl">
+              <button v-if="!myAccount" @click="handleCreateAccountClick" class="btn-ghost text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 border border-primary/50 text-primary hover:bg-primary/10 transition-colors rounded-xl">
                 CREATE ACCOUNT
               </button>
-              <div v-else class="flex items-center gap-2 bg-[#112415] border border-[#1b4421] text-[#7bff92] px-6 py-4 rounded-xl text-lg font-bold">
-                <span class="material-symbols-outlined">check_circle</span>
+              <div v-else class="flex items-center gap-2 bg-[#112415] border border-[#1b4421] text-[#7bff92] px-4 py-2 sm:px-6 sm:py-4 rounded-xl text-sm sm:text-lg font-bold">
+                <span class="material-symbols-outlined text-sm sm:text-base">check_circle</span>
                 ACCOUNT LINKED
               </div>
             </div>
@@ -72,7 +72,7 @@
       </section>
 
       <!-- Content Grid -->
-      <section class="px-margin-desktop py-xl max-w-7xl mx-auto w-full">
+      <section class="px-margin-mobile md:px-margin-desktop py-xl max-w-7xl mx-auto w-full">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-xl">
           <!-- Left -->
           <div class="lg:col-span-2 space-y-lg">
@@ -89,7 +89,7 @@
                     <h3 class="font-display font-bold text-xl text-white">Active Game Account</h3>
                     <p class="text-xs text-on-surface-variant flex items-center gap-1">
                       <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                      GameVault Live Synchronized Profile
+                      {{ myAccount.gameDisplayName }} Live Synchronized Profile
                     </p>
                   </div>
                 </div>
@@ -112,45 +112,47 @@
                     <p class="text-[10px] font-bold tracking-widest text-primary uppercase mb-sm">Game Credentials</p>
                     
                     <!-- Username -->
-                    <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/15">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between py-2 border-b border-outline-variant/15 gap-1 sm:gap-0">
                       <div class="flex items-center gap-xs">
                         <span class="material-symbols-outlined text-xs text-on-surface-variant">person</span>
                         <span class="text-xs text-on-surface-variant font-medium">Username:</span>
                       </div>
-                      <div class="flex items-center gap-xs">
-                        <span class="font-mono text-sm font-bold text-white pr-sm">{{ myAccount.username }}</span>
-                        <button @click="copyToClipboard(myAccount.username)" class="text-primary hover:text-white transition-colors cursor-pointer bg-transparent border-0" title="Copy Username">
+                      <div class="flex items-center gap-xs justify-between sm:justify-end">
+                        <span class="font-mono text-sm font-bold text-white pr-sm select-all">{{ myAccount.username }}</span>
+                        <button @click="copyToClipboard(myAccount.username)" class="text-primary hover:text-white transition-colors cursor-pointer bg-transparent border-0 flex items-center" title="Copy Username">
                           <span class="material-symbols-outlined text-sm">content_copy</span>
                         </button>
                       </div>
                     </div>
 
                     <!-- Password -->
-                    <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/15">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between py-2 border-b border-outline-variant/15 gap-1 sm:gap-0">
                       <div class="flex items-center gap-xs">
                         <span class="material-symbols-outlined text-xs text-on-surface-variant">vpn_key</span>
                         <span class="text-xs text-on-surface-variant font-medium">Password:</span>
                       </div>
-                      <div class="flex items-center gap-xs">
-                        <span class="font-mono text-sm font-bold text-white pr-sm">
+                      <div class="flex items-center gap-xs justify-between sm:justify-end">
+                        <span class="font-mono text-sm font-bold text-white pr-sm select-all">
                           {{ passwordVisible ? myAccount.password : '••••••••••' }}
                         </span>
-                        <button @click="passwordVisible = !passwordVisible" class="text-on-surface-variant hover:text-white transition-colors mr-sm cursor-pointer bg-transparent border-0" title="Toggle Visibility">
-                          <span class="material-symbols-outlined text-sm">{{ passwordVisible ? 'visibility_off' : 'visibility' }}</span>
-                        </button>
-                        <button @click="copyToClipboard(myAccount.password)" class="text-primary hover:text-white transition-colors cursor-pointer bg-transparent border-0" title="Copy Password">
-                          <span class="material-symbols-outlined text-sm">content_copy</span>
-                        </button>
+                        <div class="flex items-center gap-xs">
+                          <button @click="passwordVisible = !passwordVisible" class="text-on-surface-variant hover:text-white transition-colors mr-sm cursor-pointer bg-transparent border-0 flex items-center animate-fade-in" :title="passwordVisible ? 'Hide Password' : 'Show Password'">
+                            <span class="material-symbols-outlined text-sm">{{ passwordVisible ? 'visibility_off' : 'visibility' }}</span>
+                          </button>
+                          <button @click="copyToClipboard(myAccount.password)" class="text-primary hover:text-white transition-colors cursor-pointer bg-transparent border-0 flex items-center" title="Copy Password">
+                            <span class="material-symbols-outlined text-sm">content_copy</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
 
                     <!-- External Native Player ID -->
-                    <div v-if="myAccount.externalId" class="flex items-center justify-between py-1.5">
+                    <div v-if="myAccount.externalId" class="flex flex-col sm:flex-row sm:items-center justify-between py-2 gap-1 sm:gap-0">
                       <div class="flex items-center gap-xs">
                         <span class="material-symbols-outlined text-xs text-on-surface-variant">tag</span>
                         <span class="text-xs text-on-surface-variant font-medium">Player ID:</span>
                       </div>
-                      <span class="font-mono text-xs font-semibold text-[#8b9bb4]">{{ myAccount.externalId }}</span>
+                      <span class="font-mono text-xs font-semibold text-[#8b9bb4] select-all">{{ myAccount.externalId }}</span>
                     </div>
                   </div>
 
@@ -252,13 +254,13 @@
               </div>
 
               <!-- Main Card Transaction Buttons -->
-              <div class="flex gap-md pt-sm">
+              <div class="flex flex-col sm:flex-row gap-sm sm:gap-md pt-sm w-full">
                 <!-- Add Score Trigger (shows when they have > $1 in either wallet) -->
                 <button
                   v-if="canAddScoreButton"
                   @click="openAddScore"
                   :disabled="loadingSync"
-                  class="flex-1 btn-primary py-3.5 flex items-center justify-center gap-2 font-display text-base font-bold shadow-gold rounded-xl transition-all cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                  class="w-full sm:flex-1 btn-primary py-3.5 flex items-center justify-center gap-2 font-display text-base font-bold shadow-gold rounded-xl transition-all cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <span class="material-symbols-outlined">add_circle</span>
                   <span>{{ loadingSync ? 'SYNCING...' : 'ADD SCORE' }}</span>
@@ -269,8 +271,8 @@
                   @click="openWithdraw"
                   :disabled="loadingSync || !isWithdrawSatisfied"
                   :class="(isWithdrawSatisfied && !loadingSync)
-                    ? 'flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 border border-emerald-500/40 text-white shadow-emerald-glow hover:brightness-110 active:scale-95 cursor-pointer font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2' 
-                    : 'flex-1 bg-surface-container-highest border border-outline-variant/35 text-on-surface-variant/40 font-bold py-3.5 rounded-xl cursor-not-allowed opacity-40 pointer-events-none flex items-center justify-center gap-2'"
+                    ? 'w-full sm:flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 border border-emerald-500/40 text-white shadow-emerald-glow hover:brightness-110 active:scale-95 cursor-pointer font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2' 
+                    : 'w-full sm:flex-1 bg-surface-container-highest border border-outline-variant/35 text-on-surface-variant/40 font-bold py-3.5 rounded-xl cursor-not-allowed opacity-40 pointer-events-none flex items-center justify-center gap-2'"
                 >
                   <span class="material-symbols-outlined">{{ (isWithdrawSatisfied && !loadingSync) ? 'check_circle' : 'lock' }}</span>
                   <span>{{ loadingSync ? 'SYNCING...' : 'REDEEM SCORE' }}</span>
@@ -311,20 +313,20 @@
 
             <!-- Tabs: Reviews / Account Info / Transactions -->
             <div class="bg-surface-container-low rounded-xl overflow-hidden glass">
-              <div class="flex border-b border-outline-variant px-lg">
+              <div class="flex border-b border-outline-variant px-md sm:px-lg overflow-x-auto select-none no-scrollbar">
                 <button @click="activeTab = 'reviews'"
-                  class="py-lg px-md text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0"
+                  class="py-md px-sm sm:py-lg sm:px-md text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0 flex-shrink-0"
                   :class="activeTab === 'reviews' ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant hover:text-on-surface'">
                   REVIEWS
                 </button>
                 <button @click="activeTab = 'account'"
-                  class="py-lg px-md text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0"
+                  class="py-md px-sm sm:py-lg sm:px-md text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0 flex-shrink-0"
                   :class="activeTab === 'account' ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant hover:text-on-surface'">
                   ACCOUNT INFO
                 </button>
                 <button @click="activeTab = 'transactions'"
                   v-if="auth.isLoggedIn"
-                  class="py-lg px-md text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0"
+                  class="py-md px-sm sm:py-lg sm:px-md text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0 flex-shrink-0"
                   :class="activeTab === 'transactions' ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant hover:text-on-surface'">
                   TX HISTORY
                 </button>
@@ -334,11 +336,11 @@
                   <div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center flex-shrink-0">
                     <span class="material-symbols-outlined text-on-secondary-container">person</span>
                   </div>
-                  <div class="flex-grow">
-                    <div class="flex justify-between items-center mb-1">
-                      <span class="font-bold text-on-surface">{{ r.name }}</span>
-                      <div class="flex text-primary">
-                        <span v-for="i in 5" :key="i" class="material-symbols-outlined text-sm"
+                  <div class="flex-grow min-w-0">
+                    <div class="flex justify-between items-center mb-1 gap-sm">
+                      <span class="font-bold text-on-surface text-xs sm:text-sm truncate pr-xs" :title="r.name">{{ r.name }}</span>
+                      <div class="flex text-primary flex-shrink-0">
+                        <span v-for="i in 5" :key="i" class="material-symbols-outlined text-[10px] sm:text-sm"
                           :style="`font-variation-settings:'FILL' ${i <= r.stars ? 1 : 0}`">star</span>
                       </div>
                     </div>
@@ -349,14 +351,14 @@
               <div v-else-if="activeTab === 'account'" class="p-lg">
                 <div v-if="myAccount" class="p-lg bg-surface-container/50 rounded-lg border border-outline-variant/30">
                   <h4 class="font-display font-semibold text-xl text-white mb-md">Your Account Credentials</h4>
-                  <div class="grid grid-cols-2 gap-md">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-sm sm:gap-md">
                     <div class="p-md bg-background rounded-lg border border-outline-variant">
                       <p class="text-xs text-on-surface-variant mb-1">USERNAME</p>
-                      <p class="font-bold text-white">{{ myAccount.username }}</p>
+                      <p class="font-bold text-white select-all">{{ myAccount.username }}</p>
                     </div>
                     <div class="p-md bg-background rounded-lg border border-outline-variant">
                       <p class="text-xs text-on-surface-variant mb-1">PASSWORD (PLAIN TEXT)</p>
-                      <p class="font-bold text-primary">{{ myAccount.password }}</p>
+                      <p class="font-bold text-primary select-all">{{ myAccount.password }}</p>
                     </div>
                   </div>
                 </div>

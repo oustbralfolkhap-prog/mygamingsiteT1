@@ -1,10 +1,16 @@
 <template>
   <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-outline-variant shadow-md">
-    <div class="flex justify-between items-center px-gutter py-md">
+    <div class="flex justify-between items-center px-sm py-sm md:px-gutter md:py-md">
       <!-- Logo -->
-      <div class="flex items-center gap-xl">
-        <router-link to="/" class="font-display font-bold text-2xl text-primary tracking-tight cursor-pointer">
-          Uptown Slots
+      <div class="flex items-center gap-xs sm:gap-sm md:gap-xl">
+        <!-- Mobile Hamburger -->
+        <button @click="ui.toggleSidebar()" class="md:hidden p-1 text-on-surface-variant hover:text-primary transition-colors cursor-pointer mr-xs flex items-center justify-center">
+          <span class="material-symbols-outlined text-2xl">menu</span>
+        </button>
+
+        <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer flex flex-col sm:flex-row sm:items-baseline leading-none sm:gap-1">
+          <span class="text-base sm:text-2xl leading-none">Uptown</span>
+          <span class="text-[10px] sm:text-2xl font-bold text-secondary uppercase sm:normal-case tracking-wider sm:tracking-tight mt-[3px] sm:mt-0 leading-none">Slots</span>
         </router-link>
         <!-- Desktop Nav -->
         <nav class="hidden md:flex gap-lg">
@@ -19,7 +25,7 @@
       </div>
 
       <!-- Right Side -->
-      <div class="flex items-center gap-md">
+      <div class="flex items-center gap-xs sm:gap-md">
         <!-- System Status Indicator -->
         <div class="hidden sm:flex items-center gap-xs bg-surface-container-highest px-sm py-xs rounded-lg border border-outline-variant">
           <span class="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></span>
@@ -28,15 +34,15 @@
 
         <template v-if="auth.isLoggedIn">
           <!-- Administrator Role Badge -->
-          <span class="text-xs px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/20 font-bold uppercase">
+          <span class="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/20 font-bold uppercase">
             {{ auth.user?.role }}
           </span>
 
           <!-- Profile -->
-          <div class="flex items-center gap-sm ml-sm">
+          <div class="flex items-center gap-xs sm:gap-sm ml-xs sm:ml-sm flex-shrink-0">
             <img :src="auth.user?.avatar || '/default-avatar.png'"
               :alt="auth.user?.name"
-              class="w-9 h-9 rounded-full border-2 border-primary object-cover cursor-pointer" />
+              class="w-7 h-7 sm:w-9 sm:h-9 rounded-full border-2 border-primary object-cover cursor-pointer" />
             <div class="hidden lg:flex flex-col justify-center leading-none">
               <span class="text-sm font-bold text-on-surface">{{ auth.user?.name }}</span>
               <span class="text-xs text-on-surface-variant mt-0.5">{{ auth.user?.email }}</span>
@@ -50,8 +56,10 @@
 
 <script setup>
 import { useAuthStore } from '@/store/auth'
+import { useUiStore } from '@/store/ui'
 
 const auth = useAuthStore()
+const ui   = useUiStore()
 
 const navLinks = [
   { to: '/',             label: 'Dashboard' },

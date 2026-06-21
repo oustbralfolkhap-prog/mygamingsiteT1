@@ -1,37 +1,38 @@
 <template>
   <header class="fixed top-0 w-full md:left-64 md:w-[calc(100%-16rem)] z-40 bg-background/80 backdrop-blur-xl border-b border-outline-variant shadow-md">
-    <div class="flex justify-between items-center px-gutter py-md">
+      <div class="flex justify-between items-center px-sm py-sm md:px-gutter md:py-md">
       <!-- Logo & Mobile Drawer Trigger -->
-      <div class="flex items-center gap-sm">
+      <div class="flex items-center gap-xs sm:gap-sm">
         <!-- Mobile Hamburger -->
         <button @click="ui.toggleSidebar()" class="md:hidden p-1 text-on-surface-variant hover:text-primary transition-colors cursor-pointer mr-xs flex items-center justify-center">
           <span class="material-symbols-outlined text-2xl">menu</span>
         </button>
         
-        <router-link to="/" class="font-display font-bold text-2xl text-primary tracking-tight cursor-pointer md:hidden block">
-          Uptown Slots
+        <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer md:hidden flex flex-col sm:flex-row sm:items-baseline leading-none sm:gap-1">
+          <span class="text-base sm:text-2xl leading-none">Uptown</span>
+          <span class="text-[10px] sm:text-2xl font-bold text-secondary uppercase sm:normal-case tracking-wider sm:tracking-tight mt-[3px] sm:mt-0 leading-none">Slots</span>
         </router-link>
       </div>
 
       <!-- Right Side -->
-      <div class="flex items-center gap-md">
+      <div class="flex items-center gap-xs sm:gap-md">
         <template v-if="auth.isLoggedIn">
           <!-- Balances (Deposit Cash and Freeplay Promo credit) -->
-          <div class="flex items-center gap-md">
+          <div class="flex items-center gap-xs sm:gap-md">
             <!-- Deposit Cash Wallet -->
-            <div class="flex items-center gap-sm bg-[#1f1b13] px-md py-2 rounded-xl border border-primary/25 shadow-gold-sm hover:scale-102 transition-transform duration-300">
-              <span class="material-symbols-outlined text-primary text-base" style="font-variation-settings:'FILL' 1">payments</span>
+            <div class="flex items-center gap-xs bg-[#1f1b13] px-2 py-1 sm:px-md sm:py-2 rounded-lg sm:rounded-xl border border-primary/25 shadow-gold-sm hover:scale-102 transition-transform duration-300">
+              <span class="material-symbols-outlined text-primary text-xs sm:text-base" style="font-variation-settings:'FILL' 1">payments</span>
               <div class="flex flex-col leading-none">
-                <span class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Deposit</span>
-                <span class="text-sm font-black text-primary">${{ formatBalance(auth.user?.depositBalance) }}</span>
+                <span class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5 hidden sm:block">Deposit</span>
+                <span class="text-xs sm:text-sm font-black text-primary">${{ formatBalance(auth.user?.depositBalance) }}</span>
               </div>
             </div>
             <!-- Freeplay Wallet -->
-            <div class="flex items-center gap-sm bg-[#190a2e] px-md py-2 rounded-xl border border-secondary/25 shadow-purple hover:scale-102 transition-transform duration-300">
-              <span class="material-symbols-outlined text-secondary text-base" style="font-variation-settings:'FILL' 1">stars</span>
+            <div class="flex items-center gap-xs bg-[#190a2e] px-2 py-1 sm:px-md sm:py-2 rounded-lg sm:rounded-xl border border-secondary/25 shadow-purple hover:scale-102 transition-transform duration-300">
+              <span class="material-symbols-outlined text-secondary text-xs sm:text-base" style="font-variation-settings:'FILL' 1">stars</span>
               <div class="flex flex-col leading-none">
-                <span class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Freeplay</span>
-                <span class="text-sm font-black text-secondary">${{ formatBalance(auth.user?.freeplayBalance) }}</span>
+                <span class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5 hidden sm:block">Freeplay</span>
+                <span class="text-xs sm:text-sm font-black text-secondary">${{ formatBalance(auth.user?.freeplayBalance) }}</span>
               </div>
             </div>
           </div>
@@ -43,22 +44,22 @@
           </router-link>
 
           <!-- Notifications -->
-          <button class="relative p-1 cursor-pointer">
+          <button class="relative p-1 cursor-pointer hidden sm:block">
             <span class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors">notifications</span>
           </button>
 
           <!-- Logout Button -->
-          <button @click="handleLogout" class="relative p-1 cursor-pointer animate-fade-in" title="Log Out">
+          <button @click="handleLogout" class="relative p-1 cursor-pointer animate-fade-in hidden sm:block" title="Log Out">
             <span class="material-symbols-outlined text-on-surface-variant hover:text-error transition-colors">logout</span>
           </button>
 
           <!-- Avatar (Clickable to open profile edit modal) -->
-          <div @click="openProfileModal" class="relative group cursor-pointer active:scale-95 transition-transform" title="Edit Profile">
+          <div @click="openProfileModal" class="relative group cursor-pointer active:scale-95 transition-transform flex-shrink-0" title="Edit Profile">
             <img :src="auth.user?.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown'"
               :alt="auth.user?.name"
-              class="w-9 h-9 rounded-full border-2 border-primary object-cover group-hover:border-secondary transition-all" />
-            <div class="absolute -bottom-1 -right-1 bg-primary text-on-primary w-4 h-4 rounded-full flex items-center justify-center border border-background shadow-md">
-              <span class="material-symbols-outlined text-[10px] font-bold">edit</span>
+              class="w-7 h-7 sm:w-9 sm:h-9 rounded-full border-2 border-primary object-cover group-hover:border-secondary transition-all" />
+            <div class="absolute -bottom-1 -right-1 bg-primary text-on-primary w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full flex items-center justify-center border border-background shadow-md">
+              <span class="material-symbols-outlined text-[8px] sm:text-[10px] font-bold">edit</span>
             </div>
           </div>
         </template>

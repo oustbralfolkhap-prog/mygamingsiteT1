@@ -35,9 +35,9 @@
             <span class="material-symbols-outlined text-on-primary text-4xl" style="font-variation-settings:'FILL' 1">workspace_premium</span>
           </div>
           <h3 class="font-display font-bold text-2xl text-primary uppercase">{{ auth.user?.vipTier?.replace('_',' ') }}</h3>
-          <p class="text-sm text-on-surface-variant mt-1">{{ 3450 }} points to next tier</p>
+          <p class="text-sm text-on-surface-variant mt-1">{{ vipProgress.pointsLabel }}</p>
           <div class="w-full bg-surface-container-highest h-2 rounded-full mt-lg border border-outline-variant overflow-hidden">
-            <div class="bg-primary h-full w-2/3 shadow-gold"></div>
+            <div class="bg-primary h-full shadow-gold" :style="`width: ${vipProgress.percent}%`"></div>
           </div>
         </div>
       </div>
@@ -58,7 +58,13 @@
             <div v-for="acc in gameAccounts" :key="acc._id"
               class="glass rounded-xl overflow-hidden group cursor-pointer"
               @click="$router.push('/account')">
-              <div class="h-24 relative bg-gradient-to-br from-surface-container to-[#1a0a2e]">
+              <!-- Game Graphic Header -->
+              <div v-if="getGameLogo(acc.gameName)" class="h-24 relative overflow-hidden bg-[#171324] flex items-center justify-center p-1.5">
+                <img :src="getGameLogo(acc.gameName)" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
+                <img :src="getGameLogo(acc.gameName)" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
+                <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
+              </div>
+              <div v-else class="h-24 relative bg-gradient-to-br from-surface-container to-[#1a0a2e]">
                 <div class="absolute inset-0 flex items-center justify-center">
                   <span class="material-symbols-outlined text-primary text-5xl opacity-40">casino</span>
                 </div>
@@ -108,7 +114,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
@@ -140,4 +146,46 @@ function fmtMoney(v = 0) {
 function formatDate(d) {
   return new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
+
+const gamesWithLogos = [
+  'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room', 
+  'fire_kirin', 'cash_machine', 'panda_masters', 'vblink', 
+  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame'
+]
+
+function getGameLogo(gameName) {
+  if (gamesWithLogos.includes(gameName)) {
+    return `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/game_logos/${gameName}.png`
+  }
+  return ''
+}
+
+const vipProgress = computed(() => {
+  const points = auth.user?.vipPoints || 0
+  const tier = auth.user?.vipTier || 'bronze'
+  
+  const tiers = {
+    bronze: { limit: 1000, next: 'silver' },
+    silver: { limit: 5000, next: 'gold' },
+    gold: { limit: 15000, next: 'platinum' },
+    platinum: { limit: 50000, next: 'diamond' },
+    diamond: { limit: 150000, next: 'black_diamond' },
+    black_diamond: { limit: Infinity, next: null }
+  }
+  
+  const currentTier = tiers[tier] || tiers.bronze
+  if (currentTier.limit === Infinity) {
+    return {
+      pointsLabel: 'Maximum VIP Level Reached',
+      percent: 100
+    }
+  }
+  
+  const remaining = currentTier.limit - points
+  const percent = Math.min(100, Math.max(0, (points / currentTier.limit) * 100))
+  return {
+    pointsLabel: `${remaining.toLocaleString()} points to next tier`,
+    percent
+  }
+})
 </script>

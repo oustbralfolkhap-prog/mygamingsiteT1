@@ -2,11 +2,11 @@
   <AppLayout>
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-md mb-xl">
       <div>
-        <h1 class="font-display font-bold text-5xl text-on-surface">Role Management</h1>
-        <p class="text-on-surface-variant text-lg mt-1">Define administrative access levels and manage user permissions.</p>
+        <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Role Management</h1>
+        <p class="text-on-surface-variant text-base md:text-lg mt-1">Define administrative access levels and manage user permissions.</p>
       </div>
       <button @click="showCreateModal = true"
-        class="btn-primary flex items-center gap-sm">
+        class="btn-primary flex items-center gap-sm flex-shrink-0">
         <span class="material-symbols-outlined">person_add</span>
         <span class="text-sm uppercase tracking-wider">CREATE USER</span>
       </button>

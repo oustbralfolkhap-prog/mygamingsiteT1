@@ -1,9 +1,9 @@
 <template>
-  <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+  <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end max-w-[calc(100vw-2rem)] sm:max-w-none">
     <!-- Mini Chat Panel -->
     <Transition name="slide-up">
       <div v-if="open"
-        class="w-80 sm:w-96 h-[500px] mb-md glass-purple rounded-2xl overflow-hidden shadow-2xl border border-primary/20 flex flex-col">
+        class="w-[calc(100vw-2rem)] sm:w-96 h-[480px] sm:h-[500px] max-h-[80vh] mb-md glass-purple rounded-2xl overflow-hidden shadow-2xl border border-primary/20 flex flex-col">
         <!-- Header -->
         <div class="p-md bg-surface-container border-b border-outline-variant flex items-center justify-between">
           <div class="flex items-center gap-sm">

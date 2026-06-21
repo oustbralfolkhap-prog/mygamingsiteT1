@@ -1,12 +1,12 @@
 <template>
   <AppLayout>
-    <div class="mb-xl flex justify-between items-end">
+    <div class="mb-xl flex flex-col sm:flex-row justify-between items-start sm:items-end gap-md mb-xl">
       <div>
-        <h1 class="font-display font-bold text-5xl text-on-surface">Payment Queue</h1>
-        <p class="text-on-surface-variant text-lg mt-1">Review, verify and process all player deposit confirmations.</p>
+        <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Payment Queue</h1>
+        <p class="text-on-surface-variant text-base md:text-lg mt-1">Review, verify and process all player deposit confirmations.</p>
       </div>
       <!-- Configure Gateway Button -->
-      <button @click="openGatewayModal" class="btn-secondary px-lg py-md flex items-center justify-center gap-2 cursor-pointer shadow-purple">
+      <button @click="openGatewayModal" class="btn-secondary px-lg py-md flex items-center justify-center gap-2 cursor-pointer shadow-purple flex-shrink-0">
         <span class="material-symbols-outlined text-sm">settings</span>
         <span>CONFIGURE GATEWAYS</span>
       </button>
@@ -36,24 +36,24 @@
           <div class="divide-y divide-outline-variant/20">
             <div v-for="p in filteredPayments" :key="p.id"
               @click="selectPayment(p)"
-              class="p-md flex items-center justify-between cursor-pointer transition-all border-b border-outline-variant/10"
+              class="p-md flex items-center justify-between gap-sm cursor-pointer transition-all border-b border-outline-variant/10 min-w-0"
               :class="selectedPayment?.id === p.id ? 'bg-primary/5 border-l-2 border-primary' : 'hover:bg-surface-variant/20'">
-              <div class="flex items-center gap-md">
-                <div class="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center">
+              <div class="flex items-center gap-md min-w-0">
+                <div class="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center flex-shrink-0">
                   <span class="material-symbols-outlined text-primary text-sm">person</span>
                 </div>
-                <div>
+                <div class="min-w-0">
                   <div class="flex items-center gap-sm">
-                    <p class="font-bold text-on-surface">{{ p.user }}</p>
+                    <p class="font-bold text-on-surface truncate">{{ p.user }}</p>
                     <span v-if="p.priority === 'urgent'"
-                      class="px-1.5 py-0.5 rounded text-xs font-bold bg-error/10 text-error border border-error/20">URGENT</span>
+                      class="px-1.5 py-0.5 rounded text-xs font-bold bg-error/10 text-error border border-error/20 flex-shrink-0">URGENT</span>
                   </div>
-                  <p class="text-xs text-on-surface-variant">{{ p.method }} · {{ p.time }}</p>
+                  <p class="text-xs text-on-surface-variant truncate">{{ p.method }} · {{ p.time }}</p>
                 </div>
               </div>
-              <div class="text-right">
+              <div class="text-right flex-shrink-0">
                 <p class="font-bold text-primary">${{ p.amount }}</p>
-                <span class="text-xs px-2 py-0.5 rounded-full font-bold uppercase"
+                <span class="text-xs px-2 py-0.5 rounded-full font-bold uppercase inline-block mt-0.5"
                   :class="{
                     'bg-on-surface-variant/10 text-on-surface-variant': p.status === 'pending',
                     'bg-primary/10 text-primary': p.status === 'approved',
@@ -134,10 +134,10 @@
               </div>
 
               <!-- Details Grid -->
-              <div class="grid grid-cols-2 gap-md">
-                <div v-for="d in paymentDetails" :key="d.label" class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20">
-                  <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs">{{ d.label }}</p>
-                  <p class="font-bold text-sm" :class="d.color || 'text-on-surface'">{{ d.value }}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                <div v-for="d in paymentDetails" :key="d.label" class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
+                  <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">{{ d.label }}</p>
+                  <p class="font-bold text-sm truncate" :class="d.color || 'text-on-surface'" :title="d.value">{{ d.value }}</p>
                 </div>
               </div>
 

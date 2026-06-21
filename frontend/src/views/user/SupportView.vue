@@ -2,7 +2,7 @@
   <AppLayout>
     <div class="flex h-[calc(100vh-140px)] overflow-hidden rounded-2xl glass border border-outline-variant">
       <!-- Left Sidebar: VIP Concierge Info -->
-      <div class="w-80 flex-shrink-0 border-r border-outline-variant flex flex-col bg-surface-container p-lg gap-lg">
+      <div class="hidden md:flex w-80 flex-shrink-0 border-r border-outline-variant flex-col bg-surface-container p-lg gap-lg">
         <div class="text-center pb-md border-b border-outline-variant/30">
           <div class="w-20 h-20 rounded-full bg-secondary-container mx-auto flex items-center justify-center mb-md border-2 border-primary shadow-purple">
             <span class="material-symbols-outlined text-on-secondary-container text-4xl" style="font-variation-settings:'FILL' 1">support_agent</span>
@@ -48,7 +48,12 @@
       </div>
 
       <!-- Right Chat Panel -->
-      <div class="flex-grow flex flex-col bg-background/20">
+      <div class="flex-grow flex flex-col bg-background/20 min-w-0">
+        <!-- Mobile Case ID Header -->
+        <div v-if="activeThread" class="md:hidden flex items-center justify-between px-md py-sm bg-surface-container-high border-b border-outline-variant gap-sm">
+          <span class="text-xs font-bold text-on-surface-variant font-mono truncate">Case ID: {{ activeThread.caseNumber }}</span>
+          <span class="text-xs font-bold text-primary uppercase tracking-wider flex-shrink-0">{{ activeThread.status }}</span>
+        </div>
         <!-- Message list -->
         <div ref="chatEl" class="flex-grow overflow-y-auto p-lg space-y-md bg-background/20" style="scrollbar-width: thin;">
           <template v-if="selectedMessages.length > 0">
@@ -120,8 +125,8 @@
         </div>
 
         <!-- Message Input box -->
-        <div class="p-lg border-t border-outline-variant bg-surface-container">
-          <div class="flex gap-md items-end bg-surface-container-low rounded-2xl border border-outline-variant/60 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 transition-all p-sm pl-md">
+        <div class="p-md sm:p-lg border-t border-outline-variant bg-surface-container">
+          <div class="flex gap-sm sm:gap-md items-end bg-surface-container-low rounded-2xl border border-outline-variant/60 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 transition-all p-sm pl-md">
             <button @click="triggerFileInput" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center pb-1">
               <span class="material-symbols-outlined">image</span>
             </button>

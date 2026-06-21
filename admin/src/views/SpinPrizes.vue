@@ -3,12 +3,12 @@
     <!-- Page Header -->
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-md mb-xl">
       <div>
-        <h1 class="font-display font-bold text-5xl text-on-surface">Spin Wheel Prizes</h1>
-        <p class="text-on-surface-variant text-lg mt-1">
+        <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Spin Wheel Prizes</h1>
+        <p class="text-on-surface-variant text-base md:text-lg mt-1">
           Configure dynamic prizes, values, probability distributions, and wedge colors for the VIP daily spin wheel.
         </p>
       </div>
-      <button @click="openAddModal" class="btn-primary flex items-center gap-sm">
+      <button @click="openAddModal" class="btn-primary flex items-center gap-sm flex-shrink-0">
         <span class="material-symbols-outlined">add_circle</span>
         <span class="text-sm uppercase tracking-wider">ADD NEW PRIZE</span>
       </button>
