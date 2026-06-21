@@ -133,8 +133,8 @@ router.post('/register', async (req, res) => {
     const otp = user.generateEmailOtp();
     await user.save();
 
-    // Send/Print OTP
-    await sendOtpEmail(user.email, otp);
+    // Send/Print OTP (Asynchronously in background to avoid blocking the HTTP response)
+    sendOtpEmail(user.email, otp);
 
     await AuditLog.create({
       actorId: user._id,
@@ -240,8 +240,8 @@ router.post('/resend-otp', async (req, res) => {
     const otp = user.generateEmailOtp();
     await user.save();
 
-    // Send/Print OTP
-    await sendOtpEmail(user.email, otp);
+    // Send/Print OTP (Asynchronously in background to avoid blocking the HTTP response)
+    sendOtpEmail(user.email, otp);
 
     res.json({ success: true, message: 'A new verification code has been sent.' });
   } catch (error) {
@@ -277,7 +277,9 @@ router.post('/login', async (req, res) => {
     if (!user.isEmailVerified) {
       const otp = user.generateEmailOtp();
       await user.save();
-      await sendOtpEmail(user.email, otp);
+      
+      // Send/Print OTP (Asynchronously in background to avoid blocking the HTTP response)
+      sendOtpEmail(user.email, otp);
 
       return res.status(200).json({
         success: false,
