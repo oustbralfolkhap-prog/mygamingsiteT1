@@ -10,16 +10,17 @@
     ]"
     class="fixed left-0 top-0 h-full w-64 z-[60] md:z-40 bg-surface-container shadow-xl flex flex-col p-lg transition-transform duration-300 ease-in-out">
     <!-- Branding -->
-    <div class="mb-xl pt-4 flex justify-between items-start">
-      <div>
-        <router-link to="/" @click="ui.closeSidebar()" class="font-display font-bold text-2xl text-primary leading-none block">
-          Uptown Slots
-        </router-link>
-        <p class="text-xs text-on-surface-variant mt-1 uppercase tracking-widest">Admin Command Center</p>
-      </div>
+    <div class="mb-xl pt-2 flex justify-between items-start">
+      <router-link to="/" @click="ui.closeSidebar()" class="flex items-center gap-sm no-underline group">
+        <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-12 w-12 object-contain group-hover:scale-105 transition-transform duration-300" />
+        <div>
+          <span class="font-display font-bold text-xl text-primary leading-none block">Uptown Slots</span>
+          <p class="text-[9px] text-on-surface-variant mt-1 uppercase tracking-widest leading-none">Admin Command Center</p>
+        </div>
+      </router-link>
       
       <!-- Mobile Close Button -->
-      <button @click="ui.closeSidebar()" class="md:hidden p-1 text-on-surface-variant hover:text-error transition-colors cursor-pointer flex items-center justify-center">
+      <button @click="ui.closeSidebar()" class="md:hidden p-1 text-on-surface-variant hover:text-error transition-colors cursor-pointer flex items-center justify-center mt-1">
         <span class="material-symbols-outlined text-2xl">close</span>
       </button>
     </div>

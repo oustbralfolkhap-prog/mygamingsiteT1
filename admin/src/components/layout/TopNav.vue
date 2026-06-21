@@ -8,9 +8,12 @@
           <span class="material-symbols-outlined text-2xl">menu</span>
         </button>
 
-        <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer flex flex-col sm:flex-row sm:items-baseline leading-none sm:gap-1">
-          <span class="text-base sm:text-2xl leading-none">Uptown</span>
-          <span class="text-[10px] sm:text-2xl font-bold text-secondary uppercase sm:normal-case tracking-wider sm:tracking-tight mt-[3px] sm:mt-0 leading-none">Slots</span>
+        <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer flex items-center gap-xs no-underline">
+          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-9 w-9 object-contain" />
+          <div class="flex flex-col leading-none">
+            <span class="text-sm font-bold text-primary">Uptown</span>
+            <span class="text-[9px] font-bold text-secondary uppercase tracking-wider mt-0.5">Slots</span>
+          </div>
         </router-link>
         <!-- Desktop Nav -->
         <nav class="hidden md:flex gap-lg">

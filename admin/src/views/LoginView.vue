@@ -14,8 +14,8 @@
       <div class="glass-gold rounded-xl overflow-hidden shadow-gold">
         <!-- Logo and Heading -->
         <div class="p-lg text-center border-b border-outline-variant/30">
-          <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-surface-container-high border border-primary/20 mb-md shadow-gold-sm">
-            <span class="material-symbols-outlined text-primary text-3xl" style="font-variation-settings: 'FILL' 1">shield_person</span>
+          <div class="inline-flex items-center justify-center w-20 h-20 mb-md">
+            <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="w-full h-full object-contain" />
           </div>
           <h1 class="font-display font-bold text-4xl tracking-tight text-primary mb-xs">
             UPTOWN SLOTS
