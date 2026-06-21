@@ -469,7 +469,7 @@ async function resendOtp() {
 }
 
 function startResendCooldown() {
-  resendCooldown.value = 60
+  resendCooldown.value = 30
   if (resendTimer.value) clearInterval(resendTimer.value)
   resendTimer.value = setInterval(() => {
     if (resendCooldown.value > 0) {
