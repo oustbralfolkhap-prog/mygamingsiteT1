@@ -55,8 +55,8 @@
             <!-- Chime Card -->
             <div @click="openDepositModal('chime')"
               class="glass border border-primary/20 hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-[#112419] border border-green-500/20 flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
-                <span class="material-symbols-outlined text-green-400 text-3xl">payments</span>
+              <div class="w-16 h-16 rounded-full bg-[#112419] border border-green-500/20 flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300 p-3">
+                <img :src="chimeLogoUrl" alt="Chime Logo" class="w-full h-full object-contain" />
               </div>
               <h4 class="font-display font-bold text-lg text-on-surface">Deposit via Chime</h4>
               <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant manual credit using secure Chime tags and QR transfers.</p>
@@ -69,8 +69,8 @@
             <!-- PayPal Card -->
             <div @click="openDepositModal('paypal')"
               class="glass border border-secondary/20 hover:border-secondary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-purple group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-[#0a152e] border border-blue-500/20 flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
-                <span class="material-symbols-outlined text-blue-400 text-3xl">credit_card</span>
+              <div class="w-16 h-16 rounded-full bg-[#0a152e] border border-blue-500/20 flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300 p-3">
+                <img :src="paypalLogoUrl" alt="PayPal Logo" class="w-full h-full object-contain" />
               </div>
               <h4 class="font-display font-bold text-lg text-on-surface">Deposit via PayPal</h4>
               <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Fast manual credit via PayPal tags and secure link transfers.</p>
@@ -91,12 +91,9 @@
               @click="openWithdrawModal(method.type)"
               class="glass border rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-lg group active:scale-98"
               :class="method.type === 'chime' ? 'border-green-500/20 hover:border-green-500/50 hover:shadow-green-500/15' : 'border-blue-500/20 hover:border-blue-500/50 hover:shadow-blue-500/15'">
-              <div class="w-16 h-16 rounded-full flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300"
+              <div class="w-16 h-16 rounded-full flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300 p-3"
                 :class="method.type === 'chime' ? 'bg-[#112419] border border-green-500/20' : 'bg-[#0a152e] border border-blue-500/20'">
-                <span class="material-symbols-outlined text-3xl"
-                  :class="method.type === 'chime' ? 'text-green-400' : 'text-blue-400'">
-                  {{ method.type === 'chime' ? 'payments' : 'credit_card' }}
-                </span>
+                <img :src="method.type === 'chime' ? chimeLogoUrl : paypalLogoUrl" :alt="method.name" class="w-full h-full object-contain" />
               </div>
               <h4 class="font-display font-bold text-lg text-on-surface capitalize">Payout to {{ method.name }}</h4>
               <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">
@@ -189,7 +186,7 @@
             <!-- Modal Header -->
             <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
               <h3 class="font-display font-semibold text-xl text-primary flex items-center gap-sm capitalize">
-                <span class="material-symbols-outlined">{{ depositMethod === 'chime' ? 'payments' : 'credit_card' }}</span>
+                <img :src="depositMethod === 'chime' ? chimeLogoUrl : paypalLogoUrl" :alt="depositMethod" class="w-6 h-6 object-contain shrink-0" />
                 Deposit via {{ depositMethod }}
               </h3>
               <button @click="closeDepositModal" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
@@ -324,7 +321,7 @@
             <!-- Modal Header -->
             <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
               <h3 class="font-display font-semibold text-xl text-secondary flex items-center gap-sm capitalize">
-                <span class="material-symbols-outlined">{{ withdrawMethod === 'chime' ? 'payments' : 'credit_card' }}</span>
+                <img :src="withdrawMethod === 'chime' ? chimeLogoUrl : paypalLogoUrl" :alt="withdrawMethod" class="w-6 h-6 object-contain shrink-0" />
                 Withdraw to {{ withdrawMethod }}
               </h3>
               <button @click="closeWithdrawModal" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
@@ -428,6 +425,8 @@ import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
+import chimeLogoUrl from '@/assets/chime.svg'
+import paypalLogoUrl from '@/assets/paypal.svg'
 
 const auth               = useAuthStore()
 const ui                 = useUiStore()
