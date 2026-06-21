@@ -14,6 +14,51 @@ const generateToken = (userId) => {
   });
 };
 
+// SMTP Connection Test Route
+router.get('/test-smtp', async (req, res) => {
+  try {
+    const nodemailer = require('nodemailer');
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT || '587'),
+      secure: process.env.SMTP_PORT === '465',
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
+      }
+    });
+
+    console.log("ℹ️ [DIAGNOSTICS] Testing SMTP connection with host:", process.env.SMTP_HOST, "port:", process.env.SMTP_PORT);
+    await transporter.verify();
+    
+    return res.json({
+      success: true,
+      message: "SMTP connection verified successfully on live!",
+      config: {
+        host: process.env.SMTP_HOST,
+        port: process.env.SMTP_PORT,
+        user: process.env.SMTP_USER,
+        hasPass: !!process.env.SMTP_PASS,
+        from: process.env.SMTP_FROM
+      }
+    });
+  } catch (error) {
+    console.error("❌ [DIAGNOSTICS] SMTP test failed:", error);
+    return res.status(500).json({
+      success: false,
+      message: "SMTP verification failed on live server.",
+      error: error.message,
+      config: {
+        host: process.env.SMTP_HOST,
+        port: process.env.SMTP_PORT,
+        user: process.env.SMTP_USER,
+        hasPass: !!process.env.SMTP_PASS,
+        from: process.env.SMTP_FROM
+      }
+    });
+  }
+});
+
 // ─── Register with Email & Password ──────────────────────────────────────────
 router.post('/register', async (req, res) => {
   try {
