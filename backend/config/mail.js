@@ -1,16 +1,31 @@
-const nodemailer = require('nodemailer');
+const axios = require('axios');
 require('dotenv').config();
 
-function createTransporter() {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: parseInt(process.env.SMTP_PORT || '587'),
-    secure: process.env.SMTP_PORT === '465',
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS
-    }
-  });
+async function sendMailUsingHttpApi(mailOptions) {
+  if (!process.env.SMTP_PASS) {
+    console.log(`ℹ️ [MAIL SERVICE] SMTP_PASS not set. Skipping real email delivery.`);
+    return;
+  }
+
+  const fromAddress = process.env.SMTP_FROM || '"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>';
+
+  try {
+    const response = await axios.post('https://api.resend.com/emails', {
+      from: fromAddress,
+      to: [mailOptions.to],
+      subject: mailOptions.subject,
+      html: mailOptions.html
+    }, {
+      headers: {
+        'Authorization': `Bearer ${process.env.SMTP_PASS}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    return response.data;
+  } catch (error) {
+    const errorData = error.response?.data || error.message;
+    throw new Error(typeof errorData === 'object' ? JSON.stringify(errorData) : errorData);
+  }
 }
 
 async function sendOtpEmail(email, otp) {
@@ -19,15 +34,14 @@ async function sendOtpEmail(email, otp) {
   console.log(`👑 [OTP SERVICE] VERIFICATION CODE FOR ${email.toUpperCase()}: ${otp}`);
   console.log('==================================================\n');
 
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    console.log('ℹ️ [OTP SERVICE] SMTP credentials not set in .env. Skipping real email delivery.');
+  if (!process.env.SMTP_PASS) {
+    console.log('ℹ️ [OTP SERVICE] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
-    const transporter = createTransporter();
     const mailOptions = {
-      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <${process.env.SMTP_USER}>`,
+      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>`,
       to: email,
       subject: `👑 Verify Your Uptown Slots VIP Account — Code: ${otp}`,
       html: `
@@ -49,23 +63,22 @@ async function sendOtpEmail(email, otp) {
       `
     };
 
-    await transporter.sendMail(mailOptions);
+    await sendMailUsingHttpApi(mailOptions);
     console.log(`✉️ [OTP SERVICE] Real verification email successfully sent to ${email}`);
   } catch (error) {
-    console.error('❌ [OTP SERVICE] SMTP email delivery failed:', error.message);
+    console.error('❌ [OTP SERVICE] Email API delivery failed:', error.message);
   }
 }
 
 async function sendWelcomeEmail(email, name) {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    console.log('ℹ️ [WELCOME EMAIL] SMTP credentials not set in .env. Skipping real email delivery.');
+  if (!process.env.SMTP_PASS) {
+    console.log('ℹ️ [WELCOME EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
-    const transporter = createTransporter();
     const mailOptions = {
-      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <${process.env.SMTP_USER}>`,
+      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>`,
       to: email,
       subject: `👑 Welcome to Uptown Slots VIP — Your Elite Access is Ready!`,
       html: `
@@ -146,10 +159,10 @@ async function sendWelcomeEmail(email, name) {
       `
     };
 
-    await transporter.sendMail(mailOptions);
+    await sendMailUsingHttpApi(mailOptions);
     console.log(`✉️ [WELCOME EMAIL] Welcome email successfully sent to ${email}`);
   } catch (error) {
-    console.error('❌ [WELCOME EMAIL] SMTP welcome email delivery failed:', error.message);
+    console.error('❌ [WELCOME EMAIL] Email API welcome email delivery failed:', error.message);
   }
 }
 

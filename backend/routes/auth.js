@@ -14,46 +14,44 @@ const generateToken = (userId) => {
   });
 };
 
-// SMTP Connection Test Route
+// SMTP/API Connection Test Route
 router.get('/test-smtp', async (req, res) => {
   try {
-    const nodemailer = require('nodemailer');
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: parseInt(process.env.SMTP_PORT || '587'),
-      secure: process.env.SMTP_PORT === '465',
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
+    const axios = require('axios');
+    const fromAddress = process.env.SMTP_FROM || '"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>';
+    
+    console.log("ℹ️ [DIAGNOSTICS] Testing Resend HTTP API connection with API Key...");
+    
+    const response = await axios.post('https://api.resend.com/emails', {
+      from: fromAddress,
+      to: ['superadmin@uptownslots.com'],
+      subject: 'Diagnostics HTTP API Connection Test',
+      html: '<p>Testing Resend REST API connection from live server.</p>'
+    }, {
+      headers: {
+        'Authorization': `Bearer ${process.env.SMTP_PASS}`,
+        'Content-Type': 'application/json'
       }
     });
 
-    console.log("ℹ️ [DIAGNOSTICS] Testing SMTP connection with host:", process.env.SMTP_HOST, "port:", process.env.SMTP_PORT);
-    await transporter.verify();
-    
     return res.json({
       success: true,
-      message: "SMTP connection verified successfully on live!",
+      message: "Resend HTTP API connection verified successfully on live!",
+      resendId: response.data.id,
       config: {
-        host: process.env.SMTP_HOST,
-        port: process.env.SMTP_PORT,
-        user: process.env.SMTP_USER,
-        hasPass: !!process.env.SMTP_PASS,
-        from: process.env.SMTP_FROM
+        from: fromAddress,
+        hasPass: !!process.env.SMTP_PASS
       }
     });
   } catch (error) {
-    console.error("❌ [DIAGNOSTICS] SMTP test failed:", error);
+    const errorData = error.response?.data || error.message;
+    console.error("❌ [DIAGNOSTICS] API test failed:", errorData);
     return res.status(500).json({
       success: false,
-      message: "SMTP verification failed on live server.",
-      error: error.message,
+      message: "Resend HTTP API verification failed on live server.",
+      error: errorData,
       config: {
-        host: process.env.SMTP_HOST,
-        port: process.env.SMTP_PORT,
-        user: process.env.SMTP_USER,
-        hasPass: !!process.env.SMTP_PASS,
-        from: process.env.SMTP_FROM
+        hasPass: !!process.env.SMTP_PASS
       }
     });
   }
