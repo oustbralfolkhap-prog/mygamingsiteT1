@@ -47,7 +47,7 @@
         <div class="xl:col-span-2 space-y-lg">
           <div class="flex justify-between items-center">
             <h3 class="font-display font-semibold text-2xl">Active Game Accounts</h3>
-            <router-link to="/account" class="text-primary text-xs font-bold uppercase hover:underline">VIEW ALL</router-link>
+            <router-link to="/games" class="text-primary text-xs font-bold uppercase hover:underline">VIEW ALL</router-link>
           </div>
           <div v-if="gameAccounts.length === 0" class="glass rounded-xl p-xl text-center">
             <span class="material-symbols-outlined text-on-surface-variant text-5xl mb-md block">sports_esports</span>
@@ -56,27 +56,41 @@
           </div>
           <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-lg">
             <div v-for="acc in gameAccounts" :key="acc._id"
-              class="glass rounded-xl overflow-hidden group cursor-pointer"
-              @click="$router.push('/account')">
-              <!-- Game Graphic Header -->
-              <div v-if="getGameLogo(acc.gameName)" class="h-24 relative overflow-hidden bg-[#171324] flex items-center justify-center p-1.5">
-                <img :src="getGameLogo(acc.gameName)" loading="lazy" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
-                <img :src="getGameLogo(acc.gameName)" loading="lazy" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
-                <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
+              class="relative overflow-hidden rounded-2xl border border-outline-variant/25 bg-gradient-to-r from-surface-container-low/95 to-[#181124]/95 p-md flex gap-md items-center group cursor-pointer hover:border-primary/50 hover:shadow-gold-sm transition-all duration-300"
+              @click="$router.push('/games/' + acc.gameName)">
+              
+              <!-- Subtle ambient glow background based on game cover -->
+              <div v-if="getGameLogo(acc.gameName)" class="absolute -right-16 -bottom-16 w-36 h-36 rounded-full blur-[50px] opacity-25 group-hover:opacity-40 transition-opacity pointer-events-none"
+                :style="`background-image: url(${getGameLogo(acc.gameName)}); background-size: cover;`"></div>
+              
+              <!-- Game Vertical Cover Cover Thumbnail -->
+              <div v-if="getGameLogo(acc.gameName)" class="w-20 aspect-[143/209] rounded-xl overflow-hidden shadow-lg border border-outline-variant/30 flex-shrink-0 relative bg-[#171324] z-10">
+                <img :src="getGameLogo(acc.gameName)" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               </div>
-              <div v-else class="h-24 relative bg-gradient-to-br from-surface-container to-[#1a0a2e]">
-                <div class="absolute inset-0 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-primary text-5xl opacity-40">casino</span>
-                </div>
+              <div v-else class="w-20 aspect-[143/209] rounded-xl bg-gradient-to-br from-surface-container to-[#1a0a2e] flex items-center justify-center flex-shrink-0 border border-outline-variant/30 z-10">
+                <span class="material-symbols-outlined text-primary text-3xl opacity-40">casino</span>
               </div>
-              <div class="p-lg">
-                <h4 class="font-display font-semibold text-lg text-on-surface">{{ acc.gameDisplayName }}</h4>
-                <div class="flex justify-between items-center mt-md">
-                  <div>
-                    <p class="text-xs uppercase text-on-surface-variant">Balance</p>
-                    <p class="font-bold text-primary">${{ fmtMoney(acc.balance) }}</p>
+              
+              <!-- Details Content -->
+              <div class="flex-grow flex flex-col justify-between h-full py-xs z-10">
+                <div>
+                  <h4 class="font-display font-bold text-lg text-white group-hover:text-primary transition-colors leading-snug">{{ acc.gameDisplayName }}</h4>
+                  <div class="flex items-center gap-xs mt-1">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Account Active</span>
                   </div>
-                  <button class="btn-secondary text-xs px-md py-sm">PLAY NOW</button>
+                </div>
+                
+                <div class="flex justify-between items-end mt-md">
+                  <div>
+                    <p class="text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">Balance</p>
+                    <p class="font-display font-extrabold text-2xl text-primary mt-0.5">${{ fmtMoney(acc.balance) }}</p>
+                  </div>
+                  
+                  <button class="btn-primary text-xs px-md py-sm flex items-center gap-1 group-hover:shadow-gold shadow-sm font-bold uppercase tracking-wider">
+                    PLAY NOW
+                    <span class="material-symbols-outlined text-xs group-hover:translate-x-0.5 transition-transform duration-300">arrow_forward</span>
+                  </button>
                 </div>
               </div>
             </div>

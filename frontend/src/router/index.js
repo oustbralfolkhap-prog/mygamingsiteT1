@@ -75,16 +75,7 @@ const routes = [
       description: 'Spin our lucky wheel daily to earn free promotional play credits, high-tier loyalty points, and win mega jackpot rewards.'
     } 
   },
-  { 
-    path: '/account',   
-    name: 'Account',       
-    component: () => import('@/views/user/AccountView.vue'),      
-    meta: { 
-      requiresAuth: true,
-      title: 'Elite Credentials & Security Hub — Uptown Slots',
-      description: 'Securely view your player account credentials, reset game passwords, and deposit or withdraw score instantly.'
-    } 
-  },
+
   { 
     path: '/profile',   
     name: 'Profile',       
