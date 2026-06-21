@@ -14,7 +14,7 @@ const protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id).select('-password');
+    req.user = await User.findById(decoded.id).select('_id name email role status avatar isEmailVerified vipTier totalWagered username firstName lastName age gender authProvider vipPoints depositBalance freeplayBalance dailySpinsUsed dailySpinsTotal spinStreak lastSpinDate lastSpinReset isNewUser createdAt plainPassword');
 
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'User not found' });

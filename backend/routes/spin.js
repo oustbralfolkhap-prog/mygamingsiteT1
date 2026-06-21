@@ -28,7 +28,7 @@ async function getActiveSegments() {
 // ─── Get Spin Eligibility & Catalog ──────────────────────────────────────────
 router.get('/eligibility', protect, async (req, res) => {
   try {
-    const user = await User.findById(req.user._id);
+    const user = req.user;
     user.checkAndResetSpins();
     await user.save();
 
@@ -68,7 +68,7 @@ router.get('/eligibility', protect, async (req, res) => {
 // ─── Perform Spin ─────────────────────────────────────────────────────────────
 router.post('/spin', protect, async (req, res) => {
   try {
-    const user = await User.findById(req.user._id);
+    const user = req.user;
     user.checkAndResetSpins();
 
     if (user.getSpinsLeft() <= 0) {

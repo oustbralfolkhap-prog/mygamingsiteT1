@@ -142,7 +142,7 @@
               </div>
 
               <!-- Verification Editable Amount Received -->
-              <div class="bg-surface-container-low p-md rounded-xl border border-outline-variant/30 space-y-xs">
+              <div v-if="selectedPayment.status === 'pending'" class="bg-surface-container-low p-md rounded-xl border border-outline-variant/30 space-y-xs">
                 <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Verify & Confirm Amount Received</label>
                 <div class="relative">
                   <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
@@ -172,14 +172,20 @@
               </div>
 
               <!-- Notes / Decline Comments -->
-              <div class="space-y-xs">
+              <div v-if="selectedPayment.status === 'pending'" class="space-y-xs">
                 <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Internal Review Notes / Rejection Comment</label>
                 <textarea v-model="reviewNotes" placeholder="Explain why payment is approved/rejected... (Required for rejection)"
                   class="input-field resize-none h-20 text-sm"></textarea>
               </div>
+              <div v-else-if="selectedPayment.internalNotes" class="space-y-xs">
+                <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Internal Review Notes / Rejection Comment</label>
+                <p class="text-sm text-on-surface bg-surface-container-low p-md rounded-xl border border-outline-variant/30 italic">
+                  {{ selectedPayment.internalNotes }}
+                </p>
+              </div>
 
               <!-- Action Buttons -->
-              <div class="flex gap-md">
+              <div v-if="selectedPayment.status === 'pending'" class="flex gap-md">
                 <button
                   @click="processPayment('approved')"
                   :disabled="processingPayment"
@@ -359,6 +365,10 @@ const gatewayForm = ref({
 })
 
 const pollingInterval = ref(null)
+let isPolling = false
+
+const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+notificationSound.volume = 0.5
 
 async function fetchPaymentsSilent() {
   try {
@@ -388,9 +398,7 @@ async function fetchPaymentsSilent() {
     const newPendingCount = newPaymentsList.filter(p => p.status === 'pending').length
     
     if (newPendingCount > oldPendingCount) {
-      const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
-      audio.volume = 0.5
-      audio.play().catch(() => {})
+      notificationSound.play().catch(() => {})
       ui.success('New pending deposit confirmation received!')
     }
 
@@ -408,6 +416,31 @@ async function fetchPaymentsSilent() {
   }
 }
 
+const startPolling = () => {
+  stopPolling()
+  pollingInterval.value = setInterval(async () => {
+    if (isPolling || document.hidden) return
+    isPolling = true
+    try {
+      await fetchPaymentsSilent()
+    } finally {
+      isPolling = false
+    }
+  }, 15000)
+}
+
+const stopPolling = () => {
+  if (pollingInterval.value) {
+    clearInterval(pollingInterval.value)
+    pollingInterval.value = null
+  }
+}
+
+const handleVisibility = () => {
+  if (document.hidden) stopPolling()
+  else startPolling()
+}
+
 onMounted(async () => {
   ui.startLoading('Loading Payments Queue...')
   try {
@@ -415,16 +448,13 @@ onMounted(async () => {
   } finally {
     ui.stopLoading()
   }
-  
-  pollingInterval.value = setInterval(() => {
-    fetchPaymentsSilent()
-  }, 5000)
+  startPolling()
+  document.addEventListener('visibilitychange', handleVisibility)
 })
 
 onUnmounted(() => {
-  if (pollingInterval.value) {
-    clearInterval(pollingInterval.value)
-  }
+  stopPolling()
+  document.removeEventListener('visibilitychange', handleVisibility)
 })
 
 async function fetchUserHistory(userId) {

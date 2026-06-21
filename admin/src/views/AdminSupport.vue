@@ -43,7 +43,6 @@
                 </div>
                 <div>
                   <p class="font-bold text-sm text-on-surface">{{ thread.userId?.name || 'Guest User' }}</p>
-                  <p class="text-xs text-on-surface-variant">{{ thread.caseNumber }}</p>
                 </div>
               </div>
               <div class="text-right flex-shrink-0">
@@ -79,30 +78,41 @@
                 <p class="font-bold text-on-surface truncate">{{ selectedThread.userId?.name || 'Guest User' }}</p>
                 <div class="flex items-center gap-xs">
                   <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0"></span>
-                  <span class="text-xs text-on-surface-variant truncate">Online · {{ selectedThread.caseNumber }}</span>
+                  <span class="text-xs text-on-surface-variant truncate">Online</span>
                 </div>
               </div>
             </div>
             <div class="flex items-center gap-sm flex-shrink-0">
               <span class="px-2 py-1 rounded-full text-xs font-bold border"
                 :class="{
-                  'border-primary/30 text-primary bg-primary/10': selectedThread.status === 'open',
-                  'border-secondary/30 text-secondary bg-secondary/10': selectedThread.status === 'assigned',
-                  'border-on-surface-variant/30 text-on-surface-variant': selectedThread.status === 'resolved',
-                }">{{ selectedThread.status }}</span>
+                  'border-primary/30 text-primary bg-primary/10': selectedThread.status === 'open' || selectedThread.status === 'assigned',
+                  'border-on-surface-variant/30 text-on-surface-variant bg-surface-container-highest': selectedThread.status === 'resolved' || selectedThread.status === 'closed',
+                }">{{ (selectedThread.status === 'resolved' || selectedThread.status === 'closed') ? 'CLOSED' : 'OPEN' }}</span>
               <button
-                class="btn-secondary text-xs px-md py-sm flex items-center justify-center gap-1.5 animate-pulse"
-                @click="claimThread"
-                :disabled="claiming"
+                v-if="selectedThread.status === 'open' || selectedThread.status === 'assigned'"
+                class="btn-secondary text-xs px-md py-sm flex items-center justify-center gap-1.5"
+                @click="closeThread"
               >
-                <LoadingSpinner v-if="claiming" size="sm" />
-                <span>CLAIM</span>
+                <span>CLOSE TICKET</span>
+              </button>
+              <button
+                v-else
+                class="btn-primary text-xs px-md py-sm flex items-center justify-center gap-1.5"
+                @click="reopenThread"
+              >
+                <span>OPEN TICKET</span>
               </button>
             </div>
           </div>
 
           <!-- Messages -->
-          <div ref="messagesEl" class="flex-1 overflow-y-auto p-md sm:p-lg space-y-md bg-background/40">
+          <div v-if="messagesLoading" class="flex-1 flex items-center justify-center bg-background/40">
+            <div class="text-center">
+              <LoadingSpinner size="lg" />
+              <p class="text-on-surface-variant text-sm mt-sm">Loading messages...</p>
+            </div>
+          </div>
+          <div v-else ref="messagesEl" class="flex-1 overflow-y-auto p-md sm:p-lg space-y-md bg-background/40">
             <div v-for="msg in currentMessages" :key="msg._id || msg.id"
               class="flex gap-md"
               :class="isStaffSender(msg) ? 'flex-row-reverse' : ''">
@@ -197,11 +207,16 @@
           <span class="badge-vip mt-1 inline-block uppercase">{{ selectedThread.userId?.vipTier || 'Bronze' }}</span>
         </div>
 
-        <div class="space-y-sm">
-          <div v-for="info in playerInfo" :key="info.label" class="flex justify-between py-sm border-b border-outline-variant/30">
-            <span class="text-xs text-on-surface-variant">{{ info.label }}</span>
-            <span class="text-xs font-bold text-on-surface">{{ info.value }}</span>
-          </div>
+        <div class="mt-md">
+          <router-link
+            v-if="selectedThread.userId?._id || selectedThread.userId?.id"
+            :to="'/players/' + (selectedThread.userId?._id || selectedThread.userId?.id)"
+            target="_blank"
+            class="btn-primary w-full text-xs py-sm flex items-center justify-center gap-1 font-bold shadow-gold"
+          >
+            <span class="material-symbols-outlined text-sm">manage_accounts</span>
+            <span>VIEW CUSTOMER</span>
+          </router-link>
         </div>
       </div>
     </div>
@@ -232,49 +247,70 @@ const ui = useUiStore()
 
 const auth           = useAuthStore()
 const searchQuery    = ref('')
-const activeFilter   = ref('All')
+const activeFilter   = ref('Open')
 const selectedThread = ref(null)
 const messageInput   = ref('')
 const messagesEl     = ref(null)
 const threads        = ref([])
 const currentMessages = ref([])
-const tabs           = ['All', 'Open', 'Mine']
-const claiming       = ref(false)
+const tabs           = ['Open', 'Closed']
 const sending        = ref(false)
+const messagesLoading = ref(false)
 
 const fileInput         = ref(null)
 const attachmentPreview = ref(null)
 const lightboxImage     = ref(null)
 
 let pollInterval = null
+let isPolling = false
+
+const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+notificationSound.volume = 0.5
+
+const startPolling = () => {
+  stopPolling()
+  pollInterval = setInterval(async () => {
+    if (isPolling || document.hidden) return
+    isPolling = true
+    try {
+      await fetchThreads()
+      if (selectedThread.value) await loadMessages()
+    } finally {
+      isPolling = false
+    }
+  }, 15000)
+}
+
+const stopPolling = () => {
+  if (pollInterval) {
+    clearInterval(pollInterval)
+    pollInterval = null
+  }
+}
+
+const handleVisibility = () => {
+  if (document.hidden) stopPolling()
+  else startPolling()
+}
 
 onMounted(async () => {
   ui.startLoading('Loading Support Inbox...')
   try {
     await fetchThreads()
-    
-    // Set up a background polling loop every 4 seconds
-    pollInterval = setInterval(async () => {
-      await fetchThreads()
-      if (selectedThread.value) {
-        await loadMessages()
-      }
-    }, 4000)
+    startPolling()
   } finally {
     ui.stopLoading()
   }
+  document.addEventListener('visibilitychange', handleVisibility)
 })
 
 onUnmounted(() => {
-  if (pollInterval) {
-    clearInterval(pollInterval)
-  }
+  stopPolling()
+  document.removeEventListener('visibilitychange', handleVisibility)
 })
 
 function playChime() {
-  const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
-  audio.volume = 0.5
-  audio.play().catch(e => console.log('Audio autoplay blocked or failed', e))
+  notificationSound.play().catch(e => console.log('Audio autoplay blocked or failed', e))
 }
 
 async function fetchThreads() {
@@ -301,9 +337,14 @@ async function fetchThreads() {
 
 async function selectThread(thread) {
   selectedThread.value = thread
-  // Clear local unread status for UI responsiveness
+  currentMessages.value = [] // Clear previous messages
   thread.unreadCount = 0
-  await loadMessages()
+  messagesLoading.value = true
+  try {
+    await loadMessages()
+  } finally {
+    messagesLoading.value = false
+  }
 }
 
 async function loadMessages() {
@@ -337,34 +378,38 @@ const filteredThreads = computed(() => {
     list = list.filter(t => (t.userId?.name || '').toLowerCase().includes(searchQuery.value.toLowerCase()))
   }
   if (activeFilter.value === 'Open') {
-    list = list.filter(t => t.status === 'open')
-  } else if (activeFilter.value === 'Mine') {
-    list = list.filter(t => t.assignedAgentId?._id === auth.user?.id || t.assignedAgentId === auth.user?.id)
+    list = list.filter(t => t.status === 'open' || t.status === 'assigned')
+  } else if (activeFilter.value === 'Closed') {
+    list = list.filter(t => t.status === 'resolved' || t.status === 'closed')
   }
   return list
 })
 
-const playerInfo = computed(() => selectedThread.value ? [
-  { label: 'VIP Tier',      value: selectedThread.value.userId?.vipTier || 'Bronze' },
-  { label: 'Total Spent',   value: '$4,200' },
-  { label: 'Win Rate',      value: '58%' },
-  { label: 'Open Tickets',  value: '1' },
-  { label: 'Member Since',  value: new Date(selectedThread.value.userId?.createdAt || Date.now()).toLocaleDateString([], { month: 'short', year: 'numeric' }) },
-] : [])
 
-async function claimThread() {
+
+async function closeThread() {
   if (!selectedThread.value) return
   const id = selectedThread.value._id || selectedThread.value.id
-  claiming.value = true
   try {
-    const { data } = await api.patch(`/support/threads/${id}/assign`)
-    selectedThread.value.status = 'assigned'
-    selectedThread.value.assignedAgentId = data.data.assignedAgentId
+    await api.patch(`/support/threads/${id}/close`)
+    selectedThread.value.status = 'resolved'
     await fetchThreads()
+    ui.success('Ticket closed successfully')
   } catch (e) {
-    ui.error('Failed to claim ticket')
-  } finally {
-    claiming.value = false
+    ui.error('Failed to close ticket')
+  }
+}
+
+async function reopenThread() {
+  if (!selectedThread.value) return
+  const id = selectedThread.value._id || selectedThread.value.id
+  try {
+    await api.patch(`/support/threads/${id}/open`)
+    selectedThread.value.status = 'open'
+    await fetchThreads()
+    ui.success('Ticket reopened successfully')
+  } catch (e) {
+    ui.error('Failed to reopen ticket')
   }
 }
 

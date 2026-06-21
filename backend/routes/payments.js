@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { protect } = require('../middleware/auth');
 const { PaymentConfirmation, ReceivingAccount } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
@@ -18,7 +19,7 @@ router.get('/receiving-accounts', protect, async (req, res) => {
 router.post('/submit', protect, async (req, res) => {
   try {
     const { amount, method, proofUrl, senderTag, receivingAccountId } = req.body;
-    const ticketId = `TRX-${Date.now().toString().slice(-6)}`;
+    const ticketId = `TRX-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
     
     const uploadedProofUrl = proofUrl && proofUrl.startsWith('data:image')
       ? await uploadImage(proofUrl, 'deposits')
@@ -46,7 +47,8 @@ router.post('/submit', protect, async (req, res) => {
 router.get('/my', protect, async (req, res) => {
   try {
     const payments = await PaymentConfirmation.find({ userId: req.user._id })
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(100);
     res.json({ success: true, data: payments });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

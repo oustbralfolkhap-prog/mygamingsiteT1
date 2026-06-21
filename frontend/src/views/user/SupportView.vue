@@ -20,14 +20,6 @@
             <p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Session Details</p>
             <div v-if="activeThread" class="space-y-xs">
               <div class="flex justify-between">
-                <span class="text-on-surface-variant text-xs">Case ID:</span>
-                <span class="font-mono font-bold text-xs text-on-surface">{{ activeThread.caseNumber }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-on-surface-variant text-xs">Status:</span>
-                <span class="font-bold text-xs text-primary capitalize">{{ activeThread.status }}</span>
-              </div>
-              <div class="flex justify-between">
                 <span class="text-on-surface-variant text-xs">Priority:</span>
                 <span class="font-bold text-xs text-secondary uppercase">{{ activeThread.priority }}</span>
               </div>
@@ -49,11 +41,7 @@
 
       <!-- Right Chat Panel -->
       <div class="flex-grow flex flex-col bg-background/20 min-w-0">
-        <!-- Mobile Case ID Header -->
-        <div v-if="activeThread" class="md:hidden flex items-center justify-between px-md py-sm bg-surface-container-high border-b border-outline-variant gap-sm">
-          <span class="text-xs font-bold text-on-surface-variant font-mono truncate">Case ID: {{ activeThread.caseNumber }}</span>
-          <span class="text-xs font-bold text-primary uppercase tracking-wider flex-shrink-0">{{ activeThread.status }}</span>
-        </div>
+
         <!-- Message list -->
         <div ref="chatEl" class="flex-grow overflow-y-auto p-lg space-y-md bg-background/20" style="scrollbar-width: thin;">
           <template v-if="selectedMessages.length > 0">

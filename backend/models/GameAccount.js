@@ -24,4 +24,8 @@ const gameAccountSchema = new mongoose.Schema({
   notes: { type: String }
 }, { timestamps: true });
 
+// ─── Indexes ──────────────────────────────────────────────────────────────────
+gameAccountSchema.index({ userId: 1, gameName: 1 }, { unique: true });
+gameAccountSchema.index({ gameName: 1, username: 1 });
+
 module.exports = mongoose.model('GameAccount', gameAccountSchema);

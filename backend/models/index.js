@@ -55,7 +55,8 @@ const chatThreadSchema = new mongoose.Schema({
   priority: { type: String, enum: ['low', 'standard', 'high', 'urgent'], default: 'standard' },
   caseNumber: { type: String, unique: true },
   lastMessageAt: { type: Date, default: Date.now },
-  unreadCount: { type: Number, default: 0 }
+  unreadCount: { type: Number, default: 0 },
+  userHasMessaged: { type: Boolean, default: false }
 }, { timestamps: true });
 
 // ─── Chat Message ─────────────────────────────────────────────────────────────
@@ -142,6 +143,18 @@ const withdrawalRequestSchema = new mongoose.Schema({
   processedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   processedAt: { type: Date }
 }, { timestamps: true });
+
+// ─── Indexes ──────────────────────────────────────────────────────────────────
+spinRewardSchema.index({ userId: 1, spinDate: -1 });
+scoreTransactionSchema.index({ userId: 1, createdAt: -1 });
+scoreTransactionSchema.index({ gameAccountId: 1, createdAt: -1 });
+chatThreadSchema.index({ userId: 1, status: 1 });
+chatMessageSchema.index({ threadId: 1, createdAt: 1 });
+paymentConfirmationSchema.index({ userId: 1, status: 1 });
+paymentConfirmationSchema.index({ status: 1, createdAt: -1 });
+withdrawalRequestSchema.index({ userId: 1, createdAt: -1 });
+withdrawalRequestSchema.index({ status: 1, createdAt: -1 });
+auditLogSchema.index({ createdAt: -1 });
 
 module.exports = {
   SpinReward: mongoose.model('SpinReward', spinRewardSchema),

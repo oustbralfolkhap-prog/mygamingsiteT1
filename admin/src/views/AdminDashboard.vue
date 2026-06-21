@@ -32,41 +32,7 @@
     <div class="grid grid-cols-12 gap-lg">
       <!-- Left: Queues -->
       <div class="col-span-12 lg:col-span-8 flex flex-col gap-lg">
-        <!-- Support Queue -->
-        <section class="glass rounded-xl overflow-hidden">
-          <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center">
-            <h4 class="font-display font-semibold text-xl text-on-surface">Support Ticket Queue</h4>
-            <span class="bg-secondary text-on-secondary px-3 py-1 rounded-full text-xs font-bold">12 Active</span>
-          </div>
-          <div class="divide-y divide-outline-variant">
-            <div v-for="ticket in supportTickets" :key="ticket.id"
-              class="p-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-md hover:bg-surface-variant/30 transition-all group min-w-0">
-              <div class="flex items-center gap-md min-w-0">
-                <div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center flex-shrink-0">
-                  <span class="material-symbols-outlined text-primary">person</span>
-                </div>
-                <div class="min-w-0">
-                  <p class="font-bold text-on-surface truncate">{{ ticket.user }}</p>
-                  <p class="text-sm text-on-surface-variant truncate" :title="ticket.message">{{ ticket.message }}</p>
-                </div>
-              </div>
-              <div class="flex items-center gap-sm sm:gap-lg w-full sm:w-auto justify-between sm:justify-end flex-shrink-0">
-                <span class="text-xs px-2 py-1 border rounded uppercase font-bold"
-                  :class="ticket.priority === 'High Priority' ? 'text-error border-error' : 'text-on-surface-variant border-outline-variant'">
-                  {{ ticket.priority }}
-                </span>
-                <router-link to="/support" class="btn-primary text-xs px-md py-sm sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                  CLAIM
-                </router-link>
-              </div>
-            </div>
-          </div>
-          <div class="p-md bg-surface-container-low text-center">
-            <router-link to="/support" class="text-xs font-bold text-primary hover:underline">
-              View All Tickets
-            </router-link>
-          </div>
-        </section>
+
 
         <!-- Pending Payouts -->
         <section class="glass rounded-xl overflow-hidden">
@@ -173,7 +139,6 @@ const kpis = ref([
   { label: 'HOUSE EDGE %',   value: '2.41%',  icon: 'casino',   iconBg: 'bg-error/10',     iconColor: 'text-error',     trend: '-1.5%',  trendColor: 'text-error',     trendIcon: 'trending_down' },
 ])
 
-const supportTickets = ref([])
 const pendingPayouts = ref([])
 const activityLogs = ref([])
 
@@ -181,7 +146,11 @@ onMounted(async () => {
   interval = setInterval(() => { latency.value = Math.floor(Math.random() * 20) + 5 }, 3000)
 
   try {
-    const { data: dashRes } = await api.get('/admin/dashboard')
+    const [{ data: dashRes }, { data: withdrawRes }] = await Promise.all([
+      api.get('/admin/dashboard'),
+      api.get('/withdrawals/admin/requests')
+    ])
+
     if (dashRes.success) {
       kpis.value[0].value = `$${Number(dashRes.data.kpis.grossRevenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       kpis.value[1].value = Number(dashRes.data.kpis.activeUsers || 0).toLocaleString()
@@ -210,29 +179,9 @@ onMounted(async () => {
         }
       })
     }
-  } catch (err) {
-    console.error('Error fetching admin dashboard statistics:', err)
-  }
 
-  try {
-    const { data: supportRes } = await api.get('/support/threads')
-    if (supportRes.success) {
-      supportTickets.value = (supportRes.data || [])
-        .filter(t => t.status === 'open' || t.status === 'assigned')
-        .slice(0, 5)
-        .map(t => ({
-          id: t._id || t.id,
-          user: t.userId?.name || 'Guest User',
-          message: t.lastMessage || 'Awaiting support...',
-          priority: t.priority === 'Urgent' ? 'Urgent' : t.priority === 'High' ? 'High Priority' : 'Standard'
-        }))
-    }
-  } catch (err) {
-    console.error('Error fetching pending support tickets:', err)
-  }
 
-  try {
-    const { data: withdrawRes } = await api.get('/withdrawals/admin/requests')
+
     if (withdrawRes.success) {
       pendingPayouts.value = (withdrawRes.data || [])
         .filter(w => w.status === 'pending')
@@ -246,7 +195,7 @@ onMounted(async () => {
         }))
     }
   } catch (err) {
-    console.error('Error fetching pending withdrawals:', err)
+    console.error('Error fetching admin dashboard data:', err)
   }
 })
 

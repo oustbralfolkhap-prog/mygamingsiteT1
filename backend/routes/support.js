@@ -4,8 +4,10 @@ const { ChatThread, ChatMessage } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
-let caseCounter = 4800;
-const generateCaseNumber = () => `#${++caseCounter}`;
+const generateCaseNumber = async () => {
+  const count = await ChatThread.countDocuments();
+  return `#${4800 + count + 1}`;
+};
 
 // ─── Create Thread ────────────────────────────────────────────────────────────
 router.post('/threads', protect, async (req, res) => {
@@ -15,7 +17,7 @@ router.post('/threads', protect, async (req, res) => {
       userId: req.user._id,
       subject: subject || 'Support Request',
       priority: priority || 'standard',
-      caseNumber: generateCaseNumber()
+      caseNumber: await generateCaseNumber()
     });
 
     await ChatMessage.create({
@@ -35,10 +37,11 @@ router.post('/threads', protect, async (req, res) => {
 router.get('/threads', protect, async (req, res) => {
   try {
     const isAgent = ['agent', 'admin', 'superadmin'].includes(req.user.role);
-    const query = isAgent ? {} : { userId: req.user._id };
+    const query = isAgent ? { userHasMessaged: true } : { userId: req.user._id };
 
     const threads = await ChatThread.find(query)
       .sort({ lastMessageAt: -1 })
+      .limit(100)
       .populate('userId', 'name username vipTier')
       .populate('assignedAgentId', 'name email avatar');
 
@@ -51,11 +54,11 @@ router.get('/threads', protect, async (req, res) => {
 // ─── Get or Create Active Thread ─────────────────────────────────────────────
 router.get('/active', protect, async (req, res) => {
   try {
-    // Find an existing thread for the current user that is NOT resolved/closed
+    // Find the most recent thread for the current user
     let thread = await ChatThread.findOne({
-      userId: req.user._id,
-      status: { $in: ['open', 'assigned'] }
-    }).populate('userId', 'name username vipTier')
+      userId: req.user._id
+    }).sort({ createdAt: -1 })
+      .populate('userId', 'name username vipTier')
       .populate('assignedAgentId', 'name email avatar');
 
     if (!thread) {
@@ -64,7 +67,7 @@ router.get('/active', protect, async (req, res) => {
         userId: req.user._id,
         subject: 'VIP Support Chat',
         priority: 'standard',
-        caseNumber: generateCaseNumber()
+        caseNumber: await generateCaseNumber()
       });
 
       await ChatMessage.create({
@@ -104,8 +107,9 @@ router.get('/threads/:id/messages', protect, async (req, res) => {
       .sort({ createdAt: 1 })
       .populate('senderId', 'name email avatar role');
 
-    // Clear unread count when thread messages are loaded
-    if (thread.unreadCount > 0) {
+    // Clear unread count when thread messages are loaded by staff (excluding owner)
+    const isStaffReader = isStaff && thread.userId?._id?.toString() !== req.user._id.toString();
+    if (isStaffReader && thread.unreadCount > 0) {
       thread.unreadCount = 0;
       await thread.save();
     }
@@ -143,8 +147,16 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
       attachments: uploadedAttachments
     });
 
+    const isStaffSender = ['agent', 'admin', 'superadmin'].includes(req.user.role) &&
+                          thread.userId.toString() !== req.user._id.toString();
+    if (!isStaffSender) {
+      thread.userHasMessaged = true;
+      if (thread.status !== 'open') {
+        thread.status = 'open';
+      }
+      thread.unreadCount = (thread.unreadCount || 0) + 1;
+    }
     thread.lastMessageAt = new Date();
-    thread.unreadCount += 1;
     await thread.save();
 
     const populated = await msg.populate('senderId', 'name email avatar role');
@@ -175,6 +187,21 @@ router.patch('/threads/:id/close', protect, async (req, res) => {
     const thread = await ChatThread.findByIdAndUpdate(
       req.params.id,
       { status: 'resolved' },
+      { new: true }
+    );
+
+    res.json({ success: true, data: thread });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ─── Open Thread ──────────────────────────────────────────────────────────────
+router.patch('/threads/:id/open', protect, async (req, res) => {
+  try {
+    const thread = await ChatThread.findByIdAndUpdate(
+      req.params.id,
+      { status: 'open' },
       { new: true }
     );
 

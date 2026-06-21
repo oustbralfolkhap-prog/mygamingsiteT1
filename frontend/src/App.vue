@@ -9,7 +9,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
@@ -25,9 +25,5 @@ const isOnSupportPage = computed(() =>
   route.path.includes('/support') || route.path.includes('/admin/support')
 )
 
-onMounted(() => {
-  if (auth.token && !auth.user) {
-    auth.fetchMe()
-  }
-})
+// auth.fetchMe() is handled by the router guard in router/index.js
 </script>

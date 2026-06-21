@@ -60,8 +60,8 @@
               @click="$router.push('/account')">
               <!-- Game Graphic Header -->
               <div v-if="getGameLogo(acc.gameName)" class="h-24 relative overflow-hidden bg-[#171324] flex items-center justify-center p-1.5">
-                <img :src="getGameLogo(acc.gameName)" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
-                <img :src="getGameLogo(acc.gameName)" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
+                <img :src="getGameLogo(acc.gameName)" loading="lazy" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
+                <img :src="getGameLogo(acc.gameName)" loading="lazy" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
                 <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
               </div>
               <div v-else class="h-24 relative bg-gradient-to-br from-surface-container to-[#1a0a2e]">

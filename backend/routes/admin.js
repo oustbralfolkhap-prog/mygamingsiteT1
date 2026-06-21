@@ -73,10 +73,13 @@ router.get('/users', async (req, res) => {
     }
     
     if (status) query.status = status;
-    if (search) query.$or = [
-      { name: new RegExp(search, 'i') },
-      { email: new RegExp(search, 'i') }
-    ];
+    if (search) {
+      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.$or = [
+        { name: new RegExp(escaped, 'i') },
+        { email: new RegExp(escaped, 'i') }
+      ];
+    }
 
     const users = await User.find(query)
       .select('-password')
@@ -777,7 +780,8 @@ router.get('/players', async (req, res) => {
     const query = { role: 'user' };
 
     if (search) {
-      const searchRegex = new RegExp(search.trim(), 'i');
+      const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escaped, 'i');
       query.$or = [
         { username: searchRegex },
         { name: searchRegex },
@@ -814,21 +818,19 @@ router.get('/players/:id', async (req, res) => {
       return res.status(404).json({ success: false, message: 'Player not found.' });
     }
 
-    // Fetch associated game accounts
-    const gameAccounts = await GameAccount.find({ userId: player._id }).sort({ createdAt: -1 });
-
-    // Fetch transactions
-    const transactions = await ScoreTransaction.find({ userId: player._id }).sort({ createdAt: -1 });
-
-    // Fetch deposit confirmations (P2P)
-    const deposits = await PaymentConfirmation.find({ userId: player._id })
-      .sort({ createdAt: -1 })
-      .populate('reviewedBy', 'name');
-
-    // Fetch withdrawal requests (P2P)
-    const withdrawals = await WithdrawalRequest.find({ userId: player._id })
-      .sort({ createdAt: -1 })
-      .populate('processedBy', 'name');
+    // Fetch associated game accounts, transactions, deposits, and withdrawals in parallel
+    const [gameAccounts, transactions, deposits, withdrawals] = await Promise.all([
+      GameAccount.find({ userId: player._id }).sort({ createdAt: -1 }),
+      ScoreTransaction.find({ userId: player._id }).sort({ createdAt: -1 }).limit(100),
+      PaymentConfirmation.find({ userId: player._id })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .populate('reviewedBy', 'name'),
+      WithdrawalRequest.find({ userId: player._id })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .populate('processedBy', 'name')
+    ]);
 
     res.json({
       success: true,

@@ -166,16 +166,29 @@ const attachmentPreview = ref(null)
 const lightboxImage     = ref(null)
 
 let pollInterval = null
+let isPolling = false
+
+// Pre-create notification sound for reuse
+const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+notificationSound.volume = 0.5
+
+// Visibility change handler — pause polling when tab is hidden
+const handleVisibility = () => {
+  if (document.hidden) stopPolling()
+  else resetPoll()
+}
 
 // Initialize widget features based on login state
 onMounted(() => {
   if (auth.isLoggedIn) {
     initWidget()
   }
+  document.addEventListener('visibilitychange', handleVisibility)
 })
 
 onUnmounted(() => {
   stopPolling()
+  document.removeEventListener('visibilitychange', handleVisibility)
 })
 
 // Monitor authentication state changes
@@ -227,8 +240,16 @@ function stopPolling() {
 function resetPoll() {
   stopPolling()
   if (!auth.isLoggedIn) return
-  const intervalTime = open.value ? 3000 : 6000
-  pollInterval = setInterval(loadMessages, intervalTime)
+  const intervalTime = open.value ? 10000 : 30000
+  pollInterval = setInterval(async () => {
+    if (isPolling || document.hidden) return
+    isPolling = true
+    try {
+      await loadMessages()
+    } finally {
+      isPolling = false
+    }
+  }, intervalTime)
 }
 
 async function toggleChat() {
@@ -246,9 +267,8 @@ async function fetchActiveThread() {
 }
 
 function playChime() {
-  const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
-  audio.volume = 0.4
-  audio.play().catch(e => console.log('Audio autoplay blocked or failed', e))
+  notificationSound.currentTime = 0
+  notificationSound.play().catch(e => console.log('Audio autoplay blocked or failed', e))
 }
 
 async function loadMessages() {

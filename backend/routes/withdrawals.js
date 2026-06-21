@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { protect, requireRole } = require('../middleware/auth');
 const User = require('../models/User');
 const { 
@@ -34,7 +35,7 @@ router.post('/request', protect, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please enter a valid withdrawal amount.' });
     }
 
-    const user = await User.findById(req.user._id);
+    const user = req.user;
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
@@ -51,7 +52,7 @@ router.post('/request', protect, async (req, res) => {
     user.depositBalance -= requestedAmount;
     await user.save();
 
-    const ticketId = `WD-${Date.now().toString().slice(-6)}`;
+    const ticketId = `WD-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
 
     const uploadedQrUrl = receiverQrUrl && receiverQrUrl.startsWith('data:image')
       ? await uploadImage(receiverQrUrl, 'withdrawals')
@@ -78,7 +79,8 @@ router.post('/request', protect, async (req, res) => {
 router.get('/my', protect, async (req, res) => {
   try {
     const requests = await WithdrawalRequest.find({ userId: req.user._id })
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(100);
     res.json({ success: true, data: requests });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -129,6 +131,7 @@ router.get('/admin/requests', async (req, res) => {
     
     const requests = await WithdrawalRequest.find(query)
       .sort({ createdAt: -1 })
+      .limit(200)
       .populate('userId', 'name username vipTier')
       .populate('processedBy', 'name email');
 
@@ -148,32 +151,59 @@ router.get('/admin/user-report/:userId', async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
-    // Calculate total deposits (completed P2P confirmations)
-    const depositAggregate = await PaymentConfirmation.aggregate([
-      { $match: { userId: user._id, status: 'approved' } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]);
-    const totalDeposits = depositAggregate[0]?.total || 0;
-
-    // Calculate total withdrawals (completed P2P requests)
-    const withdrawalAggregate = await WithdrawalRequest.aggregate([
-      { $match: { userId: user._id, status: 'approved' } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]);
-    const totalWithdrawals = withdrawalAggregate[0]?.total || 0;
-
-    // Aggregate Game platform Net Profit/Loss from ScoreTransactions
-    const gameStats = await ScoreTransaction.aggregate([
-      { $match: { userId: user._id, gameName: { $exists: true, $ne: null } } },
-      {
-        $group: {
-          _id: '$gameName',
-          totalLoaded: { $sum: { $cond: [{ $eq: ['$type', 'deposit'] }, '$amount', 0] } },
-          totalRedeemed: { $sum: { $cond: [{ $eq: ['$type', 'withdrawal'] }, '$amount', 0] } },
-          count: { $sum: 1 }
+    // Run all aggregation and fetch queries in parallel
+    const [depositAggregate, withdrawalAggregate, gameStats, spinAggregates, recentSpins, recentDeposits, recentWithdrawals] = await Promise.all([
+      // Calculate total deposits (completed P2P confirmations)
+      PaymentConfirmation.aggregate([
+        { $match: { userId: user._id, status: 'approved' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]),
+      // Calculate total withdrawals (completed P2P requests)
+      WithdrawalRequest.aggregate([
+        { $match: { userId: user._id, status: 'approved' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]),
+      // Aggregate Game platform Net Profit/Loss from ScoreTransactions
+      ScoreTransaction.aggregate([
+        { $match: { userId: user._id, gameName: { $exists: true, $ne: null } } },
+        {
+          $group: {
+            _id: '$gameName',
+            totalLoaded: { $sum: { $cond: [{ $eq: ['$type', 'deposit'] }, '$amount', 0] } },
+            totalRedeemed: { $sum: { $cond: [{ $eq: ['$type', 'withdrawal'] }, '$amount', 0] } },
+            count: { $sum: 1 }
+          }
         }
-      }
+      ]),
+      // Calculate Spin Rewards aggregates
+      SpinReward.aggregate([
+        { $match: { userId: user._id } },
+        {
+          $group: {
+            _id: '$rewardType',
+            totalValue: { $sum: '$rewardValue' },
+            count: { $sum: 1 }
+          }
+        }
+      ]),
+      // Fetch user's recent spin rewards
+      SpinReward.find({ userId: user._id })
+        .sort({ createdAt: -1 })
+        .limit(10),
+      // Fetch user's recent P2P deposits
+      PaymentConfirmation.find({ userId: user._id })
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .populate('reviewedBy', 'name email'),
+      // Fetch user's recent P2P withdrawals
+      WithdrawalRequest.find({ userId: user._id })
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .populate('processedBy', 'name email')
     ]);
+
+    const totalDeposits = depositAggregate[0]?.total || 0;
+    const totalWithdrawals = withdrawalAggregate[0]?.total || 0;
 
     const gameRecords = gameStats.map(stat => ({
       gameName: stat._id,
@@ -182,35 +212,6 @@ router.get('/admin/user-report/:userId', async (req, res) => {
       netProfit: stat.totalRedeemed - stat.totalLoaded,
       count: stat.count
     }));
-
-    // Calculate Spin Rewards aggregates
-    const spinAggregates = await SpinReward.aggregate([
-      { $match: { userId: user._id } },
-      {
-        $group: {
-          _id: '$rewardType',
-          totalValue: { $sum: '$rewardValue' },
-          count: { $sum: 1 }
-        }
-      }
-    ]);
-
-    // Fetch user's recent spin rewards
-    const recentSpins = await SpinReward.find({ userId: user._id })
-      .sort({ createdAt: -1 })
-      .limit(10);
-
-    // Fetch user's recent P2P deposits
-    const recentDeposits = await PaymentConfirmation.find({ userId: user._id })
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .populate('reviewedBy', 'name email');
-
-    // Fetch user's recent P2P withdrawals
-    const recentWithdrawals = await WithdrawalRequest.find({ userId: user._id })
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .populate('processedBy', 'name email');
 
     res.json({
       success: true,

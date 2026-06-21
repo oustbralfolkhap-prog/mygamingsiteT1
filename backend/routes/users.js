@@ -7,7 +7,7 @@ const router = express.Router();
 
 router.get('/profile', protect, async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select('-password');
+    const user = req.user;
     res.json({ success: true, data: user });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -17,7 +17,7 @@ router.get('/profile', protect, async (req, res) => {
 router.patch('/profile', protect, async (req, res) => {
   try {
     const { name, avatar, password, firstName, lastName, age, gender, username } = req.body;
-    const user = await User.findById(req.user._id);
+    const user = req.user;
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }

@@ -461,7 +461,7 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
       });
     }
 
-    const user = await User.findById(req.user._id);
+    const user = req.user;
 
     // Enforce Rule: Only show/allow if they have enough balance (at least $5 in deposit or $1 in freeplay)
     if (user.depositBalance < 5 && user.freeplayBalance < 1) {
@@ -611,7 +611,7 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
     await account.save();
 
     // Credit platform user balance
-    const user = await User.findById(req.user._id);
+    const user = req.user;
     user.depositBalance += creditAmount;
     await user.save();
 

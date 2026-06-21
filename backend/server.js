@@ -1,6 +1,9 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const compression = require('compression');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const session = require('express-session');
 const passport = require('passport');
 require('dotenv').config();
@@ -20,9 +23,13 @@ require('./config/passport');
 
 const app = express();
 
+// ─── Rate Limiters ────────────────────────────────────────────────────────────
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: { error: 'Too many attempts, please try again later' } });
+const generalLimiter = rateLimit({ windowMs: 1 * 60 * 1000, max: 100, message: { error: 'Too many requests, please slow down' } });
+
 // ─── Middleware ───────────────────────────────────────────────────────────────
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ limit: '10mb', extended: true }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ limit: '2mb', extended: true }));
 
 const envOrigins = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.split(',').map(o => o.trim())
@@ -48,7 +55,12 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
-app.use(session({
+app.use(helmet());
+app.use(compression());
+app.use(generalLimiter);
+
+// Session middleware scoped to Google OAuth routes only
+const sessionMiddleware = session({
   secret: process.env.SESSION_SECRET || 'uptown-slots-secret',
   resave: false,
   saveUninitialized: false,
@@ -56,10 +68,9 @@ app.use(session({
     secure: process.env.NODE_ENV === 'production',
     maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
   }
-}));
+});
 
 app.use(passport.initialize());
-app.use(passport.session());
 
 // Enforce production domain/referer restrictions
 app.use((req, res, next) => {
@@ -110,12 +121,31 @@ app.use((req, res, next) => {
 
 
 // ─── Database ─────────────────────────────────────────────────────────────────
-mongoose.connect(process.env.MONGODB_URI)
-  .then(() => console.log('✅ MongoDB Atlas connected'))
+mongoose.connect(process.env.MONGODB_URI, {
+  maxPoolSize: 20,
+  serverSelectionTimeoutMS: 5000,
+  socketTimeoutMS: 45000,
+})
+  .then(async () => {
+    console.log('✅ MongoDB Atlas connected');
+    try {
+      const { ChatThread, ChatMessage } = require('./models/index');
+      const threadsWithMsgs = await ChatMessage.distinct('threadId', { senderRole: { $ne: 'system' } });
+      const result = await ChatThread.updateMany(
+        { _id: { $in: threadsWithMsgs } },
+        { $set: { userHasMessaged: true } }
+      );
+      if (result.modifiedCount > 0) {
+        console.log(`🧹 Migrated ${result.modifiedCount} chat threads to userHasMessaged = true`);
+      }
+    } catch (e) {
+      console.error('❌ Failed to run chat thread migration:', e);
+    }
+  })
   .catch(err => console.error('❌ MongoDB connection error:', err));
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', authLimiter, sessionMiddleware, passport.session(), authRoutes);
 app.use('/api/spin', spinRoutes);
 app.use('/api/games', gameRoutes);
 app.use('/api/users', userRoutes);
@@ -146,4 +176,15 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`🚀 Uptown Slots API running on http://localhost:${PORT}`);
+});
+
+process.on('SIGTERM', async () => {
+  console.log('SIGTERM received. Shutting down gracefully...');
+  await mongoose.connection.close();
+  process.exit(0);
+});
+process.on('SIGINT', async () => {
+  console.log('SIGINT received. Shutting down gracefully...');
+  await mongoose.connection.close();
+  process.exit(0);
 });

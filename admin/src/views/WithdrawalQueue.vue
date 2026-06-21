@@ -139,7 +139,7 @@
                 </div>
 
                 <!-- Admin Upload Completion proof receipt -->
-                <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 space-y-sm">
+                <div v-if="selectedRequest.status === 'pending'" class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 space-y-sm">
                   <p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Upload Payout Screenshot Receipt (Required to Approve)</p>
                   
                   <div class="flex gap-md items-center">
@@ -156,15 +156,34 @@
                   </div>
                 </div>
 
+                <!-- Payout Completion Receipt (For Approved Requests) -->
+                <div v-if="selectedRequest.status === 'approved' && selectedRequest.proofUrl" class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
+                  <p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-sm">Payout Screenshot Receipt</p>
+                  <div class="aspect-video bg-surface-container rounded-lg flex items-center justify-center border border-outline-variant/30 overflow-hidden relative group">
+                    <img :src="selectedRequest.proofUrl" 
+                      class="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
+                      @click="openLightbox(selectedRequest.proofUrl)" />
+                    <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                      <span class="material-symbols-outlined text-white text-2xl">zoom_in</span>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Notes / decline feedback -->
-                <div class="space-y-xs">
+                <div v-if="selectedRequest.status === 'pending'" class="space-y-xs">
                   <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Payout comments (Required for decline)</label>
                   <textarea v-model="reviewNotes" placeholder="Transaction ID, external notes e.t.c..."
                     class="input-field resize-none h-20 text-sm"></textarea>
                 </div>
+                <div v-else-if="selectedRequest.adminNotes" class="space-y-xs">
+                  <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Payout Comments</label>
+                  <p class="text-sm text-on-surface bg-surface-container-low p-md rounded-xl border border-outline-variant/30 italic">
+                    {{ selectedRequest.adminNotes }}
+                  </p>
+                </div>
 
                 <!-- Actions -->
-                <div class="flex gap-md">
+                <div v-if="selectedRequest.status === 'pending'" class="flex gap-md">
                   <button @click="processWithdrawal('approved')" :disabled="processingRequest"
                     class="flex-grow gold-gradient text-on-primary font-bold py-md rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-transform shadow-gold text-xs disabled:opacity-50 cursor-pointer">
                     <LoadingSpinner v-if="processingRequest && actionType === 'approved'" size="sm" color="#ffffff" />
@@ -464,6 +483,10 @@ const payoutForm = ref({
 })
 
 const pollingInterval = ref(null)
+let isPolling = false
+
+const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+notificationSound.volume = 0.5
 
 async function fetchWithdrawalsSilent() {
   try {
@@ -491,9 +514,7 @@ async function fetchWithdrawalsSilent() {
     const newPendingCount = newList.filter(w => w.status === 'pending').length
     
     if (newPendingCount > oldPendingCount) {
-      const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
-      audio.volume = 0.5
-      audio.play().catch(() => {})
+      notificationSound.play().catch(() => {})
       ui.success('New pending P2P withdrawal request received!')
     }
 
@@ -550,6 +571,31 @@ async function fetchPlayerDossier(userId) {
   }
 }
 
+const startPolling = () => {
+  stopPolling()
+  pollingInterval.value = setInterval(async () => {
+    if (isPolling || document.hidden) return
+    isPolling = true
+    try {
+      await fetchWithdrawalsSilent()
+    } finally {
+      isPolling = false
+    }
+  }, 15000)
+}
+
+const stopPolling = () => {
+  if (pollingInterval.value) {
+    clearInterval(pollingInterval.value)
+    pollingInterval.value = null
+  }
+}
+
+const handleVisibility = () => {
+  if (document.hidden) stopPolling()
+  else startPolling()
+}
+
 onMounted(async () => {
   ui.startLoading('Loading Withdrawal Queue...')
   try {
@@ -557,16 +603,13 @@ onMounted(async () => {
   } finally {
     ui.stopLoading()
   }
-  
-  pollingInterval.value = setInterval(() => {
-    fetchWithdrawalsSilent()
-  }, 5000)
+  startPolling()
+  document.addEventListener('visibilitychange', handleVisibility)
 })
 
 onUnmounted(() => {
-  if (pollingInterval.value) {
-    clearInterval(pollingInterval.value)
-  }
+  stopPolling()
+  document.removeEventListener('visibilitychange', handleVisibility)
 })
 
 watch(selectedRequest, (newVal) => {

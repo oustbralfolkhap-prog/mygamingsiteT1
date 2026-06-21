@@ -486,6 +486,7 @@ const unifiedTransactions = computed(() => {
 })
 
 const pollingInterval       = ref(null)
+let isWalletPolling         = false
 const activePayoutMethods   = ref([])
 const showLightbox          = ref(false)
 const lightboxImageUrl      = ref('')
@@ -519,17 +520,40 @@ async function fetchMyPayments(silent = false) {
   }
 }
 
+function stopWalletPolling() {
+  if (pollingInterval.value) {
+    clearInterval(pollingInterval.value)
+    pollingInterval.value = null
+  }
+}
+
+function startWalletPolling() {
+  stopWalletPolling()
+  pollingInterval.value = setInterval(async () => {
+    if (isWalletPolling || document.hidden) return
+    isWalletPolling = true
+    try {
+      await fetchMyPayments(true)
+    } finally {
+      isWalletPolling = false
+    }
+  }, 30000)
+}
+
+const handleWalletVisibility = () => {
+  if (document.hidden) stopWalletPolling()
+  else startWalletPolling()
+}
+
 onMounted(async () => {
   await fetchMyPayments(false)
-  pollingInterval.value = setInterval(() => {
-    fetchMyPayments(true)
-  }, 6000)
+  startWalletPolling()
+  document.addEventListener('visibilitychange', handleWalletVisibility)
 })
 
 onUnmounted(() => {
-  if (pollingInterval.value) {
-    clearInterval(pollingInterval.value)
-  }
+  stopWalletPolling()
+  document.removeEventListener('visibilitychange', handleWalletVisibility)
 })
 
 async function openDepositModal(method) {

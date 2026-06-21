@@ -54,10 +54,10 @@
             
             <div v-if="getGameCover(game.id)" class="w-full h-full bg-[#171324] relative overflow-hidden">
               <!-- Blurred ambient background -->
-              <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
+              <img :src="getGameCover(game.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
               <!-- Crisp centered logo (constrained to upper part to avoid text overlap) -->
               <div class="w-full h-[75%] flex items-center justify-center p-2.5 relative z-10 mt-2">
-                <img :src="getGameCover(game.id)" class="max-w-full max-h-full object-contain group-hover:scale-105 transition-transform duration-500" />
+                <img :src="getGameCover(game.id)" loading="lazy" class="max-w-full max-h-full object-contain group-hover:scale-105 transition-transform duration-500" />
               </div>
               <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/95 via-transparent to-transparent pointer-events-none z-20"></div>
             </div>
@@ -96,9 +96,9 @@
               <!-- Game Cover Graphic -->
               <div v-if="getGameCover(game.id)" class="aspect-[143/209] w-full overflow-hidden flex items-center justify-center bg-[#171324] relative p-1.5">
                 <!-- Blurred ambient background -->
-                <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
+                <img :src="getGameCover(game.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
                 <!-- Crisp centered cover -->
-                <img :src="getGameCover(game.id)" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
+                <img :src="getGameCover(game.id)" loading="lazy" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
                 <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
               </div>
               
