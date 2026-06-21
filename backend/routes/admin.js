@@ -123,13 +123,26 @@ router.get('/users', async (req, res) => {
 });
 
 // ─── Create Admin User ────────────────────────────────────────────────────────
-router.post('/users', requireRole('superadmin'), async (req, res) => {
+router.post('/users', async (req, res) => {
   try {
     const { name, email, role, password } = req.body;
 
-    // Prevent creating superadmin unless caller is superadmin
-    if (role === 'superadmin' && req.user.role !== 'superadmin') {
-      return res.status(403).json({ success: false, message: 'Cannot create superadmin' });
+    const roleHierarchy = {
+      superadmin: 3,
+      admin: 2,
+      agent: 1,
+      user: 0
+    };
+
+    const requesterRoleVal = roleHierarchy[req.user.role] || 0;
+    const targetRoleVal = roleHierarchy[role] || 0;
+
+    // Requester must have equal or higher role level than the role they are trying to create
+    if (requesterRoleVal < targetRoleVal) {
+      return res.status(403).json({ 
+        success: false, 
+        message: `Insufficient permissions: A ${req.user.role} cannot create a ${role}` 
+      });
     }
 
     const existing = await User.findOne({ email: email.toLowerCase() });
@@ -163,17 +176,41 @@ router.post('/users', requireRole('superadmin'), async (req, res) => {
   }
 });
 
-// ─── Update User Details (Superadmin) ───────────────────────────────────────────
-router.patch('/users/:id', requireRole('superadmin'), async (req, res) => {
+// ─── Update User Details ───────────────────────────────────────────────────────────
+router.patch('/users/:id', async (req, res) => {
   try {
     const { name, email, role, password } = req.body;
     
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
-    // Prevent elevating to superadmin unless requester is superadmin
-    if (role === 'superadmin' && req.user.role !== 'superadmin') {
-      return res.status(403).json({ success: false, message: 'Cannot elevate to superadmin' });
+    const roleHierarchy = {
+      superadmin: 3,
+      admin: 2,
+      agent: 1,
+      user: 0
+    };
+
+    const requesterRoleVal = roleHierarchy[req.user.role] || 0;
+    const targetCurrentRoleVal = roleHierarchy[user.role] || 0;
+
+    // Requester must have equal or higher role level than the target's current role
+    if (requesterRoleVal < targetCurrentRoleVal) {
+      return res.status(403).json({ 
+        success: false, 
+        message: `Insufficient permissions: A ${req.user.role} cannot edit a ${user.role}` 
+      });
+    }
+
+    // If changing the target's role, requester must have equal or higher level than the new role
+    if (role) {
+      const targetNewRoleVal = roleHierarchy[role] || 0;
+      if (requesterRoleVal < targetNewRoleVal) {
+        return res.status(403).json({ 
+          success: false, 
+          message: `Insufficient permissions: A ${req.user.role} cannot set role to ${role}` 
+        });
+      }
     }
 
     if (name) user.name = name.trim();
@@ -202,8 +239,8 @@ router.patch('/users/:id', requireRole('superadmin'), async (req, res) => {
   }
 });
 
-// ─── Delete Admin User (Superadmin) ─────────────────────────────────────────────
-router.delete('/users/:id', requireRole('superadmin'), async (req, res) => {
+// ─── Delete Admin User ─────────────────────────────────────────────────────────────
+router.delete('/users/:id', async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
@@ -211,6 +248,24 @@ router.delete('/users/:id', requireRole('superadmin'), async (req, res) => {
     // Prevent deleting themselves
     if (user._id.toString() === req.user._id.toString()) {
       return res.status(400).json({ success: false, message: 'Cannot delete your own account' });
+    }
+
+    const roleHierarchy = {
+      superadmin: 3,
+      admin: 2,
+      agent: 1,
+      user: 0
+    };
+
+    const requesterRoleVal = roleHierarchy[req.user.role] || 0;
+    const targetRoleVal = roleHierarchy[user.role] || 0;
+
+    // Requester must have equal or higher role level than target user's role
+    if (requesterRoleVal < targetRoleVal) {
+      return res.status(403).json({ 
+        success: false, 
+        message: `Insufficient permissions: A ${req.user.role} cannot delete a ${user.role}` 
+      });
     }
 
     await User.findByIdAndDelete(req.params.id);
@@ -232,11 +287,42 @@ router.delete('/users/:id', requireRole('superadmin'), async (req, res) => {
 });
 
 // ─── Update User Role ─────────────────────────────────────────────────────────
-router.patch('/users/:id/role', requireRole('superadmin'), async (req, res) => {
+router.patch('/users/:id/role', async (req, res) => {
   try {
     const { role } = req.body;
-    const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true });
+    
+    const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    const roleHierarchy = {
+      superadmin: 3,
+      admin: 2,
+      agent: 1,
+      user: 0
+    };
+
+    const requesterRoleVal = roleHierarchy[req.user.role] || 0;
+    const targetCurrentRoleVal = roleHierarchy[user.role] || 0;
+    const targetNewRoleVal = roleHierarchy[role] || 0;
+
+    // Requester must have equal or higher role level than target's current role
+    if (requesterRoleVal < targetCurrentRoleVal) {
+      return res.status(403).json({ 
+        success: false, 
+        message: `Insufficient permissions: A ${req.user.role} cannot change the role of a ${user.role}` 
+      });
+    }
+
+    // Requester must have equal or higher level than the new role
+    if (requesterRoleVal < targetNewRoleVal) {
+      return res.status(403).json({ 
+        success: false, 
+        message: `Insufficient permissions: A ${req.user.role} cannot set role to ${role}` 
+      });
+    }
+
+    user.role = role;
+    await user.save();
 
     await AuditLog.create({
       actorId: req.user._id,

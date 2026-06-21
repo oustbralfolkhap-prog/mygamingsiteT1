@@ -66,10 +66,10 @@
               <td class="px-lg py-lg text-sm text-on-surface-variant">{{ admin.lastLogin }}</td>
               <td class="px-lg py-lg text-right">
                 <div class="flex justify-end gap-sm">
-                  <button @click="openEditModal(admin)" class="p-2 text-on-surface-variant hover:text-primary transition-colors" title="Edit Staff Details">
+                  <button v-if="canManageUser(admin.role)" @click="openEditModal(admin)" class="p-2 text-on-surface-variant hover:text-primary transition-colors" title="Edit Staff Details">
                     <span class="material-symbols-outlined">edit</span>
                   </button>
-                  <button @click="deleteUser(admin)" class="p-2 text-on-surface-variant hover:text-error transition-colors" title="Remove Staff User">
+                  <button v-if="canManageUser(admin.role) && admin.id !== auth.user?.id" @click="deleteUser(admin)" class="p-2 text-on-surface-variant hover:text-error transition-colors" title="Remove Staff User">
                     <span class="material-symbols-outlined">delete_forever</span>
                   </button>
                 </div>
@@ -166,7 +166,7 @@
               <div>
                 <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Security Role</label>
                 <div class="grid grid-cols-3 gap-sm">
-                  <label v-for="r in ['agent', 'admin', 'superadmin']" :key="r"
+                  <label v-for="r in allowedRoles" :key="r"
                     class="flex items-center gap-xs p-md rounded-lg cursor-pointer border transition-all"
                     :class="newUser.role === r ? 'border-primary/50 bg-primary/5' : 'border-outline-variant/30 bg-surface-container-high'">
                     <input type="radio" v-model="newUser.role" :value="r" class="text-primary" />
@@ -216,7 +216,7 @@
               <div>
                 <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Security Role</label>
                 <div class="grid grid-cols-3 gap-sm">
-                  <label v-for="r in ['agent', 'admin', 'superadmin']" :key="r"
+                  <label v-for="r in allowedRoles" :key="r"
                     class="flex items-center gap-xs p-md rounded-lg cursor-pointer border transition-all"
                     :class="editForm.role === r ? 'border-primary/50 bg-primary/5' : 'border-outline-variant/30 bg-surface-container-high'">
                     <input type="radio" v-model="editForm.role" :value="r" class="text-primary" />
@@ -284,13 +284,15 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
+import { useAuthStore } from '@/store/auth'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 
 const ui = useUiStore()
+const auth = useAuthStore()
 
 const showCreateModal = ref(false)
 const showEditModal   = ref(false)
@@ -302,6 +304,23 @@ const editForm = ref({ id: '', name: '', email: '', role: '', password: '' })
 const admins = ref([])
 const creatingUser = ref(false)
 const updatingUser = ref(false)
+
+const roleHierarchy = {
+  superadmin: 3,
+  admin: 2,
+  agent: 1,
+  user: 0
+}
+
+const canManageUser = (targetRole) => {
+  const requesterRole = auth.user?.role || 'user'
+  return roleHierarchy[requesterRole] >= roleHierarchy[targetRole]
+}
+
+const allowedRoles = computed(() => {
+  const requesterRole = auth.user?.role || 'user'
+  return ['agent', 'admin', 'superadmin'].filter(r => roleHierarchy[requesterRole] >= roleHierarchy[r])
+})
 
 onMounted(async () => {
   ui.startLoading('Loading Role Management...')
