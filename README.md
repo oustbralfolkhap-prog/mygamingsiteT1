@@ -1,183 +1,273 @@
 # 👑 Uptown Slots — Elite Nightlife Gaming Platform
 
-A full-stack web application built with Vue 3, Node.js/Express, and MongoDB Atlas.
+A premium, full-stack gaming platform built with Vue 3 (Vite), Node.js (Express), and MongoDB Atlas. Uptown Slots manages user wallets, VIP rewards, daily spins, internal chat support, and integrates directly with external gaming systems (such as Orion Stars, Game Vault, Juwa, Egame, and more).
 
 ---
 
-## Tech Stack
+## 🗺️ System Architecture & Data Flow
 
-| Layer    | Technology                                    |
-|----------|-----------------------------------------------|
-| Frontend | Vue 3, Vite, Pinia, Vue Router, Tailwind CSS  |
-| Backend  | Node.js, Express.js                           |
-| Database | MongoDB Atlas (Mongoose ODM)                  |
-| Auth     | Google OAuth 2.0 (Passport.js) + JWT          |
+Uptown Slots acts as a central player account management (PAM) platform, orchestrating balances, credentials, and customer support, while connecting to region-restricted external game engines.
+
+```mermaid
+graph TD
+    %% Clients
+    subgraph Clients ["Client Layer"]
+        UserApp["Vue 3 User App<br/>(Port 5173)"]
+        AdminApp["Vue 3 Admin Panel<br/>(Port 5174)"]
+    end
+
+    %% API Gateway & Backend
+    subgraph Backend ["Express API Server (Port 3000)"]
+        API["Express Router & Middleware<br/>(Auth, Rate Limiters, Production Guards)"]
+        Orchestrator["GameOrchestrator.js<br/>(APIs & Automation Adapters)"]
+        GeminiClient["Gemini API Client<br/>(Captcha Breaking)"]
+        ProxyAgent["HTTPS Proxy Agent<br/>(US Proxy Routing)"]
+    end
+
+    %% Persistence
+    subgraph Data ["Storage Layer"]
+        MongoDB[("MongoDB Atlas Database")]
+    end
+
+    %% Third Party
+    subgraph External ["External Services & Engines"]
+        Cloudinary["Cloudinary CDN<br/>(Deposit & Payout Proofs)"]
+        Resend["Resend SMTP<br/>(OTP Emails)"]
+        GameAPIs["External Game Engines<br/>(Orion Stars, Game Vault, Juwa, etc.)"]
+    end
+
+    %% Connections
+    UserApp -->|REST / JWT| API
+    AdminApp -->|REST / JWT / Admin Guards| API
+    API --> MongoDB
+    
+    API --> Orchestrator
+    Orchestrator -->|US Proxy Routing| ProxyAgent
+    ProxyAgent -->|Region-Locked REST/ASP.NET| GameAPIs
+    
+    Orchestrator -->|Captcha OCR Images| GeminiClient
+    GeminiClient -->|Solved Text Response| Orchestrator
+    
+    API -->|Upload Proofs| Cloudinary
+    API -->|Send Verify Code| Resend
+```
 
 ---
 
-## Project Structure
+## 📂 Project Structure
 
 ```
 uptown-slots/
-├── backend/                  # Express API
-│   ├── config/passport.js    # Google OAuth strategy
-│   ├── middleware/auth.js    # JWT protect + requireRole
-│   ├── models/               # Mongoose schemas
-│   │   ├── User.js
-│   │   ├── GameAccount.js
-│   │   └── index.js          # SpinReward, ScoreTransaction, ChatThread, etc.
-│   ├── routes/               # REST API endpoints
-│   │   ├── auth.js           # /api/auth/google + /api/auth/me
-│   │   ├── spin.js           # /api/spin/eligibility + /api/spin/spin
-│   │   ├── games.js          # /api/games + /api/games/accounts
-│   │   ├── admin.js          # /api/admin/* (requires admin role)
-│   │   ├── support.js        # /api/support/threads
-│   │   ├── payments.js       # /api/payments/submit
-│   │   └── users.js          # /api/users/profile
-│   ├── server.js             # Main entry point
-│   └── .env.example          # ← Copy to .env and fill in values
+├── backend/                        # Express API & Orchestrator Services
+│   ├── config/
+│   │   ├── cloudinary.js           # Cloudinary image upload config
+│   │   ├── gameOrchestrator.js     # External game automation & session engine
+│   │   ├── mail.js                 # Resend SMTP email integration
+│   │   └── passport.js             # Google OAuth strategy
+│   ├── middleware/
+│   │   └── auth.js                 # JWT verification and user role guards
+│   ├── models/                     # Mongoose schemas & indexing rules
+│   │   ├── User.js                 # VIP status, daily spins, wallets
+│   │   ├── GameAccount.js          # Player credentials on external game engines
+│   │   └── index.js                # Support chat threads, transactions, payments
+│   ├── routes/                     # REST API endpoints
+│   ├── server.js                   # Application bootstrap and CORS settings
+│   └── .env.example                # Sample configurations
 │
-└── frontend/                 # Vue 3 SPA
+├── frontend/                       # Vue 3 SPA for player wallets & gaming
+│   ├── src/
+│   │   ├── store/                  # Pinia stores (auth, support)
+│   │   ├── composables/            # Axios API clients
+│   │   ├── router/                 # Navigation guards
+│   │   ├── views/                  # Dashboard, Spin Wheel, Wallets, Support
+│   │   └── main.js
+│   └── tailwind.config.js          # Uptown UI design tokens
+│
+└── admin/                          # Vue 3 SPA for administrative operations
     ├── src/
-    │   ├── store/auth.js     # Pinia auth store
-    │   ├── composables/      # Axios API client
-    │   ├── router/index.js   # All routes + guards
-    │   ├── components/       # Layout + UI components
-    │   │   ├── layout/       # TopNav, SideNav, AppLayout, AppFooter
-    │   │   └── ui/           # ChatWidget
-    │   └── views/
-    │       ├── public/       # Home, Login, Games, GameDetail, AuthCallback
-    │       ├── user/         # Dashboard, Spin, Account, Support, Wallet
-    │       └── admin/        # AdminDashboard, RoleManagement, Credentials, PaymentQueue, AdminSupport
-    ├── tailwind.config.js    # Full Uptown Slots design system
-    └── vite.config.js        # Dev server + API proxy
+    │   ├── store/                  # Pinia stores (auth, admin, support)
+    │   ├── views/                  # Admin KPIs, Payment approval, Tickets
+    │   └── main.js
+    └── tailwind.config.js          # Uptown Admin UI design tokens
 ```
 
 ---
 
-## Quick Start
+## ⚡ Quick Start
 
-### 1. Clone and Install
+### 1. Installation
+
+Install dependencies in the backend, player frontend, and admin frontend:
 
 ```bash
-# Backend
+# Install backend packages
 cd backend
-cp .env.example .env        # Fill in your values
 npm install
 
-# Frontend
+# Install user frontend packages
 cd ../frontend
+npm install
+
+# Install admin frontend packages
+cd ../admin
 npm install
 ```
 
 ### 2. Configure Environment Variables
 
-Edit `backend/.env`:
+Create a `.env` file inside the `backend/` directory and populate it based on [backend/.env.example](file:///Users/hammadmaqsood/Documents/uptown-slots/backend/.env.example):
 
 ```env
-MONGODB_URI=mongodb+srv://<user>:<pass>@<cluster>.mongodb.net/uptownslots
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
-JWT_SECRET=change_this_to_a_long_random_string
-SESSION_SECRET=another_long_random_string
+PORT=3000
+NODE_ENV=development
+
+# Database connection
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/uptownslots
+
+# Google OAuth Setup
+GOOGLE_CLIENT_ID=your_client_id
+GOOGLE_CLIENT_SECRET=your_client_secret
+GOOGLE_CALLBACK_URL=http://localhost:3000/api/auth/google/callback
+
+# JWT & Session Secrets
+JWT_SECRET=super_secret_jwt_key
+SESSION_SECRET=super_secret_session_key
+
+# Frontend URL mapping (for CORS and callbacks)
 FRONTEND_URL=http://localhost:5173
+
+# U.S. Proxy Settings (External game engines check request locations)
+USE_US_PROXY=yes
+US_PROXY_URL=http://username:password@proxyip:port
+
+# Resend SMTP Config (for Login/Registration OTPs)
+SMTP_HOST=smtp.resend.com
+SMTP_PORT=587
+SMTP_USER=resend
+SMTP_PASS=your_resend_smtp_key
+SMTP_FROM="Uptown Slots VIP Lounge" <no-reply@uptownslots.com>
+
+# Cloudinary Config
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+# Google Gemini API Key (Solved Captchas internally via gemini-2.5-flash)
+CAPTCHA_API_KEY=your_gemini_api_key
 ```
 
-### 3. Set Up Google OAuth
+### 3. Run Development Servers
 
-1. Go to [console.cloud.google.com](https://console.cloud.google.com)
-2. Create a new project → APIs & Services → Credentials
-3. Create OAuth 2.0 Client ID (Web application)
-4. Add Authorized Redirect URI: `http://localhost:5000/api/auth/google/callback`
-5. Copy Client ID and Secret into `.env`
-
-### 4. Set Up MongoDB Atlas
-
-1. Go to [mongodb.com/atlas](https://mongodb.com/atlas) → Create free cluster
-2. Create database user and whitelist your IP
-3. Get connection string → paste into `MONGODB_URI`
-
-### 5. Run Development Servers
+Start the database, API, and client interfaces concurrently:
 
 ```bash
-# Terminal 1 — Backend (port 5000)
+# Terminal 1: Backend Server (runs on Port 3000)
 cd backend
 npm run dev
 
-# Terminal 2 — Frontend (port 5173)
+# Terminal 2: User Web App (runs on Port 5173)
 cd frontend
+npm run dev
+
+# Terminal 3: Admin Dashboard App (runs on Port 5174)
+cd admin
 npm run dev
 ```
 
-Open: **http://localhost:5173**
-
 ---
 
-## User Roles
+## 🛠️ Database Setup & Utility Scripts
 
-| Role        | Permissions                                           |
-|-------------|-------------------------------------------------------|
-| user        | Browse games, spin wheel, manage game accounts        |
-| agent       | All user perms + access support chat admin panel      |
-| admin       | All above + payment review, game credentials          |
-| superadmin  | Full access including role management                 |
+To assist in local development, the backend contains utility scripts to reset, seed, or configure roles in your MongoDB database:
 
----
-
-## Key Features
-
-- **Google OAuth** → JWT token → Vue frontend auth
-- **Spin Wheel** — 12 segments, daily spins, streak tracking, win overlay
-- **Game Accounts** — Create, view credentials, add/withdraw score, reset password
-- **Admin Dashboard** — KPIs, support queue, payout approval, activity log
-- **Live Support Chat** — Thread-based, agent claim, typing indicator
-- **Payment Queue** — Deposit proof review, approve/reject/review flow
-- **VIP System** — Bronze → Diamond → Black Diamond tiers
-
----
-
-## Design System
-
-| Token        | Value                    |
-|-------------|--------------------------|
-| Background   | `#16130b`                |
-| Primary Gold | `#f2ca50`                |
-| Secondary    | `#d3bbff` / `#5d03ca`    |
-| Glass panels | `rgba(42,32,61,0.6)` + `backdrop-filter: blur(20px)` |
-| Fonts        | Montserrat (display) + Inter (body) |
-
----
-
-## API Reference
-
+### Reset Database & Seed Superadmin
+Wipes all users, transaction history, chat threads, game accounts, and audit logs. It then provisions a fresh `superadmin` profile:
+```bash
+cd backend
+node resetDatabaseWithSuperadmin.js
 ```
-GET  /api/auth/google              → Redirect to Google OAuth
-GET  /api/auth/google/callback     → Returns JWT via redirect
-GET  /api/auth/me                  → Current user (requires Bearer token)
+*   **Default Superadmin Credentials:**
+    *   **Email:** `superadmin@uptownslots.com`
+    *   **Password:** `zxcv321`
 
-GET  /api/spin/eligibility         → Spins left today
-POST /api/spin/spin                → Perform a spin
-GET  /api/spin/history             → Spin history
-
-GET  /api/games                    → Game catalog
-GET  /api/games/:id                → Single game
-GET  /api/games/accounts/my        → My game accounts
-POST /api/games/accounts           → Create game account
-POST /api/games/accounts/:id/add-score
-POST /api/games/accounts/:id/withdraw
-POST /api/games/accounts/:id/reset-password
-
-POST /api/payments/submit          → Submit deposit proof
-GET  /api/payments/my              → My payment history
-
-POST /api/support/threads          → Create support ticket
-GET  /api/support/threads          → My threads
-POST /api/support/threads/:id/messages → Send message
-
-GET  /api/admin/dashboard          → KPIs (admin only)
-GET  /api/admin/users              → All users
-PATCH /api/admin/users/:id/role    → Update role (superadmin)
-GET  /api/admin/credentials        → Game credentials
-PATCH /api/admin/payments/:id      → Approve/reject payment
+### Seed Game Credentials
+Seeds external API connection parameters (like API endpoints and admin login tokens) for external systems like *Game Vault*:
+```bash
+node seedCredentials.js
 ```
+
+### Promoting Users to Admins/Agents
+To assign administration roles to a registered email account:
+```bash
+node setAdmin.js --email=user@example.com --role=admin
+# Roles available: user, agent, admin, superadmin
+```
+
+### Run Integration Tests
+Simulates a test user, registers a test *Game Vault* account, checks connection capabilities, and exercises the transaction wallet safety locks:
+```bash
+node verifyIntegration.js
+```
+
+---
+
+## 📈 Core Business Rules & Flows
+
+To maintain platform stability and protect game revenues, Uptown Slots enforces strict financial controls:
+
+### 1. Wallets Architecture
+Every user maintains two separate balances on the platform:
+*   **Deposit Balance (Cash):** Loaded via real payment deposits. It can be loaded into any external game account and converted back to cash at a **1:1 ratio** upon withdrawal.
+*   **Freeplay Balance (Promotional):** Earned via Daily Spin Wheels, streaks, or promotional bonuses. It can be loaded into external game accounts, but plays by promotional rules.
+
+### 2. Credit Transfer Lock (Safety Rule)
+To prevent balance mixing and exploit loops:
+*   **Transfer Eligibility:** A player **cannot** load credits (either cash or freeplay) into an external game account if the game account's current balance is **$\ge$ $1.00**.
+*   The game balance must be played down below **$1.00** before additional credits from the platform wallet can be loaded.
+
+### 3. Payout Conversion Rules
+Redemption behaves differently depending on the wallet source:
+*   **Deposit-Sourced Play:** If a game account was loaded using the *Deposit Balance*, withdrawals are credited back to the user's platform cash balance at a **1:1 ratio**.
+*   **Freeplay-Sourced Play:** If the game account was loaded using *Freeplay Balance*:
+    1.  The player must accumulate a balance of **$\ge$ $10.00** in the game account to request a cashout.
+    2.  Redemption converts at a **10% conversion rate** (e.g., a $10.00 promotional game score converts to $1.00 of real cash in the platform wallet).
+
+### 4. Deposit Approvals (Payment Queue)
+*   Users upload screenshots of Chime or PayPal transactions, generating a `PaymentConfirmation` ticket.
+*   Screenshots are uploaded to Cloudinary, and the ticket is queued with a `pending` status.
+*   Admins review the proof in their panel, marking it `approved` (credits the user's Deposit Balance) or `rejected` (with review notes).
+
+---
+
+## 🤖 Game Orchestration & Captcha Solving
+
+The `GameOrchestrator.js` engine acts as a unified facade mapping general commands (`fetchExternalUserDetails`, `rechargeExternalScore`, `redeemExternalScore`) to multiple external engine endpoints:
+
+1.  **Game Vault Family:** (`game_vault`, `vegas_sweep`, `juwa`, `juwa_2`)
+2.  **Egame Family:** (`egame`, `ultra_panda`, `vblink`, `golden_treasure`)
+3.  **Orion Stars Family:** (`orion_stars`, `milkyway`, `fire_kirin`, `panda_masters`)
+4.  **Game Room Family:** (`game_room`, `cash_machine`)
+
+### Captcha-Solving Integration
+For ASP.NET-based systems (like Orion Stars), the orchestrator automatically detects session timeouts and handles captcha verification challenges:
+*   Fetches the captcha challenge image from the target engine.
+*   Submits the image payload to the Google Gemini Vision model (`gemini-2.5-flash`).
+*   Submits the solved captcha text to perform a headless login, updates the database cache with the new session cookie, and recovers the session seamlessly.
+
+### Region-Latching Bypass
+Since external game providers only whitelist U.S. network IPs, you must set `USE_US_PROXY=yes` and supply a working `US_PROXY_URL` in development environments outside the US to prevent authentication failures.
+
+---
+
+## 🔒 Security Protocols
+
+*   **Production Lockdowns:** In production (`NODE_ENV=production`), the backend checks incoming header origins and referers. It will reject request traffic originating from domains not whitelisted in the `FRONTEND_URL` environment variables.
+*   **Rate Limiting:** Authentication routes are restricted to **20 attempts per 15 minutes**; general API routes are capped at **100 requests per minute** per client.
+
+---
+
+## 💻 Developer Contribution Guidelines
+
+*   **API Composables:** In both frontends, network requests should be centralized inside the `src/composables/` directories. Do not make direct, ad-hoc Axios calls inside UI components.
+*   **Global State:** Manage user authentication credentials, loading overlays, and support tickets via Pinia stores located in `src/store/`.
+*   **Routing & Access Checks:** Always register new routes in `src/router/index.js` and assign appropriate meta fields (`requiresAuth: true` or `role: 'admin'`) to protect views from unauthorized access.

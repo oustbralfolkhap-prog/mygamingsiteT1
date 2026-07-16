@@ -3,6 +3,8 @@
 **/dist/
 **/.env
 **/.env.*
+!**/.env.example
+backend/seedCredentials.js
 **/*.log
 
 # OS-specific files
