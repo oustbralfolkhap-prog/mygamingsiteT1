@@ -2,7 +2,8 @@ const axios = require('axios');
 const { GameCredential } = require('../models/index');
 const { HttpsProxyAgent } = require('https-proxy-agent');
 const { GoogleGenerativeAI } = require("@google/generative-ai");
-const genAI = new GoogleGenerativeAI(process.env.CAPTCHA_API_KEY );
+const rawApiKey = process.env.CAPTCHA_API_KEY;
+const genAI = new GoogleGenerativeAI(rawApiKey ? rawApiKey.trim() : "");
 const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
 
 const useProxy = process.env.USE_US_PROXY === 'yes';
@@ -98,7 +99,7 @@ class GameOrchestrator {
   }
 
   static async loginOrionWithCaptchaSolver(credential) {
-    const apiKey = process.env.CAPTCHA_API_KEY;
+    const apiKey = process.env.CAPTCHA_API_KEY ? process.env.CAPTCHA_API_KEY.trim() : '';
     if (!apiKey) {
       throw new Error("CAPTCHA API Key (CAPTCHA_API_KEY) is not configured in environment variables.");
     }
