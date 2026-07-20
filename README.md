@@ -152,7 +152,7 @@ CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 
-# Google Gemini API Key (Solved Captchas internally via gemini-2.5-flash)
+# Google Gemini API Key (Solved Captchas internally via gemini-3.5-flash)
 CAPTCHA_API_KEY=your_gemini_api_key
 ```
 
@@ -251,7 +251,7 @@ The `GameOrchestrator.js` engine acts as a unified facade mapping general comman
 ### Captcha-Solving Integration
 For ASP.NET-based systems (like Orion Stars), the orchestrator automatically detects session timeouts and handles captcha verification challenges:
 *   Fetches the captcha challenge image from the target engine.
-*   Submits the image payload to the Google Gemini Vision model (`gemini-2.5-flash`).
+*   Submits the image payload to the Google Gemini Vision model (`gemini-3.5-flash`).
 *   Submits the solved captcha text to perform a headless login, updates the database cache with the new session cookie, and recovers the session seamlessly.
 
 ### Region-Latching Bypass

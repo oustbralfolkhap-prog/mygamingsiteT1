@@ -3,7 +3,7 @@ const { GameCredential } = require('../models/index');
 const { HttpsProxyAgent } = require('https-proxy-agent');
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const genAI = new GoogleGenerativeAI(process.env.CAPTCHA_API_KEY );
-const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
 
 const useProxy = process.env.USE_US_PROXY === 'yes';
 const proxyUrl = process.env.US_PROXY_URL;
