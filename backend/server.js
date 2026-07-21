@@ -128,6 +128,15 @@ mongoose.connect(process.env.MONGODB_URI, {
 })
   .then(async () => {
     console.log('✅ MongoDB Atlas connected');
+    
+    // Auto-seed default game API base URLs
+    try {
+      const { seedDefaultGameUrls } = require('./config/seeder');
+      await seedDefaultGameUrls();
+    } catch (e) {
+      console.error('❌ Failed to run game URL auto-seeder:', e);
+    }
+
     try {
       const { ChatThread, ChatMessage } = require('./models/index');
       const threadsWithMsgs = await ChatMessage.distinct('threadId', { senderRole: { $ne: 'system' } });
