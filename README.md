@@ -136,10 +136,6 @@ SESSION_SECRET=super_secret_session_key
 # Frontend URL mapping (for CORS and callbacks)
 FRONTEND_URL=http://localhost:5173
 
-# U.S. Proxy Settings (External game engines check request locations)
-USE_US_PROXY=yes
-US_PROXY_URL=http://username:password@proxyip:port
-
 # Resend SMTP Config (for Login/Registration OTPs)
 SMTP_HOST=smtp.resend.com
 SMTP_PORT=587
@@ -154,6 +150,10 @@ CLOUDINARY_API_SECRET=your_api_secret
 
 # Google Gemini API Key (Solved Captchas internally via gemini-3.5-flash)
 CAPTCHA_API_KEY=your_gemini_api_key
+
+# Conditional U.S. Proxy Routing (yes/true or no/false)
+USE_US_PROXY=yes
+US_PROXY_URL=http://username:password@proxy_ip:port/
 ```
 
 ### 3. Run Development Servers
@@ -248,14 +248,17 @@ The `GameOrchestrator.js` engine acts as a unified facade mapping general comman
 3.  **Orion Stars Family:** (`orion_stars`, `milkyway`, `fire_kirin`, `panda_masters`)
 4.  **Game Room Family:** (`game_room`, `cash_machine`)
 
+### Conditional U.S. Proxy Routing
+To support seamless regional bypass for strict geographic locks enforced by game servers:
+* **Conditional Activation:** If the environment variable `USE_US_PROXY` is set to `yes` or `true`, a global Axios request interceptor attaches the proxy configured in `US_PROXY_URL` using `https-proxy-agent`.
+* **Direct Routing:** If `USE_US_PROXY` is disabled or absent, all traffic connects directly from your host server's network without using a proxy.
+* This architecture allows toggling proxy modes dynamically without any hardcoded modifications to endpoint logic.
+
 ### Captcha-Solving Integration
 For ASP.NET-based systems (like Orion Stars), the orchestrator automatically detects session timeouts and handles captcha verification challenges:
 *   Fetches the captcha challenge image from the target engine.
 *   Submits the image payload to the Google Gemini Vision model (`gemini-3.5-flash`).
 *   Submits the solved captcha text to perform a headless login, updates the database cache with the new session cookie, and recovers the session seamlessly.
-
-### Region-Latching Bypass
-Since external game providers only whitelist U.S. network IPs, you must set `USE_US_PROXY=yes` and supply a working `US_PROXY_URL` in development environments outside the US to prevent authentication failures.
 
 ---
 

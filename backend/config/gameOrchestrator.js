@@ -1,15 +1,24 @@
 const axios = require('axios');
-const { GameCredential } = require('../models/index');
 const { HttpsProxyAgent } = require('https-proxy-agent');
+
+// Global Axios request interceptor to conditionally apply the U.S. proxy
+axios.interceptors.request.use((config) => {
+  const useProxy = process.env.USE_US_PROXY === 'yes' || process.env.USE_US_PROXY === 'true';
+  const proxyUrl = process.env.US_PROXY_URL;
+
+  if (useProxy && proxyUrl) {
+    config.httpsAgent = new HttpsProxyAgent(proxyUrl);
+  }
+  return config;
+}, (error) => {
+  return Promise.reject(error);
+});
+
+const { GameCredential } = require('../models/index');
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const rawApiKey = process.env.CAPTCHA_API_KEY;
 const genAI = new GoogleGenerativeAI(rawApiKey ? rawApiKey.trim() : "");
 const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
-
-const useProxy = process.env.USE_US_PROXY === 'yes';
-const proxyUrl = process.env.US_PROXY_URL;
-const usProxyAgent = (useProxy && proxyUrl) ? new HttpsProxyAgent(proxyUrl) : null;
-const forcedProxyAgent = proxyUrl ? new HttpsProxyAgent(proxyUrl) : null;
 
 const GAMEVAULT_COMPATIBLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'];
 const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure'];
@@ -90,11 +99,6 @@ class GameOrchestrator {
       timeout: 15000
     };
 
-    const agent = usProxyAgent;
-    if (agent) {
-      config.httpsAgent = agent;
-    }
-
     return config;
   }
 
@@ -112,12 +116,7 @@ class GameOrchestrator {
       'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'
     };
 
-    const agent = usProxyAgent;
-
     const requestConfig = { headers, timeout: 15000 };
-    if (agent) {
-      requestConfig.httpsAgent = agent;
-    }
 
     let attempts = 0;
     const maxLoginAttempts = 3;
@@ -151,10 +150,6 @@ class GameOrchestrator {
           responseType: 'arraybuffer',
           timeout: 15000
         };
-        if (agent) {
-          captchaConfig.httpsAgent = agent;
-        }
-        
         const captchaRes = await axios.get(`${baseUrl}/Tools/VerifyImagePage.aspx?${Math.random()}`, captchaConfig);
         const base64Captcha = Buffer.from(captchaRes.data, 'binary').toString('base64');
 
@@ -217,10 +212,6 @@ class GameOrchestrator {
           },
           timeout: 15000
         };
-        if (agent) {
-          loginConfig.httpsAgent = agent;
-        }
-
         const postRes = await axios.post(`${baseUrl}/default.aspx`, querystring.stringify(payload), loginConfig);
 
         // Parse for error dialog showMsg
@@ -537,14 +528,10 @@ class GameOrchestrator {
   }
 
   /**
-   * Generates Axios request config for Egame API requests, incorporating U.S. proxy routing if configured.
+   * Generates Axios request config for Egame API requests.
    */
   static getEgameRequestConfig(headers, timeout = 10000) {
-    const config = { headers, timeout };
-    if (usProxyAgent) {
-      config.httpsAgent = usProxyAgent;
-    }
-    return config;
+    return { headers, timeout };
   }
 
   /**
@@ -597,9 +584,6 @@ class GameOrchestrator {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36'
       }
     };
-    if (forcedProxyAgent) {
-      requestConfig.httpsAgent = forcedProxyAgent;
-    }
     const response = await axios.post(url, formData, requestConfig);
 
     const resData = response.data || {};
@@ -632,7 +616,6 @@ class GameOrchestrator {
       const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
       const baseUrl = credential.apiBaseUrl || defaultUrl;
       const url = `${baseUrl}/api/player/playerInsert`;
-      const agent = usProxyAgent;
       
       let attempts = 0;
       const maxAttempts = 3;
@@ -658,7 +641,6 @@ class GameOrchestrator {
               'Origin': baseUrl,
               'Referer': `${baseUrl}/admin/player/insert`
             },
-            httpsAgent: agent,
             timeout: 20000
           });
           
@@ -902,9 +884,6 @@ class GameOrchestrator {
           'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36'
         }
       };
-      if (forcedProxyAgent) {
-        requestConfig.httpsAgent = forcedProxyAgent;
-      }
       const response = await axios.post(url, formData, requestConfig);
 
       console.log(`[GameOrchestrator] ${gameName} Response:`, response.data);
@@ -963,7 +942,6 @@ class GameOrchestrator {
       const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
       const baseUrl = credential.apiBaseUrl || defaultUrl;
       const loginUrl = `${baseUrl}/api/login`;
-      const agent = usProxyAgent;
       
       const headers = {
         'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -988,7 +966,6 @@ class GameOrchestrator {
             ...headers,
             'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
           },
-          httpsAgent: agent,
           timeout: 20000
         });
         
@@ -1095,9 +1072,6 @@ class GameOrchestrator {
       const requestConfig = {
         headers: { 'Content-Type': 'application/json' }
       };
-      if (forcedProxyAgent) {
-        requestConfig.httpsAgent = forcedProxyAgent;
-      }
       const response = await axios.post(loginUrl, payload, requestConfig);
 
       if (response.data && response.data.token) {
@@ -1160,7 +1134,6 @@ class GameOrchestrator {
         const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
         const baseUrl = credential.apiBaseUrl || defaultUrl;
         const url = `${baseUrl}/api/player/playerList?account=${username}`;
-        const agent = usProxyAgent;
         
         let attempts = 0;
         const maxAttempts = 3;
@@ -1176,7 +1149,6 @@ class GameOrchestrator {
                 'Origin': baseUrl,
                 'Referer': `${baseUrl}/admin/player/playerList`
               },
-              httpsAgent: agent,
               timeout: 20000
             });
             
@@ -1443,9 +1415,6 @@ class GameOrchestrator {
 
           console.log(`[GameOrchestrator] Fetching balance for user_id ${userId} from live ${gameName}...`);
           const requestConfig = { timeout: 5000 };
-          if (forcedProxyAgent) {
-            requestConfig.httpsAgent = forcedProxyAgent;
-          }
           const response = await axios.post(url, formData, requestConfig);
           const resData = response.data || {};
 
@@ -1488,7 +1457,6 @@ class GameOrchestrator {
         let token = await this.getValidToken(credential);
         const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
         const baseUrl = credential.apiBaseUrl || defaultUrl;
-        const agent = usProxyAgent;
         
         let availableBalance = '0.00';
         try {
@@ -1500,7 +1468,6 @@ class GameOrchestrator {
               'Origin': baseUrl,
               'Referer': `${baseUrl}/admin/player/recharge`
             },
-            httpsAgent: agent,
             timeout: 20000
           });
           if (moneyRes.data && moneyRes.data.status_code === 200) {
@@ -1537,7 +1504,6 @@ class GameOrchestrator {
                 'Origin': baseUrl,
                 'Referer': `${baseUrl}/admin/player/recharge`
               },
-              httpsAgent: agent,
               timeout: 20000
             });
 
@@ -1699,9 +1665,6 @@ class GameOrchestrator {
 
         console.log(`[GameOrchestrator] Sending live ${gameName} recharge for ${username} (+$${amount}) with order ${orderId}...`);
         const requestConfig = { timeout: 10000 };
-        if (forcedProxyAgent) {
-          requestConfig.httpsAgent = forcedProxyAgent;
-        }
         const response = await axios.post(url, formData, requestConfig);
         const resData = response.data || {};
 
@@ -1740,7 +1703,6 @@ class GameOrchestrator {
         const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
         const baseUrl = credential.apiBaseUrl || defaultUrl;
         const url = `${baseUrl}/api/player/agentWithdraw`;
-        const agent = usProxyAgent;
         
         let attempts = 0;
         const maxAttempts = 3;
@@ -1766,7 +1728,6 @@ class GameOrchestrator {
                 'Origin': baseUrl,
                 'Referer': `${baseUrl}/admin/player/withdraw`
               },
-              httpsAgent: agent,
               timeout: 20000
             });
 
@@ -1928,9 +1889,6 @@ class GameOrchestrator {
 
         console.log(`[GameOrchestrator] Sending live ${gameName} redeem/withdraw for ${username} (-$${amount}) with order ${orderId}...`);
         const requestConfig = { timeout: 10000 };
-        if (forcedProxyAgent) {
-          requestConfig.httpsAgent = forcedProxyAgent;
-        }
         const response = await axios.post(url, formData, requestConfig);
         const resData = response.data || {};
 
@@ -1971,7 +1929,6 @@ class GameOrchestrator {
       const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
       const baseUrl = credential.apiBaseUrl || defaultUrl;
       const url = `${baseUrl}/api/player/reset`;
-      const agent = usProxyAgent;
       
       let attempts = 0;
       const maxAttempts = 3;
@@ -1995,7 +1952,6 @@ class GameOrchestrator {
               'Origin': baseUrl,
               'Referer': `${baseUrl}/admin/player/resetpw`
             },
-            httpsAgent: agent,
             timeout: 20000
           });
 
@@ -2234,9 +2190,6 @@ class GameOrchestrator {
       console.log(`[GameOrchestrator] Sending ${gameName} resetPassword request for user_id ${externalId}...`);
       try {
         const requestConfig = { timeout: 10000 };
-        if (forcedProxyAgent) {
-          requestConfig.httpsAgent = forcedProxyAgent;
-        }
         const response = await axios.post(url, formData, requestConfig);
         const resData = response.data || {};
         if (resData.code === 0 || resData.msg === 'Success') {
