@@ -154,6 +154,14 @@ mongoose.connect(process.env.MONGODB_URI, {
     } catch (e) {
       console.error('❌ Failed to run chat thread migration:', e);
     }
+
+    // Proactively refresh all game API tokens on startup, then every 4 hours,
+    // so live requests almost always hit the cached-token fast path.
+    const GameOrchestrator = require('./config/gameOrchestrator');
+    GameOrchestrator.refreshAllTokens().catch(e => console.error('❌ Initial game token refresh failed:', e));
+    setInterval(() => {
+      GameOrchestrator.refreshAllTokens().catch(e => console.error('❌ Scheduled game token refresh failed:', e));
+    }, 4 * 60 * 60 * 1000);
   })
   .catch(err => console.error('❌ MongoDB connection error:', err));
 

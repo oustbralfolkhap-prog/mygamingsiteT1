@@ -1097,6 +1097,43 @@ class GameOrchestrator {
   }
 
   /**
+   * Proactively logs in to every configured game API and caches a fresh token/cookie.
+   * Meant to run on a schedule so getValidToken()/getOrionRequestConfig() almost always
+   * hit their cached-token fast path instead of blocking a live request on a login round-trip.
+   */
+  static async refreshAllTokens() {
+    const { GameCredential } = require('../models/index');
+    const credentials = await GameCredential.find({});
+
+    // GameVault-family games (game_vault, vegas_sweep, juwa, juwa_2) sign each request
+    // with a live MD5(agent_id:timestamp:secret_key) via getGameVaultAuthParams() instead
+    // of a cached session token, so there is no token to refresh for them.
+    const eligible = credentials.filter(c => !GAMEVAULT_COMPATIBLE_GAMES.includes(c.gameName));
+
+    console.log(`[GameOrchestrator] Starting scheduled token refresh for ${eligible.length} of ${credentials.length} game credential(s) (skipping ${credentials.length - eligible.length} signature-based GameVault-family game(s))...`);
+
+    for (const credential of eligible) {
+      // isPlaceholder() only validates password against known placeholder strings for
+      // Egame; for every other family it falls back to checking `!credential.token`,
+      // which would wrongly skip Orion/GameRoom here since this job runs precisely when
+      // there is no cached token yet. Only apply it where it's meaningful.
+      if (EGAME_COMPATIBLE_GAMES.includes(credential.gameName) && this.isPlaceholder(credential)) continue;
+
+      try {
+        if (ORION_COMPATIBLE_GAMES.includes(credential.gameName)) {
+          await this.loginOrionWithCaptchaSolver(credential);
+        } else {
+          await this.loginExternalGame(credential);
+        }
+      } catch (e) {
+        console.error(`[GameOrchestrator] Scheduled token refresh failed for ${credential.gameName}:`, e.message);
+      }
+    }
+
+    console.log('[GameOrchestrator] Scheduled token refresh complete.');
+  }
+
+  /**
    * Helper to check if database credentials are using developer placeholders.
    */
   static isPlaceholder(credential) {
