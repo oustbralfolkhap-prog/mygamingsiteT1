@@ -110,6 +110,7 @@
               <div class="space-y-1">
                 <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Game Password</label>
                 <input v-model="newGameForm.password" required class="input-field-dark" placeholder="e.g. pass123" />
+                <p class="text-[10px] text-on-surface-variant">Must be at least 7 characters and include a letter, a number, and a special character.</p>
               </div>
               <div class="sm:col-span-3 flex justify-end gap-2 pt-2">
                 <button type="button" @click="showAddGameAccount = false" class="px-4 py-2 bg-surface-container-high border border-outline-variant text-on-surface rounded-lg text-xs font-bold uppercase transition-all cursor-pointer">
@@ -457,6 +458,7 @@
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Game Password</label>
                 <input v-model="editGameForm.password" required class="input-field-dark" />
+                <p class="text-[10px] text-on-surface-variant">Must be at least 7 characters and include a letter, a number, and a special character.</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Game Balance ($)</label>

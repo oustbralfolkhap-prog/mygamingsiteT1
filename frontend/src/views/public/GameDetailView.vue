@@ -489,7 +489,10 @@
                   <p v-if="usernameError" class="text-xs text-red-500 font-bold mt-1 pl-1">{{ usernameError }}</p>
                 </div>
                 <input v-model="newAcc.nickname" placeholder="Nickname (optional)" class="input-field" />
-                <input v-model="newAcc.password" type="password" placeholder="Password" class="input-field" />
+                <div class="space-y-xs">
+                  <input v-model="newAcc.password" type="password" placeholder="Password" class="input-field" />
+                  <p class="text-xs text-on-surface-variant pl-1">Must be at least 7 characters and include a letter, a number, and a special character.</p>
+                </div>
               </template>
               <template v-else>
                 <div class="bg-[#171324] p-md rounded-xl border border-outline-variant/20 text-center space-y-md py-lg">
@@ -713,17 +716,18 @@
             </div>
             <div class="p-lg space-y-md">
               <p class="text-xs text-on-surface-variant leading-relaxed">
-                Update your login password on the external slot game server. Please make sure the password is at least 6 characters.
+                Update your login password on the external slot game server.
               </p>
-              
+
               <div class="space-y-xs">
                 <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">New Password</label>
                 <div class="relative">
-                  <input v-model="resetPasswordForm.newPassword" :type="resetPasswordVisible ? 'text' : 'password'" placeholder="Enter new password (min. 6 chars)" class="input-field w-full pr-10" />
+                  <input v-model="resetPasswordForm.newPassword" :type="resetPasswordVisible ? 'text' : 'password'" placeholder="Enter new password" class="input-field w-full pr-10" />
                   <button @click="resetPasswordVisible = !resetPasswordVisible" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors bg-transparent border-0 cursor-pointer">
                     <span class="material-symbols-outlined text-sm">{{ resetPasswordVisible ? 'visibility_off' : 'visibility' }}</span>
                   </button>
                 </div>
+                <p class="text-xs text-on-surface-variant pl-1">Must be at least 7 characters and include a letter, a number, and a special character.</p>
               </div>
 
               <div class="space-y-xs">
@@ -1065,7 +1069,13 @@ const resetPasswordForm = ref({ newPassword: '', confirmPassword: '' })
 
 const resetPasswordError = computed(() => {
   if (!resetPasswordForm.value.newPassword) return null
-  if (resetPasswordForm.value.newPassword.length < 6) return 'Password must be at least 6 characters.'
+  const pwd = resetPasswordForm.value.newPassword
+  const hasLetter = /[a-zA-Z]/.test(pwd)
+  const hasNumber = /[0-9]/.test(pwd)
+  const hasSpecial = /[^A-Za-z0-9]/.test(pwd)
+  if (pwd.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+    return 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+  }
   if (resetPasswordForm.value.newPassword !== resetPasswordForm.value.confirmPassword) {
     return 'Passwords do not match.'
   }

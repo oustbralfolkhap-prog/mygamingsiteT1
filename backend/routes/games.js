@@ -103,46 +103,9 @@ router.post('/accounts', protect, async (req, res) => {
     let finalExternalId = null;
 
     if (autoGenerate) {
-      if (['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(gameName)) {
-        // Orion Stars password rules: 6-16 chars, combination of letters, numbers, and underscores
-        const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const numbers = '0123456789';
-        const underscores = '_';
-        const allChars = letters + numbers + underscores;
-        
-        let pwd = '';
-        pwd += letters.charAt(Math.floor(Math.random() * letters.length));
-        pwd += numbers.charAt(Math.floor(Math.random() * numbers.length));
-        pwd += underscores.charAt(Math.floor(Math.random() * underscores.length));
-        for (let i = 3; i < 10; i++) {
-          pwd += allChars.charAt(Math.floor(Math.random() * allChars.length));
-        }
-        finalPassword = pwd.split('').sort(() => 0.5 - Math.random()).join('');
-      } else if (['egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(gameName)) {
-        // Egame password rules: 6-16 chars, mix of letters/numbers, allowed special characters
-        const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const numbers = '0123456789';
-        const specials = '!@#$%^/.,()';
-        const allChars = letters + numbers + specials;
-        
-        let pwd = '';
-        pwd += letters.charAt(Math.floor(Math.random() * letters.length));
-        pwd += numbers.charAt(Math.floor(Math.random() * numbers.length));
-        pwd += specials.charAt(Math.floor(Math.random() * specials.length));
-        for (let i = 3; i < 10; i++) {
-          pwd += allChars.charAt(Math.floor(Math.random() * allChars.length));
-        }
-        // Shuffle the characters
-        finalPassword = pwd.split('').sort(() => 0.5 - Math.random()).join('');
-      } else {
-        // 1. Generate strong secure random password
-        const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        let generatedPass = '';
-        for (let i = 0; i < 10; i++) {
-          generatedPass += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        finalPassword = generatedPass;
-      }
+      // Auto-generated password format for every game: "zxcv" + 3 random digits (e.g. zxcv321)
+      const randomDigits = `${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}`;
+      finalPassword = `zxcv${randomDigits}`;
 
       // 2. Retry loop for unique username generation
       let success = false;
@@ -230,26 +193,14 @@ router.post('/accounts', protect, async (req, res) => {
         return res.status(400).json({ success: false, message: 'Username and password are required for manual setup.' });
       }
 
-      if (['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(gameName)) {
-        const hasLetter = /[a-zA-Z]/.test(password);
-        const hasNumber = /[0-9]/.test(password);
-        if (password.length < 6 || !hasLetter || !hasNumber) {
-          const gameLabel = gameName === 'egame' ? 'Egame' : (gameName === 'ultra_panda' ? 'Ultra Panda' : (gameName === 'vblink' ? 'Vblink' : (gameName === 'golden_treasure' ? 'Golden Treasure' : (gameName === 'milkyway' ? 'Milky Way' : (gameName === 'fire_kirin' ? 'Fire Kirin' : (gameName === 'panda_masters' ? 'Panda Masters' : 'Orion Stars'))))));
-          return res.status(400).json({
-            success: false,
-            message: `${gameLabel} password must be at least 6 characters and contain a combination of letters and numbers.`
-          });
-        }
-      }
-
-      if (gameName === 'game_room' || gameName === 'cash_machine') {
-        const gameLabel = gameName === 'cash_machine' ? 'Cash Machine' : 'Game Room';
-        if (password.length < 6 || password.length > 12 || !/^[a-zA-Z0-9]+$/.test(password)) {
-          return res.status(400).json({
-            success: false,
-            message: `${gameLabel} password must contain only letters and numbers (alphanumeric, no special characters), and must be between 6 and 12 characters long.`
-          });
-        }
+      const hasLetter = /[a-zA-Z]/.test(password);
+      const hasNumber = /[0-9]/.test(password);
+      const hasSpecial = /[^A-Za-z0-9]/.test(password);
+      if (password.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+        });
       }
 
       if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(gameName)) {
@@ -338,39 +289,18 @@ router.get('/accounts/:id', protect, async (req, res) => {
 router.post('/accounts/:id/reset-password', protect, async (req, res) => {
   try {
     const { newPassword } = req.body;
-    if (!newPassword || newPassword.length < 6) {
-      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+    const hasLetter = /[a-zA-Z]/.test(newPassword || '');
+    const hasNumber = /[0-9]/.test(newPassword || '');
+    const hasSpecial = /[^A-Za-z0-9]/.test(newPassword || '');
+    if (!newPassword || newPassword.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+      });
     }
 
     const account = await GameAccount.findOne({ _id: req.params.id, userId: req.user._id });
     if (!account) return res.status(404).json({ success: false, message: 'Game account not found.' });
-
-    // Validate password rules for Egame compatible games
-    if (['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(account.gameName)) {
-      const hasLetter = /[a-zA-Z]/.test(newPassword);
-      const hasNumber = /[0-9]/.test(newPassword);
-      if (newPassword.length < 6 || !hasLetter || !hasNumber) {
-        const gameLabel = account.gameName === 'egame' ? 'Egame' : (account.gameName === 'ultra_panda' ? 'Ultra Panda' : (account.gameName === 'vblink' ? 'Vblink' : (account.gameName === 'golden_treasure' ? 'Golden Treasure' : (account.gameName === 'milkyway' ? 'Milky Way' : (account.gameName === 'fire_kirin' ? 'Fire Kirin' : (account.gameName === 'panda_masters' ? 'Panda Masters' : 'Orion Stars'))))));
-        return res.status(400).json({
-          success: false,
-          message: `${gameLabel} password must be at least 6 characters and contain a combination of letters and numbers.`
-        });
-      }
-    }
-
-    if (account.gameName === 'game_room' || account.gameName === 'cash_machine') {
-      const gameLabel = account.gameName === 'cash_machine' ? 'Cash Machine' : 'Game Room';
-      const hasUpper = /[A-Z]/.test(newPassword);
-      const hasLower = /[a-z]/.test(newPassword);
-      const hasNumber = /[0-9]/.test(newPassword);
-      const hasSpecial = /[^A-Za-z0-9]/.test(newPassword);
-      if (newPassword.length < 6 || newPassword.length > 12 || !hasUpper || !hasLower || !hasNumber || !hasSpecial) {
-        return res.status(400).json({
-          success: false,
-          message: `${gameLabel} password must contain uppercase and lowercase letters, numbers, and special symbols, and must be between 6 and 12 characters long.`
-        });
-      }
-    }
 
     // Sync to external API if active integration
     if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(account.gameName)) {

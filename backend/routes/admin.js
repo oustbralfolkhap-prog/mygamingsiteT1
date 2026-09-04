@@ -1057,6 +1057,18 @@ router.patch('/players/:id/game-accounts/:accountId', async (req, res) => {
       return res.status(404).json({ success: false, message: 'Game account not found.' });
     }
 
+    if (password !== undefined) {
+      const hasLetter = /[a-zA-Z]/.test(password);
+      const hasNumber = /[0-9]/.test(password);
+      const hasSpecial = /[^A-Za-z0-9]/.test(password);
+      if (password.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+        });
+      }
+    }
+
     if (username !== undefined) account.username = username;
     if (password !== undefined) account.password = password;
     if (balance !== undefined) account.balance = Number(balance);
@@ -1085,6 +1097,17 @@ router.patch('/players/:id/game-accounts/:accountId', async (req, res) => {
 router.post('/players/:id/game-accounts', async (req, res) => {
   try {
     const { gameName, gameDisplayName, username, password } = req.body;
+
+    const hasLetter = /[a-zA-Z]/.test(password || '');
+    const hasNumber = /[0-9]/.test(password || '');
+    const hasSpecial = /[^A-Za-z0-9]/.test(password || '');
+    if (!password || password.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+      });
+    }
+
     const player = await User.findOne({ _id: req.params.id, role: 'user' });
 
     if (!player) {
