@@ -158,6 +158,7 @@ import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
+import { io } from 'socket.io-client'
 
 const auth             = useAuthStore()
 const ui               = useUiStore()
@@ -171,7 +172,7 @@ const fileInput         = ref(null)
 const attachmentPreview = ref(null)
 const lightboxImage     = ref(null)
 
-let pollInterval = null
+let socket = null
 
 onMounted(async () => {
   ui.startLoading('Connecting to VIP Support Lounge...')
@@ -179,16 +180,46 @@ onMounted(async () => {
     await fetchActiveThread()
     await loadMessages()
     
-    // Set up polling loop every 3 seconds to fetch new messages
-    pollInterval = setInterval(loadMessages, 3000)
+    // Connect to WebSocket Server
+    const socketUrl = import.meta.env.VITE_API_URL 
+      ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
+      : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin);
+      
+    const token = localStorage.getItem('us_token');
+    
+    socket = io(socketUrl, {
+      auth: { token }
+    });
+    
+    socket.on('connect', () => {
+      if (activeThread.value) {
+        socket.emit('join_thread', activeThread.value._id || activeThread.value.id);
+      }
+    });
+    
+    socket.on('new_message', (msg) => {
+      const exists = selectedMessages.value.some(m => (m._id || m.id) === (msg._id || msg.id));
+      if (!exists) {
+        selectedMessages.value.push(msg);
+        if (!isMessageFromMe(msg) && msg.senderRole !== 'system') {
+          playChime();
+        }
+        nextTick(() => {
+          if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight;
+        });
+      }
+    });
   } finally {
     ui.stopLoading()
   }
 })
 
 onUnmounted(() => {
-  if (pollInterval) {
-    clearInterval(pollInterval)
+  if (socket) {
+    if (activeThread.value) {
+      socket.emit('leave_thread', activeThread.value._id || activeThread.value.id);
+    }
+    socket.disconnect();
   }
 })
 
@@ -213,22 +244,9 @@ async function loadMessages() {
   const id = activeThread.value._id || activeThread.value.id
   try {
     const { data } = await api.get(`/support/threads/${id}/messages`)
-    const msgs = data.data.messages
-    
-    // Only update and scroll if the message count has changed to prevent jerky scrolling
-    if (msgs.length !== selectedMessages.value.length) {
-      // If messages increased and the last message is NOT from me and not system, play chime
-      if (selectedMessages.value.length > 0 && msgs.length > selectedMessages.value.length) {
-        const lastMsg = msgs[msgs.length - 1]
-        if (!isMessageFromMe(lastMsg) && lastMsg.senderRole !== 'system') {
-          playChime()
-        }
-      }
-      
-      selectedMessages.value = msgs
-      await nextTick()
-      if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
-    }
+    selectedMessages.value = data.data.messages
+    await nextTick()
+    if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
   } catch (e) {
     console.error("Failed to load thread messages", e)
   }
@@ -279,9 +297,14 @@ async function sendReply() {
       payload.attachments = [imageBase64]
     }
     const { data } = await api.post(`/support/threads/${id}/messages`, payload)
-    selectedMessages.value.push(data.data)
-    await nextTick()
-    if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
+    
+    // Guard against race conditions where the WebSocket listener already received and pushed the broadcast
+    const exists = selectedMessages.value.some(m => (m._id || m.id) === (data.data._id || data.data.id));
+    if (!exists) {
+      selectedMessages.value.push(data.data)
+      await nextTick()
+      if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
+    }
   } catch (e) {
     ui.error('Failed to send message')
   } finally {

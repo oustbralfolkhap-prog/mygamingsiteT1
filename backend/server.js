@@ -22,6 +22,10 @@ const withdrawalRoutes = require('./routes/withdrawals');
 require('./config/passport');
 
 const app = express();
+const http = require('http');
+const server = http.createServer(app);
+const { initSocket } = require('./config/socket');
+initSocket(server);
 
 // ─── Rate Limiters ────────────────────────────────────────────────────────────
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: { error: 'Too many attempts, please try again later' } });
@@ -183,7 +187,7 @@ app.use((err, req, res, next) => {
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`🚀 Uptown Slots API running on http://localhost:${PORT}`);
 });
 

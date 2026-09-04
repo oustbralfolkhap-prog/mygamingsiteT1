@@ -165,30 +165,23 @@ const fileInput         = ref(null)
 const attachmentPreview = ref(null)
 const lightboxImage     = ref(null)
 
-let pollInterval = null
-let isPolling = false
+import { io } from 'socket.io-client'
+
+let socket = null
 
 // Pre-create notification sound for reuse
 const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
 notificationSound.volume = 0.5
-
-// Visibility change handler — pause polling when tab is hidden
-const handleVisibility = () => {
-  if (document.hidden) stopPolling()
-  else resetPoll()
-}
 
 // Initialize widget features based on login state
 onMounted(() => {
   if (auth.isLoggedIn) {
     initWidget()
   }
-  document.addEventListener('visibilitychange', handleVisibility)
 })
 
 onUnmounted(() => {
-  stopPolling()
-  document.removeEventListener('visibilitychange', handleVisibility)
+  disconnectSocket()
 })
 
 // Monitor authentication state changes
@@ -196,14 +189,14 @@ watch(() => auth.isLoggedIn, (newVal) => {
   if (newVal) {
     initWidget()
   } else {
-    stopPolling()
+    disconnectSocket()
     activeThread.value = null
     selectedMessages.value = []
     hasUnread.value = false
   }
 })
 
-// Watch the open state. If opened, load messages and speed up polling. If closed, slow down polling.
+// Watch the open state.
 watch(open, async (newVal) => {
   if (newVal) {
     hasUnread.value = false
@@ -219,7 +212,6 @@ watch(open, async (newVal) => {
     await nextTick()
     if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
   }
-  resetPoll()
 })
 
 async function initWidget() {
@@ -227,29 +219,54 @@ async function initWidget() {
   if (activeThread.value) {
     await loadMessages()
   }
-  resetPoll()
+  connectSocket()
 }
 
-function stopPolling() {
-  if (pollInterval) {
-    clearInterval(pollInterval)
-    pollInterval = null
+function disconnectSocket() {
+  if (socket) {
+    if (activeThread.value) {
+      socket.emit('leave_thread', activeThread.value._id || activeThread.value.id);
+    }
+    socket.disconnect();
+    socket = null;
   }
 }
 
-function resetPoll() {
-  stopPolling()
-  if (!auth.isLoggedIn) return
-  const intervalTime = open.value ? 10000 : 30000
-  pollInterval = setInterval(async () => {
-    if (isPolling || document.hidden) return
-    isPolling = true
-    try {
-      await loadMessages()
-    } finally {
-      isPolling = false
+function connectSocket() {
+  disconnectSocket();
+  if (!auth.isLoggedIn) return;
+
+  const socketUrl = import.meta.env.VITE_API_URL 
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
+    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin);
+    
+  const token = localStorage.getItem('us_token');
+  
+  socket = io(socketUrl, {
+    auth: { token }
+  });
+  
+  socket.on('connect', () => {
+    if (activeThread.value) {
+      socket.emit('join_thread', activeThread.value._id || activeThread.value.id);
     }
-  }, intervalTime)
+  });
+  
+  socket.on('new_message', (msg) => {
+    const exists = selectedMessages.value.some(m => (m._id || m.id) === (msg._id || msg.id));
+    if (!exists) {
+      selectedMessages.value.push(msg);
+      if (!isMessageFromMe(msg) && msg.senderRole !== 'system') {
+        playChime();
+        if (!open.value) {
+          hasUnread.value = true;
+        }
+      }
+      nextTick(() => {
+        if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight;
+      });
+    }
+  });
 }
 
 async function toggleChat() {
@@ -281,25 +298,9 @@ async function loadMessages() {
   const id = activeThread.value._id || activeThread.value.id
   try {
     const { data } = await api.get(`/support/threads/${id}/messages`)
-    const msgs = data.data.messages
-    
-    // Only update and scroll if the message count has changed
-    if (msgs.length !== selectedMessages.value.length) {
-      // Check for incoming responses from support (excluding self and system initial alerts)
-      if (selectedMessages.value.length > 0 && msgs.length > selectedMessages.value.length) {
-        const lastMsg = msgs[msgs.length - 1]
-        if (!isMessageFromMe(lastMsg) && lastMsg.senderRole !== 'system') {
-          playChime()
-          if (!open.value) {
-            hasUnread.value = true
-          }
-        }
-      }
-      
-      selectedMessages.value = msgs
-      await nextTick()
-      if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
-    }
+    selectedMessages.value = data.data.messages
+    await nextTick()
+    if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
   } catch (e) {
     console.error("Failed to load thread messages in widget", e)
   }
@@ -350,9 +351,14 @@ async function sendReply() {
       payload.attachments = [imageBase64]
     }
     const { data } = await api.post(`/support/threads/${id}/messages`, payload)
-    selectedMessages.value.push(data.data)
-    await nextTick()
-    if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
+    
+    // Guard against race conditions where the WebSocket listener already received and pushed the broadcast
+    const exists = selectedMessages.value.some(m => (m._id || m.id) === (data.data._id || data.data.id));
+    if (!exists) {
+      selectedMessages.value.push(data.data)
+      await nextTick()
+      if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
+    }
   } catch (e) {
     console.error("Failed to send message from widget", e)
     ui.error('Failed to send message')

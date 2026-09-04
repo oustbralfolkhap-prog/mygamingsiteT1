@@ -242,6 +242,7 @@ import { useAuthStore } from '@/store/auth'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { io } from 'socket.io-client'
 
 const ui = useUiStore()
 
@@ -261,52 +262,89 @@ const fileInput         = ref(null)
 const attachmentPreview = ref(null)
 const lightboxImage     = ref(null)
 
-let pollInterval = null
-let isPolling = false
+let socket = null
 
 const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
 notificationSound.volume = 0.5
 
-const startPolling = () => {
-  stopPolling()
-  pollInterval = setInterval(async () => {
-    if (isPolling || document.hidden) return
-    isPolling = true
-    try {
-      await fetchThreads()
-      if (selectedThread.value) await loadMessages()
-    } finally {
-      isPolling = false
+const connectSocket = () => {
+  disconnectSocket();
+  const socketUrl = import.meta.env.VITE_API_URL 
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
+    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin);
+    
+  const token = localStorage.getItem('us_token');
+  
+  socket = io(socketUrl, {
+    auth: { token }
+  });
+  
+  socket.on('connect', () => {
+    socket.emit('join_admin_lobby');
+    if (selectedThread.value) {
+      socket.emit('join_thread', selectedThread.value._id || selectedThread.value.id);
     }
-  }, 15000)
+  });
+  
+  socket.on('thread_activity', async (activity) => {
+    const tIdx = threads.value.findIndex(t => (t._id || t.id) === activity.threadId.toString());
+    
+    if (tIdx !== -1) {
+      const thread = threads.value[tIdx];
+      thread.lastMessage = activity.message.message;
+      thread.lastMessageAt = activity.lastMessageAt;
+      thread.status = activity.status;
+      
+      const isCurrent = selectedThread.value && (selectedThread.value._id || selectedThread.value.id) === activity.threadId.toString();
+      if (!isCurrent) {
+        thread.unreadCount = activity.unreadCount;
+        if (activity.message.senderRole === 'user') {
+          playChime();
+        }
+      }
+      
+      threads.value.sort((a, b) => new Date(b.lastMessageAt || b.createdAt) - new Date(a.lastMessageAt || a.createdAt));
+    } else {
+      await fetchThreads();
+      if (activity.message.senderRole === 'user') {
+        playChime();
+      }
+    }
+  });
+  
+  socket.on('new_message', (msg) => {
+    const exists = currentMessages.value.some(m => (m._id || m.id) === (msg._id || msg.id));
+    if (!exists) {
+      currentMessages.value.push(msg);
+      if (msg.senderRole === 'user') {
+        playChime();
+      }
+      nextTick(() => {
+        if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
+      });
+    }
+  });
 }
 
-const stopPolling = () => {
-  if (pollInterval) {
-    clearInterval(pollInterval)
-    pollInterval = null
+const disconnectSocket = () => {
+  if (socket) {
+    socket.disconnect();
+    socket = null;
   }
-}
-
-const handleVisibility = () => {
-  if (document.hidden) stopPolling()
-  else startPolling()
 }
 
 onMounted(async () => {
   ui.startLoading('Loading Support Inbox...')
   try {
     await fetchThreads()
-    startPolling()
+    connectSocket()
   } finally {
     ui.stopLoading()
   }
-  document.addEventListener('visibilitychange', handleVisibility)
 })
 
 onUnmounted(() => {
-  stopPolling()
-  document.removeEventListener('visibilitychange', handleVisibility)
+  disconnectSocket()
 })
 
 function playChime() {
@@ -316,30 +354,26 @@ function playChime() {
 async function fetchThreads() {
   try {
     const { data } = await api.get('/support/threads')
-    const oldThreads = threads.value
-    const newThreads = data.data
-    
-    // Monitor for incoming player message alerts to play sound chime
-    if (oldThreads.length > 0) {
-      const oldUnreadSum = oldThreads.reduce((sum, t) => sum + (t.unreadCount || 0), 0)
-      const newUnreadSum = newThreads.reduce((sum, t) => sum + (t.unreadCount || 0), 0)
-      
-      if (newUnreadSum > oldUnreadSum) {
-        playChime()
-      }
-    }
-    
-    threads.value = newThreads
+    threads.value = data.data
   } catch (e) {
     console.error("Failed to load threads", e)
   }
 }
 
 async function selectThread(thread) {
+  const oldThreadId = selectedThread.value ? (selectedThread.value._id || selectedThread.value.id) : null;
   selectedThread.value = thread
   currentMessages.value = [] // Clear previous messages
   thread.unreadCount = 0
   messagesLoading.value = true
+  
+  if (socket) {
+    if (oldThreadId) {
+      socket.emit('leave_thread', oldThreadId);
+    }
+    socket.emit('join_thread', thread._id || thread.id);
+  }
+  
   try {
     await loadMessages()
   } finally {
@@ -352,21 +386,9 @@ async function loadMessages() {
   const id = selectedThread.value._id || selectedThread.value.id
   try {
     const { data } = await api.get(`/support/threads/${id}/messages`)
-    const msgs = data.data.messages
-    
-    if (msgs.length !== currentMessages.value.length) {
-      // If we are looking at the thread, and a new message arrives from client, play chime
-      if (currentMessages.value.length > 0 && msgs.length > currentMessages.value.length) {
-        const lastMsg = msgs[msgs.length - 1]
-        if (lastMsg.senderRole === 'user') {
-          playChime()
-        }
-      }
-      
-      currentMessages.value = msgs
-      await nextTick()
-      if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
-    }
+    currentMessages.value = data.data.messages
+    await nextTick()
+    if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
   } catch (e) {
     console.error("Failed to load thread messages", e)
   }
@@ -458,9 +480,14 @@ async function sendMessage() {
       payload.attachments = [imageBase64]
     }
     const { data } = await api.post(`/support/threads/${id}/messages`, payload)
-    currentMessages.value.push(data.data)
-    await nextTick()
-    if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
+    
+    // Guard against race conditions where the WebSocket listener already received and pushed the broadcast
+    const exists = currentMessages.value.some(m => (m._id || m.id) === (data.data._id || data.data.id));
+    if (!exists) {
+      currentMessages.value.push(data.data)
+      await nextTick()
+      if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
+    }
     await fetchThreads()
   } catch (e) {
     ui.error('Failed to send reply')

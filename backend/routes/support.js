@@ -2,6 +2,7 @@ const express = require('express');
 const { protect, requireRole } = require('../middleware/auth');
 const { ChatThread, ChatMessage } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
+const { getIO } = require('../config/socket');
 const router = express.Router();
 
 const generateCaseNumber = async () => {
@@ -160,6 +161,22 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
     await thread.save();
 
     const populated = await msg.populate('senderId', 'name email avatar role');
+
+    // Live Socket dispatch
+    try {
+      const io = getIO();
+      io.to(thread._id.toString()).emit('new_message', populated);
+      io.to('admin_lobby').emit('thread_activity', {
+        threadId: thread._id,
+        message: populated,
+        unreadCount: thread.unreadCount,
+        status: thread.status,
+        lastMessageAt: thread.lastMessageAt
+      });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
+
     res.status(201).json({ success: true, data: populated });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
