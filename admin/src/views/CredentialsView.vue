@@ -157,7 +157,7 @@
     </div>
 
     <!-- Summary Table (Configured Gateways Only) -->
-    <section v-if="combinedCredentials.some(c => c.isConfigured)" class="glass rounded-xl overflow-hidden">
+    <section v-if="configuredCredentials.length > 0" class="glass rounded-xl overflow-hidden">
       <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low">
         <h3 class="font-display font-semibold text-xl text-on-surface">Token Summary</h3>
       </div>
@@ -174,7 +174,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-outline-variant/20">
-            <tr v-for="cred in combinedCredentials.filter(c => c.isConfigured)" :key="cred.id" class="hover:bg-surface-variant/20 transition-colors">
+            <tr v-for="cred in configuredCredentials" :key="cred.id" class="hover:bg-surface-variant/20 transition-colors">
               <td class="px-lg py-md">
                 <div class="flex items-center gap-sm">
                   <span class="material-symbols-outlined text-primary text-sm">sports_esports</span>
@@ -372,6 +372,8 @@ const combinedCredentials = computed(() => {
     }
   })
 })
+
+const configuredCredentials = computed(() => combinedCredentials.value.filter(c => c.isConfigured))
 
 const isEditingConfigured = computed(() => {
   return credentials.value.some(c => c.gameName === newCred.value.gameName)

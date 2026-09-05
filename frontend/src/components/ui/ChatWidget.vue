@@ -208,7 +208,12 @@ watch(open, async (newVal) => {
         loading.value = false
       }
     }
-    await loadMessages()
+    // Messages are already loaded once by initWidget() and kept live via the
+    // socket's new_message handler — only re-fetch if we somehow have none yet
+    // (e.g. the thread was just resolved above), not on every single open.
+    if (selectedMessages.value.length === 0) {
+      await loadMessages()
+    }
     await nextTick()
     if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight
   }

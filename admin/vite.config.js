@@ -15,7 +15,8 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vue-vendor': ['vue', 'vue-router', 'pinia'],
-          'axios': ['axios']
+          'axios': ['axios'],
+          'socket': ['socket.io-client']
         }
       }
     }

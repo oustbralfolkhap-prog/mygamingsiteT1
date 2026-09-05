@@ -75,7 +75,7 @@
                 <span class="text-primary">{{ latency }}ms</span>
               </div>
               <div class="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
-                <div class="h-full bg-primary transition-all duration-1000" :style="`width: ${latency}%`"></div>
+                <div class="h-full bg-primary transition-all duration-1000" :style="`width: ${Math.min(100, latency)}%`"></div>
               </div>
             </div>
             <div>
@@ -96,13 +96,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 
-const latency = ref(12)
-let interval
+const latency = ref(0)
 
 const kpis = ref([
   { label: 'GROSS REVENUE',  value: '$0.00', icon: 'payments', iconBg: 'bg-primary/10',   iconColor: 'text-primary',   trend: '+12.5%', trendColor: 'text-primary',   trendIcon: 'trending_up' },
@@ -116,11 +115,13 @@ const logsLoading = ref(false)
 const activityLogs = ref([])
 
 onMounted(async () => {
-  interval = setInterval(() => { latency.value = Math.floor(Math.random() * 20) + 5 }, 3000)
-
   logsLoading.value = true
   try {
+    const startedAt = performance.now()
     const { data: dashRes } = await api.get('/admin/dashboard')
+    // Real round-trip time of the dashboard request itself, instead of a fake
+    // randomly-animated number with no relation to actual API performance.
+    latency.value = Math.round(performance.now() - startedAt)
 
     if (dashRes.success) {
       kpis.value[0].value = `$${Number(dashRes.data.kpis.grossRevenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -158,8 +159,6 @@ onMounted(async () => {
     logsLoading.value = false
   }
 })
-
-onUnmounted(() => clearInterval(interval))
 
 function formatTimeAgo(dateString) {
   const diff = Date.now() - new Date(dateString).getTime()

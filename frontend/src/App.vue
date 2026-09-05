@@ -9,13 +9,16 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
-import ChatWidget from '@/components/ui/ChatWidget.vue'
 import Snackbar from '@/components/ui/Snackbar.vue'
 import LoadingScreen from '@/components/ui/LoadingScreen.vue'
+
+// Lazy-loaded: pulls in socket.io-client, which logged-out visitors (who never
+// see this widget, per the v-if below) shouldn't have to download at all.
+const ChatWidget = defineAsyncComponent(() => import('@/components/ui/ChatWidget.vue'))
 
 const auth = useAuthStore()
 const route = useRoute()

@@ -174,6 +174,10 @@ const lightboxImage     = ref(null)
 
 let socket = null
 
+// Pre-create notification sound for reuse (avoids re-fetching/decoding it on every message)
+const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+notificationSound.volume = 0.5
+
 onMounted(async () => {
   ui.startLoading('Connecting to VIP Support Lounge...')
   try {
@@ -234,9 +238,8 @@ async function fetchActiveThread() {
 }
 
 function playChime() {
-  const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
-  audio.volume = 0.5
-  audio.play().catch(e => console.log('Audio autoplay blocked or failed', e))
+  notificationSound.currentTime = 0
+  notificationSound.play().catch(e => console.log('Audio autoplay blocked or failed', e))
 }
 
 async function loadMessages() {

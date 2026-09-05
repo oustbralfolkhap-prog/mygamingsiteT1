@@ -887,12 +887,19 @@ onMounted(async () => {
   const { id } = route.params
   ui.startLoading('Loading Game Details...')
   try {
-    const { data } = await api.get(`/games/${id}`)
-    game.value = { ...data.data, color1: '#1a0a2e', color2: '#2d1144' }
-
     if (auth.isLoggedIn) {
-      await auth.fetchMe()
-      await syncLiveBalance(false)
+      // Game details, the current user, and the account list are all independent
+      // lookups — fetch them concurrently instead of one after another.
+      const [gameRes, , accountsRes] = await Promise.all([
+        api.get(`/games/${id}`),
+        auth.fetchMe(),
+        api.get('/games/accounts/my')
+      ])
+      game.value = { ...gameRes.data.data, color1: '#1a0a2e', color2: '#2d1144' }
+      myAccount.value = accountsRes.data.data.find(a => a.gameName === id) || null
+    } else {
+      const { data } = await api.get(`/games/${id}`)
+      game.value = { ...data.data, color1: '#1a0a2e', color2: '#2d1144' }
     }
   } catch { router.push('/games') }
   finally { ui.stopLoading() }
@@ -931,30 +938,16 @@ function copyToClipboard(text) {
 }
 
 async function syncLiveBalance(isManual = false) {
-  if (!auth.isLoggedIn) return
+  if (!auth.isLoggedIn || !myAccount.value?._id) return
   if (isManual) {
     loadingSync.value = true
   }
   try {
-    if (isManual) {
-      if (myAccount.value?._id) {
-        const detailsRes = await api.get(`/games/accounts/${myAccount.value._id}?sync=true`)
-        myAccount.value = detailsRes.data.data.account
-        myTransactions.value = detailsRes.data.data.transactions || []
-      }
-    } else {
-      const accRes = await api.get('/games/accounts/my')
-      const foundAcc = accRes.data.data.find(a => a.gameName === route.params.id) || null
-      myAccount.value = foundAcc
-
-      if (foundAcc) {
-        const detailsRes = await api.get(`/games/accounts/${foundAcc._id}`)
-        myAccount.value = detailsRes.data.data.account
-        myTransactions.value = detailsRes.data.data.transactions || []
-      }
-    }
-
-    await auth.fetchMe()
+    // This only ever touches the GameAccount, never the platform User/wallet
+    // balances, so there's no need to also re-fetch auth.fetchMe() here.
+    const detailsRes = await api.get(`/games/accounts/${myAccount.value._id}?sync=true`)
+    myAccount.value = detailsRes.data.data.account
+    myTransactions.value = detailsRes.data.data.transactions || []
   } catch (e) {
     console.warn("[GameAccount] Balance sync failed:", e.message)
   } finally {
