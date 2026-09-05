@@ -22,6 +22,13 @@ const withdrawalRoutes = require('./routes/withdrawals');
 require('./config/passport');
 
 const app = express();
+// Production runs behind a single reverse proxy/load balancer that sets
+// X-Forwarded-For, so Express needs to trust exactly that one hop to
+// resolve the real client IP — required for express-rate-limit and for
+// req.secure to be accurate behind TLS-terminating proxies.
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
 const http = require('http');
 const server = http.createServer(app);
 const { initSocket } = require('./config/socket');
