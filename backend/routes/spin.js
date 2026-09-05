@@ -6,7 +6,7 @@ const router = express.Router();
 
 // Helper to fetch active segments, seeds defaults if empty
 async function getActiveSegments() {
-  let segments = await WheelSegment.find({ isActive: true }).sort({ createdAt: 1 });
+  let segments = await WheelSegment.find({ isActive: true }).sort({ createdAt: 1 }).lean();
   
   if (segments.length === 0) {
     const defaults = [
@@ -29,17 +29,18 @@ async function getActiveSegments() {
 router.get('/eligibility', protect, async (req, res) => {
   try {
     const user = req.user;
-    user.checkAndResetSpins();
-    await user.save();
+    if (user.checkAndResetSpins()) {
+      await user.save();
+    }
 
     const spinsLeft = user.getSpinsLeft();
     const todayRewards = await SpinReward.find({
       userId: user._id,
       spinDate: { $gte: new Date().setHours(0, 0, 0, 0) }
-    });
+    }).lean();
 
     const todayEarnings = todayRewards.reduce((sum, r) => sum + r.rewardValue, 0);
-    const bestSpin = await SpinReward.findOne({ userId: user._id }).sort({ rewardValue: -1 });
+    const bestSpin = await SpinReward.findOne({ userId: user._id }).sort({ rewardValue: -1 }).lean();
 
     const activeSegments = await getActiveSegments();
 
@@ -183,7 +184,8 @@ router.get('/history', protect, async (req, res) => {
     const history = await SpinReward.find({ userId: req.user._id })
       .sort({ spinDate: -1 })
       .skip(skip)
-      .limit(limit);
+      .limit(limit)
+      .lean();
 
     const total = await SpinReward.countDocuments({ userId: req.user._id });
 

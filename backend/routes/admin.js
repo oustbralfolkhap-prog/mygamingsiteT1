@@ -12,59 +12,55 @@ router.use(protect, requireRole('admin', 'superadmin'));
 // ─── Dashboard KPIs ───────────────────────────────────────────────────────────
 router.get('/dashboard', async (req, res) => {
   try {
-    const totalUsers = await User.countDocuments({ role: 'user' });
-    const activeUsers = await User.countDocuments({
-      role: 'user',
-      lastLogin: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
-    });
-    const pendingPayments = await PaymentConfirmation.countDocuments({ status: 'pending' });
-    const pendingPaymentsTotal = await PaymentConfirmation.aggregate([
-      { $match: { status: 'pending' } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]);
-
-    // Calculate Gross Revenue (approved deposits sum)
-    const approvedPaymentsTotal = await PaymentConfirmation.aggregate([
-      { $match: { status: 'approved' } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]);
-    const grossRevenue = approvedPaymentsTotal[0]?.total || 0;
-
-    // Calculate Chat Volume (messages in the last 24 hours)
-    const chatVolume = await ChatMessage.countDocuments({
-      createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
-    });
-
     // Calculate Today's Deposits and Withdrawals (since local midnight)
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
+    const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-    const depositsTodayAgg = await PaymentConfirmation.aggregate([
-      {
-        $match: {
-          status: 'approved',
-          createdAt: { $gte: startOfToday }
-        }
-      },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
+    // All 9 KPI queries are independent of each other — run them concurrently.
+    const [
+      totalUsers,
+      activeUsers,
+      pendingPayments,
+      pendingPaymentsTotal,
+      approvedPaymentsTotal,
+      chatVolume,
+      depositsTodayAgg,
+      withdrawalsTodayAgg,
+      recentLogs
+    ] = await Promise.all([
+      User.countDocuments({ role: 'user' }),
+      User.countDocuments({ role: 'user', lastLogin: { $gte: last24h } }),
+      PaymentConfirmation.countDocuments({ status: 'pending' }),
+      PaymentConfirmation.aggregate([
+        { $match: { status: 'pending' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]),
+      // Calculate Gross Revenue (approved deposits sum)
+      PaymentConfirmation.aggregate([
+        { $match: { status: 'approved' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]),
+      // Calculate Chat Volume (messages in the last 24 hours)
+      ChatMessage.countDocuments({ createdAt: { $gte: last24h } }),
+      PaymentConfirmation.aggregate([
+        { $match: { status: 'approved', createdAt: { $gte: startOfToday } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]),
+      WithdrawalRequest.aggregate([
+        { $match: { status: 'approved', createdAt: { $gte: startOfToday } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]),
+      AuditLog.find()
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .populate('actorId', 'name email avatar')
+        .lean()
     ]);
+
+    const grossRevenue = approvedPaymentsTotal[0]?.total || 0;
     const totalDepositsToday = depositsTodayAgg[0]?.total || 0;
-
-    const withdrawalsTodayAgg = await WithdrawalRequest.aggregate([
-      {
-        $match: {
-          status: 'approved',
-          createdAt: { $gte: startOfToday }
-        }
-      },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]);
     const totalWithdrawalsToday = withdrawalsTodayAgg[0]?.total || 0;
-
-    const recentLogs = await AuditLog.find()
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .populate('actorId', 'name email avatar');
 
     res.json({
       success: true,
@@ -113,7 +109,8 @@ router.get('/users', async (req, res) => {
       .select('-password')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
-      .limit(Number(limit));
+      .limit(Number(limit))
+      .lean();
 
     const total = await User.countDocuments(query);
     res.json({ success: true, data: users, pagination: { page, limit, total } });
@@ -145,7 +142,7 @@ router.post('/users', async (req, res) => {
       });
     }
 
-    const existing = await User.findOne({ email: email.toLowerCase() });
+    const existing = await User.findOne({ email: email.toLowerCase() }, '_id').lean();
     if (existing) {
       return res.status(400).json({ success: false, message: 'User already exists' });
     }
@@ -343,7 +340,7 @@ router.patch('/users/:id/role', async (req, res) => {
 // ─── Game Credentials ─────────────────────────────────────────────────────────
 router.get('/credentials', async (req, res) => {
   try {
-    const credentials = await GameCredential.find().select('-loginPassword -token -tokenExpiresAt -cookie');
+    const credentials = await GameCredential.find().select('-loginPassword -token -tokenExpiresAt -cookie').lean();
     res.json({ success: true, data: credentials });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -372,7 +369,7 @@ router.post('/credentials', async (req, res) => {
     }
 
     // Invalidate existing token if username, password, or base URL changes
-    const existing = await GameCredential.findOne({ gameName });
+    const existing = await GameCredential.findOne({ gameName }).lean();
     if (existing) {
       const isUsernameChanged = loginUsername && loginUsername !== existing.loginUsername;
       const isPasswordChanged = loginPassword && loginPassword.trim() !== '' && loginPassword !== existing.loginPassword;
@@ -438,7 +435,7 @@ router.delete('/credentials/:id', async (req, res) => {
 // ─── Receiving Accounts Configuration (Admin) ──────────────────────────────────
 router.get('/receiving-accounts', async (req, res) => {
   try {
-    const accounts = await ReceivingAccount.find().sort({ createdAt: -1 });
+    const accounts = await ReceivingAccount.find().sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: accounts });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -507,7 +504,8 @@ router.get('/payments', async (req, res) => {
       .limit(Number(limit))
       .populate('userId', 'name username vipTier')
       .populate('receivingAccountId', 'name tag type qrCodeUrl')
-      .populate('reviewedBy', 'name email');
+      .populate('reviewedBy', 'name email')
+      .lean();
 
     const total = await PaymentConfirmation.countDocuments(query);
     res.json({ success: true, data: payments, pagination: { page, limit, total } });
@@ -586,7 +584,8 @@ router.get('/payments/user-history/:userId', async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(10)
       .populate('receivingAccountId', 'name tag type')
-      .populate('reviewedBy', 'name email');
+      .populate('reviewedBy', 'name email')
+      .lean();
     res.json({ success: true, data: payments });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -601,7 +600,8 @@ router.get('/logs', async (req, res) => {
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
-      .populate('actorId', 'name email');
+      .populate('actorId', 'name email')
+      .lean();
 
     const total = await AuditLog.countDocuments();
     res.json({ success: true, data: logs, pagination: { page, limit, total } });
@@ -613,7 +613,7 @@ router.get('/logs', async (req, res) => {
 // ─── Spin Prizes (Wheel Segments) ─────────────────────────────────────────────
 router.get('/spin-prizes', async (req, res) => {
   try {
-    const prizes = await WheelSegment.find().sort({ createdAt: 1 });
+    const prizes = await WheelSegment.find().sort({ createdAt: 1 }).lean();
     res.json({ success: true, data: prizes });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -764,7 +764,7 @@ router.post('/credentials/orion-login', async (req, res) => {
     let finalPassword = password;
     
     if (!finalUsername || !finalPassword) {
-      const existingCred = await GameCredential.findOne({ gameName: 'orion_stars' });
+      const existingCred = await GameCredential.findOne({ gameName: 'orion_stars' }).lean();
       if (existingCred) {
         if (!finalUsername) finalUsername = existingCred.loginUsername;
         if (!finalPassword) finalPassword = existingCred.loginPassword;
@@ -904,11 +904,13 @@ router.get('/players', async (req, res) => {
       ];
     }
 
+    // Explicit allowlist — the players table only renders these fields
     const players = await User.find(query)
-      .select('-password -email -avatar -plainPassword')
+      .select('name username vipTier depositBalance freeplayBalance status createdAt')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
-      .limit(Number(limit));
+      .limit(Number(limit))
+      .lean();
 
     const total = await User.countDocuments(query);
 
@@ -926,7 +928,8 @@ router.get('/players', async (req, res) => {
 router.get('/players/:id', async (req, res) => {
   try {
     const player = await User.findOne({ _id: req.params.id, role: 'user' })
-      .select('-password -email -avatar -plainPassword');
+      .select('-password -email -avatar -plainPassword')
+      .lean();
 
     if (!player) {
       return res.status(404).json({ success: false, message: 'Player not found.' });
@@ -934,16 +937,18 @@ router.get('/players/:id', async (req, res) => {
 
     // Fetch associated game accounts, transactions, deposits, and withdrawals in parallel
     const [gameAccounts, transactions, deposits, withdrawals] = await Promise.all([
-      GameAccount.find({ userId: player._id }).sort({ createdAt: -1 }),
-      ScoreTransaction.find({ userId: player._id }).sort({ createdAt: -1 }).limit(100),
+      GameAccount.find({ userId: player._id }).sort({ createdAt: -1 }).lean(),
+      ScoreTransaction.find({ userId: player._id }).sort({ createdAt: -1 }).limit(100).lean(),
       PaymentConfirmation.find({ userId: player._id })
         .sort({ createdAt: -1 })
         .limit(100)
-        .populate('reviewedBy', 'name'),
+        .populate('reviewedBy', 'name')
+        .lean(),
       WithdrawalRequest.find({ userId: player._id })
         .sort({ createdAt: -1 })
         .limit(100)
         .populate('processedBy', 'name')
+        .lean()
     ]);
 
     res.json({
@@ -1108,13 +1113,13 @@ router.post('/players/:id/game-accounts', async (req, res) => {
       });
     }
 
-    const player = await User.findOne({ _id: req.params.id, role: 'user' });
+    const player = await User.findOne({ _id: req.params.id, role: 'user' }, '_id').lean();
 
     if (!player) {
       return res.status(404).json({ success: false, message: 'Player not found.' });
     }
 
-    const existing = await GameAccount.findOne({ userId: player._id, gameName });
+    const existing = await GameAccount.findOne({ userId: player._id, gameName }, '_id').lean();
     if (existing) {
       return res.status(400).json({ success: false, message: 'Player already has a credential for this game system.' });
     }

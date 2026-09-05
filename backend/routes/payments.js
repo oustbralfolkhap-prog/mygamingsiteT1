@@ -8,7 +8,7 @@ const router = express.Router();
 // Get all active receiving accounts configured by admin for players to select
 router.get('/receiving-accounts', protect, async (req, res) => {
   try {
-    const accounts = await ReceivingAccount.find({ isActive: true }).sort({ createdAt: -1 });
+    const accounts = await ReceivingAccount.find({ isActive: true }).sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: accounts });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -48,7 +48,8 @@ router.get('/my', protect, async (req, res) => {
   try {
     const payments = await PaymentConfirmation.find({ userId: req.user._id })
       .sort({ createdAt: -1 })
-      .limit(100);
+      .limit(100)
+      .lean();
     res.json({ success: true, data: payments });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

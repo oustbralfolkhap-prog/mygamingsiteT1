@@ -53,9 +53,8 @@ router.get('/:gameId', async (req, res) => {
   if (!game) return res.status(404).json({ success: false, message: 'Game not found' });
 
   try {
-    // Dynamically query GameCredential to resolve admin-configured play/download links
-    const { GameCredential } = require('../models/index');
-    const cred = await GameCredential.findOne({ gameName: req.params.gameId });
+    // Dynamically resolve admin-configured play/download links (cached — these change rarely)
+    const cred = await GameOrchestrator.getCredential(req.params.gameId);
 
     const gameData = {
       ...game,
@@ -73,20 +72,23 @@ router.get('/:gameId', async (req, res) => {
 // ─── Get My Game Accounts ─────────────────────────────────────────────────────
 router.get('/accounts/my', protect, async (req, res) => {
   try {
-    const accounts = await GameAccount.find({ userId: req.user._id, status: { $ne: 'closed' } });
-    if (req.query.sync === 'true') {
-      for (let acc of accounts) {
-        if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(acc.gameName)) {
-          try {
-            const liveDetails = await GameOrchestrator.fetchExternalUserDetails(acc.gameName, acc.username, acc);
-            acc.externalId = liveDetails.user_id;
-            acc.balance = liveDetails.balance;
-            await acc.save();
-          } catch (e) {
-            console.warn(`[GameAccount] Failed to auto-sync balance on fetch list for ${acc.gameName}:`, e.message);
-          }
+    const syncRequested = req.query.sync === 'true';
+    const accountsQuery = GameAccount.find({ userId: req.user._id, status: { $ne: 'closed' } });
+    const accounts = syncRequested ? await accountsQuery : await accountsQuery.lean();
+    if (syncRequested) {
+      // Each account syncs against a different (or independent) external game API —
+      // run them concurrently instead of one at a time.
+      await Promise.allSettled(accounts.map(async (acc) => {
+        if (!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(acc.gameName)) return;
+        try {
+          const liveDetails = await GameOrchestrator.fetchExternalUserDetails(acc.gameName, acc.username, acc);
+          acc.externalId = liveDetails.user_id;
+          acc.balance = liveDetails.balance;
+          await acc.save();
+        } catch (e) {
+          console.warn(`[GameAccount] Failed to auto-sync balance on fetch list for ${acc.gameName}:`, e.message);
         }
-      }
+      }));
     }
     res.json({ success: true, data: accounts });
   } catch (error) {
@@ -102,7 +104,7 @@ router.post('/accounts', protect, async (req, res) => {
     const game = GAME_CATALOG.find(g => g.id === gameName);
     if (!game) return res.status(404).json({ success: false, message: 'Game not found' });
 
-    const existing = await GameAccount.findOne({ userId: req.user._id, gameName });
+    const existing = await GameAccount.findOne({ userId: req.user._id, gameName }, '_id').lean();
     if (existing) {
       return res.status(400).json({ success: false, message: 'You already have an account for this game' });
     }
@@ -172,7 +174,7 @@ router.post('/accounts', protect, async (req, res) => {
           }
         } else {
           // Non-GameVault: simply verify we don't have this username globally in our local db
-          const dbExists = await GameAccount.findOne({ gameName, username: finalUsername });
+          const dbExists = await GameAccount.findOne({ gameName, username: finalUsername }, '_id').lean();
           if (dbExists) {
             continue;
           }
@@ -273,7 +275,7 @@ router.get('/accounts/:id', protect, async (req, res) => {
     }
 
     const transactions = await ScoreTransaction.find({ gameAccountId: account._id })
-      .sort({ createdAt: -1 }).limit(20);
+      .sort({ createdAt: -1 }).limit(20).lean();
 
     res.json({ success: true, data: { account, transactions } });
   } catch (error) {

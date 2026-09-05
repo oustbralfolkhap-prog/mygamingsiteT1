@@ -60,10 +60,10 @@ router.patch('/profile', protect, async (req, res) => {
       if (trimmedUsername.length < 3) {
         return res.status(400).json({ success: false, message: 'Username must be at least 3 characters long.' });
       }
-      const existingUser = await User.findOne({ 
-        username: trimmedUsername, 
-        _id: { $ne: req.user._id } 
-      });
+      const existingUser = await User.findOne({
+        username: trimmedUsername,
+        _id: { $ne: req.user._id }
+      }, '_id').lean();
       if (existingUser) {
         return res.status(400).json({ success: false, message: 'Username is already taken.' });
       }
@@ -95,7 +95,8 @@ router.get('/transactions', protect, async (req, res) => {
     const transactions = await ScoreTransaction.find({ userId: req.user._id })
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
-      .limit(Number(limit));
+      .limit(Number(limit))
+      .lean();
     const total = await ScoreTransaction.countDocuments({ userId: req.user._id });
     res.json({ success: true, data: transactions, pagination: { page, limit, total } });
   } catch (error) {

@@ -1,14 +1,38 @@
 const express = require('express');
 const { protect, requireRole } = require('../middleware/auth');
-const { ChatThread, ChatMessage } = require('../models/index');
+const { ChatThread, ChatMessage, Counter } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const { getIO } = require('../config/socket');
 const router = express.Router();
 
+const CASE_NUMBER_COUNTER_ID = 'chatThreadCaseNumber';
+
+// Must run once at server startup (before requests are accepted) so the counter
+// is seeded from the current thread count before any concurrent request can race
+// on first use — see seedCaseNumberCounter() below, called from server.js.
 const generateCaseNumber = async () => {
-  const count = await ChatThread.countDocuments();
-  return `#${4800 + count + 1}`;
+  const counter = await Counter.findByIdAndUpdate(
+    CASE_NUMBER_COUNTER_ID,
+    { $inc: { seq: 1 } },
+    { new: true, upsert: true }
+  );
+  return `#${4800 + counter.seq}`;
 };
+
+// Seeds the case-number counter from the current thread count, so numbering
+// continues where the old count-based scheme (`4800 + count + 1`) left off
+// instead of restarting from #4801 and colliding with already-issued numbers.
+// Safe to call on every startup — only acts if the counter doesn't exist yet.
+async function seedCaseNumberCounter() {
+  const existing = await Counter.findById(CASE_NUMBER_COUNTER_ID);
+  if (existing) return;
+  const existingCount = await ChatThread.countDocuments();
+  await Counter.findOneAndUpdate(
+    { _id: CASE_NUMBER_COUNTER_ID },
+    { $setOnInsert: { seq: existingCount } },
+    { upsert: true }
+  );
+}
 
 // ─── Create Thread ────────────────────────────────────────────────────────────
 router.post('/threads', protect, async (req, res) => {
@@ -44,7 +68,8 @@ router.get('/threads', protect, async (req, res) => {
       .sort({ lastMessageAt: -1 })
       .limit(100)
       .populate('userId', 'name username vipTier')
-      .populate('assignedAgentId', 'name email avatar');
+      .populate('assignedAgentId', 'name email avatar')
+      .lean();
 
     res.json({ success: true, data: threads });
   } catch (error) {
@@ -60,7 +85,8 @@ router.get('/active', protect, async (req, res) => {
       userId: req.user._id
     }).sort({ createdAt: -1 })
       .populate('userId', 'name username vipTier')
-      .populate('assignedAgentId', 'name email avatar');
+      .populate('assignedAgentId', 'name email avatar')
+      .lean();
 
     if (!thread) {
       // If none exists, automatically create a new one!
@@ -80,7 +106,8 @@ router.get('/active', protect, async (req, res) => {
 
       // Fetch again to populate
       thread = await ChatThread.findById(thread._id)
-        .populate('userId', 'name username vipTier');
+        .populate('userId', 'name username vipTier')
+        .lean();
     }
 
     res.json({ success: true, data: thread });
@@ -106,7 +133,8 @@ router.get('/threads/:id/messages', protect, async (req, res) => {
 
     const messages = await ChatMessage.find({ threadId: thread._id })
       .sort({ createdAt: 1 })
-      .populate('senderId', 'name email avatar role');
+      .populate('senderId', 'name email avatar role')
+      .lean();
 
     // Clear unread count when thread messages are loaded by staff (excluding owner)
     const isStaffReader = isStaff && thread.userId?._id?.toString() !== req.user._id.toString();
@@ -228,4 +256,5 @@ router.patch('/threads/:id/open', protect, async (req, res) => {
   }
 });
 
+router.seedCaseNumberCounter = seedCaseNumberCounter;
 module.exports = router;

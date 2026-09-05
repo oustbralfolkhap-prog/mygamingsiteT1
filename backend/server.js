@@ -162,6 +162,12 @@ mongoose.connect(process.env.MONGODB_URI, {
       console.error('❌ Failed to run chat thread migration:', e);
     }
 
+    try {
+      await supportRoutes.seedCaseNumberCounter();
+    } catch (e) {
+      console.error('❌ Failed to seed chat case number counter:', e);
+    }
+
     // Proactively refresh all game API tokens on startup, then every 4 hours,
     // so live requests almost always hit the cached-token fast path.
     const GameOrchestrator = require('./config/gameOrchestrator');

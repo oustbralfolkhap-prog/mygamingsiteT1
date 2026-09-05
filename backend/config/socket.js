@@ -4,6 +4,13 @@ const User = require('../models/User');
 
 let ioInstance = null;
 
+// Routine per-connection/room logs are noisy at real traffic volume and, since
+// console.log is a synchronous, blocking call when stdout is redirected (e.g.
+// piped to a log file in production), firing on every connect/join/leave adds
+// up. Gate them behind an explicit debug flag; keep error/security logs always on.
+const socketDebug = process.env.SOCKET_DEBUG === 'true';
+const debugLog = (...args) => { if (socketDebug) console.log(...args); };
+
 /**
  * Initialize Socket.io server
  * @param {import('http').Server} server 
@@ -56,20 +63,20 @@ function initSocket(server) {
 
   // Socket Connection Handlers
   ioInstance.on('connection', (socket) => {
-    console.log(`[SOCKET CONNECTED] Socket ID: ${socket.id}, User: ${socket.user.email} (${socket.user.role})`);
+    debugLog(`[SOCKET CONNECTED] Socket ID: ${socket.id}, User: ${socket.user.email} (${socket.user.role})`);
 
     // Handle joining a support thread room
     socket.on('join_thread', (threadId) => {
       if (!threadId) return;
       socket.join(threadId.toString());
-      console.log(`[SOCKET ROOM] Socket ${socket.id} joined thread room: ${threadId}`);
+      debugLog(`[SOCKET ROOM] Socket ${socket.id} joined thread room: ${threadId}`);
     });
 
     // Handle leaving a support thread room
     socket.on('leave_thread', (threadId) => {
       if (!threadId) return;
       socket.leave(threadId.toString());
-      console.log(`[SOCKET ROOM] Socket ${socket.id} left thread room: ${threadId}`);
+      debugLog(`[SOCKET ROOM] Socket ${socket.id} left thread room: ${threadId}`);
     });
 
     // Handle joining the admin dashboard global lobby
@@ -77,7 +84,7 @@ function initSocket(server) {
       const isStaff = ['agent', 'admin', 'superadmin'].includes(socket.user.role);
       if (isStaff) {
         socket.join('admin_lobby');
-        console.log(`[SOCKET ROOM] Staff ${socket.user.email} joined admin_lobby`);
+        debugLog(`[SOCKET ROOM] Staff ${socket.user.email} joined admin_lobby`);
       } else {
         console.warn(`[SOCKET WARN] Non-staff user ${socket.user.email} tried to join admin_lobby`);
       }
@@ -85,7 +92,7 @@ function initSocket(server) {
 
     // Handle disconnecting
     socket.on('disconnect', () => {
-      console.log(`[SOCKET DISCONNECTED] Socket ID: ${socket.id}`);
+      debugLog(`[SOCKET DISCONNECTED] Socket ID: ${socket.id}`);
     });
   });
 

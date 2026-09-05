@@ -1,5 +1,6 @@
 const axios = require('axios');
 const { HttpsProxyAgent } = require('https-proxy-agent');
+const crypto = require('crypto');
 
 // Global Axios request interceptor to conditionally apply the U.S. proxy
 axios.interceptors.request.use((config) => {
@@ -25,7 +26,32 @@ const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasu
 const ORION_COMPATIBLE_GAMES = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'];
 const GAMEROOM_COMPATIBLE_GAMES = ['game_room', 'cash_machine'];
 
+// Short-lived cache so a single request chain (e.g. fetchExternalUserDetails then
+// rechargeExternalScore for the same game) doesn't re-fetch the identical
+// GameCredential document from MongoDB multiple times. Callers mutate and
+// .save() the SAME cached document reference, so writes are never lost/stale
+// within the cache window.
+const CREDENTIAL_CACHE_TTL_MS = 5000;
+const credentialCache = new Map();
+
 class GameOrchestrator {
+  /**
+   * Fetches a GameCredential by gameName, reusing a recently-fetched document
+   * (and its in-memory token state) instead of hitting MongoDB again.
+   */
+  static async getCredential(gameName) {
+    const cached = credentialCache.get(gameName);
+    if (cached && Date.now() - cached.fetchedAt < CREDENTIAL_CACHE_TTL_MS) {
+      return cached.credential;
+    }
+    const credential = await GameCredential.findOne({ gameName });
+    if (credential) {
+      credentialCache.set(gameName, { credential, fetchedAt: Date.now() });
+    } else {
+      credentialCache.delete(gameName);
+    }
+    return credential;
+  }
   static getGameDisplayName(gameName) {
     const names = {
       game_vault: 'GameVault',
@@ -338,7 +364,7 @@ class GameOrchestrator {
    * Helper to perform recharge or redeem on Orion Stars using the cookie session.
    */
   static async executeOrionTransaction(gameName, username, index, amount) {
-    const credential = await GameCredential.findOne({ gameName });
+    const credential = await this.getCredential(gameName);
     if (!credential) {
       throw new Error(`Credentials not found for ${gameName}.`);
     }
@@ -463,7 +489,6 @@ class GameOrchestrator {
     const secret_key = credential.loginPassword;
     const timestamp = Math.floor(Date.now() / 1000);
     
-    const crypto = require('crypto');
     const signature = crypto.createHash('md5')
       .update(`${agent_id}:${timestamp}:${secret_key}`)
       .digest('hex')
@@ -480,7 +505,6 @@ class GameOrchestrator {
    * Helper to encrypt data using AES-128-ECB.
    */
   static encryptEgameAES(text, keyString) {
-    const crypto = require('crypto');
     const key = Buffer.from(keyString, 'utf8');
     const cipher = crypto.createCipheriv('aes-128-ecb', key, null);
     cipher.setAutoPadding(true);
@@ -493,7 +517,6 @@ class GameOrchestrator {
    * Helper to sign Egame payloads.
    */
   static signEgamePayload(payload, salt) {
-    const crypto = require('crypto');
     const sortedKeys = Object.keys(payload).sort();
     let n = "";
     sortedKeys.forEach(k => {
@@ -638,7 +661,7 @@ class GameOrchestrator {
     }
 
     // 1. Fetch credentials from the database for the specific game
-    let credential = await GameCredential.findOne({ gameName });
+    let credential = await this.getCredential(gameName);
     if (!credential) {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
     }
@@ -1144,12 +1167,15 @@ class GameOrchestrator {
 
     console.log(`[GameOrchestrator] Starting scheduled token refresh for ${eligible.length} of ${credentials.length} game credential(s) (skipping ${credentials.length - eligible.length} signature-based GameVault-family game(s))...`);
 
-    for (const credential of eligible) {
+    // Each credential is an independent vendor session — refresh them all concurrently
+    // instead of one at a time, since a slow Orion CAPTCHA solve for one game shouldn't
+    // hold up the login for every other game behind it in the queue.
+    await Promise.allSettled(eligible.map(async (credential) => {
       // isPlaceholder() only validates password against known placeholder strings for
       // Egame; for every other family it falls back to checking `!credential.token`,
       // which would wrongly skip Orion/GameRoom here since this job runs precisely when
       // there is no cached token yet. Only apply it where it's meaningful.
-      if (EGAME_COMPATIBLE_GAMES.includes(credential.gameName) && this.isPlaceholder(credential)) continue;
+      if (EGAME_COMPATIBLE_GAMES.includes(credential.gameName) && this.isPlaceholder(credential)) return;
 
       try {
         if (ORION_COMPATIBLE_GAMES.includes(credential.gameName)) {
@@ -1160,7 +1186,7 @@ class GameOrchestrator {
       } catch (e) {
         console.error(`[GameOrchestrator] Scheduled token refresh failed for ${credential.gameName}:`, e.message);
       }
-    }
+    }));
 
     console.log('[GameOrchestrator] Scheduled token refresh complete.');
   }
@@ -1204,7 +1230,7 @@ class GameOrchestrator {
    */
   static async fetchExternalUserDetails(gameName, username, cachedAccount = null) {
     try {
-      const credential = await GameCredential.findOne({ gameName });
+      const credential = await this.getCredential(gameName);
       if (!credential) {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
@@ -1528,7 +1554,7 @@ class GameOrchestrator {
   static async rechargeExternalScore(gameName, externalId, username, currentBalance, amount) {
     let credential;
     try {
-      credential = await GameCredential.findOne({ gameName });
+      credential = await this.getCredential(gameName);
       if (!credential) {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
@@ -1796,7 +1822,7 @@ class GameOrchestrator {
   static async redeemExternalScore(gameName, externalId, username, currentBalance, amount) {
     let credential;
     try {
-      credential = await GameCredential.findOne({ gameName });
+      credential = await this.getCredential(gameName);
       if (!credential) {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
@@ -2024,7 +2050,7 @@ class GameOrchestrator {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
-    const credential = await GameCredential.findOne({ gameName });
+    const credential = await this.getCredential(gameName);
     if (!credential) {
       throw new Error(`Credentials not found for ${gameName}.`);
     }

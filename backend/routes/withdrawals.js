@@ -18,7 +18,7 @@ const router = express.Router();
 // Get active payout methods available to players
 router.get('/payout-methods', protect, async (req, res) => {
   try {
-    const methods = await PayoutMethod.find({ isActive: true }).sort({ createdAt: -1 });
+    const methods = await PayoutMethod.find({ isActive: true }).sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: methods });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -80,7 +80,8 @@ router.get('/my', protect, async (req, res) => {
   try {
     const requests = await WithdrawalRequest.find({ userId: req.user._id })
       .sort({ createdAt: -1 })
-      .limit(100);
+      .limit(100)
+      .lean();
     res.json({ success: true, data: requests });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -95,7 +96,7 @@ router.use(protect, requireRole('admin', 'superadmin'));
 // List all active configured payout channels
 router.get('/admin/payout-methods', async (req, res) => {
   try {
-    const methods = await PayoutMethod.find().sort({ createdAt: -1 });
+    const methods = await PayoutMethod.find().sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: methods });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -133,7 +134,8 @@ router.get('/admin/requests', async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(200)
       .populate('userId', 'name username vipTier')
-      .populate('processedBy', 'name email');
+      .populate('processedBy', 'name email')
+      .lean();
 
     res.json({ success: true, data: requests });
   } catch (error) {
@@ -146,7 +148,7 @@ router.get('/admin/user-report/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
     
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).lean();
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
@@ -189,17 +191,20 @@ router.get('/admin/user-report/:userId', async (req, res) => {
       // Fetch user's recent spin rewards
       SpinReward.find({ userId: user._id })
         .sort({ createdAt: -1 })
-        .limit(10),
+        .limit(10)
+        .lean(),
       // Fetch user's recent P2P deposits
       PaymentConfirmation.find({ userId: user._id })
         .sort({ createdAt: -1 })
         .limit(10)
-        .populate('reviewedBy', 'name email'),
+        .populate('reviewedBy', 'name email')
+        .lean(),
       // Fetch user's recent P2P withdrawals
       WithdrawalRequest.find({ userId: user._id })
         .sort({ createdAt: -1 })
         .limit(10)
         .populate('processedBy', 'name email')
+        .lean()
     ]);
 
     const totalDeposits = depositAggregate[0]?.total || 0;

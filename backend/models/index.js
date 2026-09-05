@@ -144,11 +144,18 @@ const withdrawalRequestSchema = new mongoose.Schema({
   processedAt: { type: Date }
 }, { timestamps: true });
 
+// ─── Counter (atomic sequence generator, e.g. chat case numbers) ──────────────
+const counterSchema = new mongoose.Schema({
+  _id: { type: String, required: true },
+  seq: { type: Number, default: 0 }
+});
+
 // ─── Indexes ──────────────────────────────────────────────────────────────────
 spinRewardSchema.index({ userId: 1, spinDate: -1 });
 scoreTransactionSchema.index({ userId: 1, createdAt: -1 });
 scoreTransactionSchema.index({ gameAccountId: 1, createdAt: -1 });
 chatThreadSchema.index({ userId: 1, status: 1 });
+chatThreadSchema.index({ userHasMessaged: 1, lastMessageAt: -1 });
 chatMessageSchema.index({ threadId: 1, createdAt: 1 });
 paymentConfirmationSchema.index({ userId: 1, status: 1 });
 paymentConfirmationSchema.index({ status: 1, createdAt: -1 });
@@ -167,5 +174,6 @@ module.exports = {
   AuditLog: mongoose.model('AuditLog', auditLogSchema),
   WheelSegment: mongoose.model('WheelSegment', wheelSegmentSchema),
   PayoutMethod: mongoose.model('PayoutMethod', payoutMethodSchema),
-  WithdrawalRequest: mongoose.model('WithdrawalRequest', withdrawalRequestSchema)
+  WithdrawalRequest: mongoose.model('WithdrawalRequest', withdrawalRequestSchema),
+  Counter: mongoose.model('Counter', counterSchema)
 };

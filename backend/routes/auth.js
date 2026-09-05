@@ -95,15 +95,12 @@ router.post('/register', async (req, res) => {
     const trimmedUsername = username.trim().toLowerCase();
     const trimmedEmail = email.trim().toLowerCase();
 
-    // Check unique username
-    const existingUsername = await User.findOne({ username: trimmedUsername });
-    if (existingUsername) {
-      return res.status(400).json({ success: false, message: 'Username is already taken.' });
-    }
-
-    // Check unique email
-    const existingEmail = await User.findOne({ email: trimmedEmail });
-    if (existingEmail) {
+    // Check unique username/email in a single round trip
+    const existing = await User.findOne({ $or: [{ username: trimmedUsername }, { email: trimmedEmail }] }, 'username email').lean();
+    if (existing) {
+      if (existing.username === trimmedUsername) {
+        return res.status(400).json({ success: false, message: 'Username is already taken.' });
+      }
       return res.status(400).json({ success: false, message: 'An account with this email address already exists.' });
     }
 

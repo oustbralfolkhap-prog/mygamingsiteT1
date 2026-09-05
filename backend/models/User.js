@@ -40,6 +40,11 @@ const userSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 }, { timestamps: true });
 
+// Admin dashboard/player-list queries filter by role on nearly every request
+userSchema.index({ role: 1, createdAt: -1 });
+// Dashboard's "active users" KPI filters by role + lastLogin together
+userSchema.index({ role: 1, lastLogin: -1 });
+
 // Reset daily spins if new day
 userSchema.methods.checkAndResetSpins = function () {
   const now = new Date();
@@ -50,6 +55,7 @@ userSchema.methods.checkAndResetSpins = function () {
     this.dailySpinsUsed = 0;
     this.lastSpinReset = now;
   }
+  return isNewDay;
 };
 
 userSchema.methods.getSpinsLeft = function () {
