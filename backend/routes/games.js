@@ -6,6 +6,15 @@ const User = require('../models/User');
 const GameOrchestrator = require('../config/gameOrchestrator');
 const router = express.Router();
 
+// Vendors report a duplicate username with inconsistent wording per game family —
+// this is the one game-account creation failure that's actually user-actionable
+// (pick a different username), so it's the only case we don't collapse into the
+// generic "contact support" message.
+function isDuplicateUsernameError(message) {
+  const signals = ['login name have used', 'code: 20', 'code: 8', 'already exists', 'unKnownErrorCode', 'already taken', '已被使用'];
+  return signals.some(signal => (message || '').includes(signal));
+}
+
 const GAME_CATALOG = [
   { id: 'fire_kirin',      displayName: 'Fire Kirin',        category: 'fish',  rtp: 97.2, minBet: 0.10, provider: 'Ocean Gaming',   hot: true,  isNew: false },
   { id: 'orion_stars',     displayName: 'Orion Stars',       category: 'fish',  rtp: 96.5, minBet: 0.10, provider: 'Orion Gaming',   hot: false, isNew: true  },
@@ -111,7 +120,6 @@ router.post('/accounts', protect, async (req, res) => {
       let success = false;
       let attempts = 0;
       const maxAttempts = 15;
-      let lastError = null;
 
       while (!success && attempts < maxAttempts) {
         attempts++;
@@ -153,22 +161,13 @@ router.post('/accounts', protect, async (req, res) => {
             finalExternalId = externalAcc.externalId || null;
             success = true;
           } catch (err) {
-            lastError = err;
-            // Retry if the error indicates duplicate username
-            if (
-              err.message.includes('login name have used') ||
-              err.message.includes('code: 20') ||
-              err.message.includes('code: 8') ||
-              err.message.includes('already exists') ||
-              err.message.includes('unKnownErrorCode') ||
-              err.message.includes('already taken') ||
-              err.message.includes('已被使用')
-            ) {
+            if (isDuplicateUsernameError(err.message)) {
               console.log(`[GameAccount] Username conflict for ${finalUsername}, retrying... (Attempt ${attempts}/${maxAttempts})`);
               continue;
             } else {
-              // Fail fast for other API errors
-              return res.status(400).json({ success: false, message: err.message });
+              // Fail fast for other API errors — these aren't user-actionable
+              console.error(`[GameAccount] Account creation failed for ${gameName}:`, err.message);
+              return res.status(400).json({ success: false, message: 'An error occurred. Please contact support.' });
             }
           }
         } else {
@@ -182,9 +181,11 @@ router.post('/accounts', protect, async (req, res) => {
       }
 
       if (!success) {
+        // lastError is only ever set on a duplicate-username retry, so this is always
+        // that case exhausted after maxAttempts, not an unmapped/unknown failure.
         return res.status(400).json({
           success: false,
-          message: lastError ? lastError.message : 'Failed to generate a unique auto-provisioned username. Please try manual entry.'
+          message: 'Failed to generate a unique auto-provisioned username after multiple attempts. Please try manual entry.'
         });
       }
     } else {
@@ -215,17 +216,11 @@ router.post('/accounts', protect, async (req, res) => {
           finalPassword = externalAcc.password;
           finalExternalId = externalAcc.externalId || null;
         } catch (err) {
-          let errorMsg = err.message;
-          if (
-            err.message.includes('login name have used') ||
-            err.message.includes('code: 20') ||
-            err.message.includes('code: 8') ||
-            err.message.includes('already exists') ||
-            err.message.includes('unKnownErrorCode') ||
-            err.message.includes('already taken') ||
-            err.message.includes('已被使用')
-          ) {
+          let errorMsg = 'An error occurred. Please contact support.';
+          if (isDuplicateUsernameError(err.message)) {
             errorMsg = 'Username already exists. Please choose a different username.';
+          } else {
+            console.error(`[GameAccount] Manual account creation failed for ${gameName}:`, err.message);
           }
           return res.status(400).json({ success: false, message: errorMsg });
         }
@@ -255,7 +250,8 @@ router.post('/accounts', protect, async (req, res) => {
 
     res.status(201).json({ success: true, data: account });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('[GameAccount] Create account failed:', error.message);
+    res.status(500).json({ success: false, message: 'An error occurred. Please contact support.' });
   }
 });
 
@@ -340,7 +336,8 @@ router.post('/accounts/:id/reset-password', protect, async (req, res) => {
 
     res.json({ success: true, message: 'Game password reset successfully.', data: account });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('[GameAccount] Reset password failed:', error.message);
+    res.status(500).json({ success: false, message: 'An error occurred. Please contact support.' });
   }
 });
 
@@ -448,7 +445,8 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
 
     res.json({ success: true, data: { account, transaction, userBalances: { depositBalance: user.depositBalance, freeplayBalance: user.freeplayBalance } } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('[GameAccount] Add score failed:', error.message);
+    res.status(500).json({ success: false, message: 'An error occurred. Please contact support.' });
   }
 });
 
@@ -568,7 +566,8 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('[GameAccount] Withdraw failed:', error.message);
+    res.status(500).json({ success: false, message: 'An error occurred. Please contact support.' });
   }
 });
 

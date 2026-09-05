@@ -28,6 +28,7 @@ const GAMEROOM_COMPATIBLE_GAMES = ['game_room', 'cash_machine'];
 class GameOrchestrator {
   static getGameDisplayName(gameName) {
     const names = {
+      game_vault: 'GameVault',
       vegas_sweep: 'VegasSweep',
       juwa: 'Juwa',
       juwa_2: 'Juwa 2.0',
@@ -38,7 +39,9 @@ class GameOrchestrator {
       milkyway: 'Milky Way',
       orion_stars: 'Orion Stars',
       fire_kirin: 'Fire Kirin',
-      panda_masters: 'Panda Masters'
+      panda_masters: 'Panda Masters',
+      game_room: 'Game Room',
+      cash_machine: 'Cash Machine'
     };
     return names[gameName] || 'GameVault';
   }
@@ -119,7 +122,7 @@ class GameOrchestrator {
     const requestConfig = { headers, timeout: 15000 };
 
     let attempts = 0;
-    const maxLoginAttempts = 3;
+    const maxLoginAttempts = 5;
 
     while (attempts < maxLoginAttempts) {
       attempts++;
@@ -182,7 +185,7 @@ class GameOrchestrator {
           console.log(`\n=========================================\n[CAPTCHA SOLVER] Solved ${gameLabel} CAPTCHA Code: "${capCode}"\n=========================================\n`);
 
         } catch (solveError) {
-          console.error('[GameOrchestrator] Api cap solving failed:', solveError.message);
+          console.error('[GameOrchestrator] Api cap solving failed:', solveError.message, solveError.cause ? `| cause: ${solveError.cause}` : '');
           throw new Error(`cap solving API failed: ${solveError.message}`);
         }
 
@@ -418,14 +421,23 @@ class GameOrchestrator {
         console.log(`[GameOrchestrator] Submitting transaction postback for amount ${amount}...`);
         const postRes = await axios.post(transactionUrl, querystring.stringify(transactionPayload), config);
         this.checkOrionResponseSession(postRes);
-        
-        // Check if output indicates success. An alert/showAlter dialog normally reports completion status.
-        const isSuccess = postRes.data.includes("success") || postRes.data.includes("successfully") || postRes.data.includes("成功");
+
+        // The page's static JS boilerplate (the showAlter function definition itself:
+        // `if (tipMsg == "Confirmed successful")`) always contains the word "success",
+        // on every response regardless of outcome. A plain substring search on the whole
+        // page is therefore a false positive every time. We extract the actual message
+        // the server invoked showAlter/alert with and check that instead.
+        const resultMatch = postRes.data.match(/showAlter\(['"]([^'"]+)['"]/) || postRes.data.match(/\balert\(['"]([^'"]+)['"]\)/);
+        const resultMessage = resultMatch ? resultMatch[1].trim() : '';
+        const isSuccess = /confirmed successful/i.test(resultMessage) || (!resultMatch && postRes.data.includes('成功'));
+
         if (!isSuccess) {
-          const alertMatch = postRes.data.match(/alert\(['"]([^'"]+)['"]\)/) || postRes.data.match(/showAlter\(['"]([^'"]+)['"]\)/);
-          throw new Error(alertMatch ? alertMatch[1] : "Transaction postback rejected by Orion Stars server. Verify session cookie validity.");
+          if (/surplus money is insufficient/i.test(resultMessage)) {
+            throw new Error('An error occurred. Please contact support.');
+          }
+          throw new Error(resultMessage || "Transaction postback rejected by Orion Stars server. Verify session cookie validity.");
         }
-        
+
         console.log(`[GameOrchestrator] Orion Stars transaction completed successfully!`);
         return true;
       } catch (error) {
@@ -532,6 +544,26 @@ class GameOrchestrator {
    */
   static getEgameRequestConfig(headers, timeout = 10000) {
     return { headers, timeout };
+  }
+
+  /**
+   * Fetches the Egame-family agent panel's current available score/credit.
+   */
+  static async getEgameCurrentScore(credential, token) {
+    const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
+    const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
+    const stime = Math.floor(Date.now() / 1000);
+    const payload = { token, stime };
+    payload.sign = this.signEgamePayload(payload, salt);
+    const timeMs = Date.now();
+    const headers = this.getEgameHeaders(token, timeMs);
+
+    const response = await axios.post(`${baseUrl}/api/user/CurScore`, payload, this.getEgameRequestConfig(headers, 10000));
+    const resData = response.data || {};
+    if (resData.code !== 20000) {
+      throw new Error(resData.message || `Failed to fetch current panel score (code: ${resData.code})`);
+    }
+    return Number(resData.LimitNum || 0);
   }
 
   /**
@@ -1134,6 +1166,17 @@ class GameOrchestrator {
   }
 
   /**
+   * Detects vendor error messages indicating the panel/agent doesn't have enough
+   * balance to cover a recharge. Wording (and typos) vary per vendor, e.g.
+   * GameVault: "not enougn balance" / "Insufficient agent balance";
+   * GameRoom/CashMachine: "Recharge balance is greater than available balance...".
+   */
+  static isInsufficientBalanceError(message) {
+    if (!message) return false;
+    return /insufficient.*balance|not\s+enou\w*\s+balance|balance is greater than available balance/i.test(message);
+  }
+
+  /**
    * Helper to check if database credentials are using developer placeholders.
    */
   static isPlaceholder(credential) {
@@ -1550,6 +1593,12 @@ class GameOrchestrator {
               return true;
             }
 
+            if (this.isInsufficientBalanceError(resData.message)) {
+              // Business-logic failure, not a technical/token issue — retrying with a
+              // fresh login will never fix an empty panel balance, so fail immediately.
+              throw Object.assign(new Error('An error occurred. Please contact support.'), { noRetry: true });
+            }
+
             if ((resData.status_code === 401 || resData.message?.includes('token')) && attempts < maxAttempts) {
               console.warn(`[GameOrchestrator] ${gameName} token invalidation detected during recharge. Renewing token and retrying...`);
               credential.token = null;
@@ -1562,8 +1611,8 @@ class GameOrchestrator {
             throw new Error(resData.message || `Recharge failed with code: ${resData.code}`);
           } catch (error) {
             console.error(`[GameOrchestrator] ${gameName} recharge attempt ${attempts} failed:`, error.message);
-            if (attempts >= maxAttempts) {
-              throw new Error(`${gameName} Recharge Error: ${error.response?.data?.message || error.message}`);
+            if (error.noRetry || attempts >= maxAttempts) {
+              throw error.noRetry ? error : new Error(`${gameName} Recharge Error: ${error.response?.data?.message || error.message}`);
             }
             credential.token = null;
             credential.tokenExpiresAt = null;
@@ -1576,6 +1625,20 @@ class GameOrchestrator {
 
       if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
         let token = await this.getValidToken(credential);
+
+        // Check the panel's current score against the requested amount up front —
+        // recharging for more than the panel holds can never succeed, so fail fast
+        // instead of attempting (and retrying) the actual recharge call.
+        try {
+          const currentScore = await this.getEgameCurrentScore(credential, token);
+          if (currentScore < Number(amount)) {
+            throw Object.assign(new Error('An error occurred. Please contact support.'), { noRetry: true });
+          }
+        } catch (scoreCheckError) {
+          if (scoreCheckError.noRetry) throw scoreCheckError;
+          console.warn(`[GameOrchestrator] ${gameName}: Failed to check panel score before recharge, proceeding anyway:`, scoreCheckError.message);
+        }
+
         const baseUrl = credential.apiBaseUrl || 'https://papi.egame99.vip';
         const url = `${baseUrl}/api/account/enterScore`;
         const salt = "#s3LEA3RpR6PNmbWtuBCPn!4gS2DNM44";
@@ -1719,8 +1782,11 @@ class GameOrchestrator {
         console.warn(`[GameOrchestrator] Placeholder credentials detected for ${gameName}. Running simulation fallback.`);
         return true;
       }
-      const gameLabel = this.getGameDisplayName(gameName);
-      throw new Error(`${gameLabel} Recharge Error: ${error.response?.data?.msg || error.message}`);
+      // Recharge has no legitimate user-actionable failure case (unlike account creation's
+      // "username taken") — every failure here is a backend/vendor problem, so anything not
+      // already mapped to a specific message above falls back to a generic, safe message
+      // instead of leaking raw vendor/technical text to the end user.
+      throw new Error('An error occurred. Please contact support.');
     }
   }
 
@@ -1943,8 +2009,10 @@ class GameOrchestrator {
         console.warn(`[GameOrchestrator] Placeholder credentials detected for ${gameName}. Running simulation fallback.`);
         return true;
       }
-      const gameLabel = this.getGameDisplayName(gameName);
-      throw new Error(`${gameLabel} Redeem Error: ${error.response?.data?.msg || error.message}`);
+      // Same reasoning as rechargeExternalScore: no legitimate user-actionable failure
+      // case for a redeem, so fall back to a generic, safe message instead of leaking
+      // raw vendor/technical text.
+      throw new Error('An error occurred. Please contact support.');
     }
   }
 
