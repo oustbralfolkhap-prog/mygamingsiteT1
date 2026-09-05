@@ -21,13 +21,18 @@ if (isConfigured) {
  * Falls back to returning the original string if Cloudinary is not configured.
  * @param {string} fileStr - Base64 string (including data URL prefix)
  * @param {string} folder - Folder name in Cloudinary
- * @returns {Promise<string>} Secure URL from Cloudinary or the original string
+ * @param {boolean} sensitive - If true, uploads with Cloudinary's "authenticated"
+ *   delivery type and returns a signed URL that expires, instead of a
+ *   permanent public URL — use for financially/personally sensitive images
+ *   (payment proofs, receipts, chat attachments) where anyone who ever
+ *   obtains the URL should not be able to view it indefinitely.
+ * @returns {Promise<string>} Secure (optionally signed) URL, or the original string
  */
-async function uploadImage(fileStr, folder = 'uptown-slots') {
+async function uploadImage(fileStr, folder = 'uptown-slots', sensitive = false) {
   if (!isConfigured) {
     return fileStr;
   }
-  
+
   if (!fileStr || !fileStr.startsWith('data:image')) {
     return fileStr;
   }
@@ -35,9 +40,21 @@ async function uploadImage(fileStr, folder = 'uptown-slots') {
   try {
     const uploadResponse = await cloudinary.uploader.upload(fileStr, {
       folder: folder,
-      resource_type: 'auto'
+      resource_type: 'auto',
+      ...(sensitive ? { type: 'authenticated' } : {})
     });
-    return uploadResponse.secure_url;
+
+    if (!sensitive) {
+      return uploadResponse.secure_url;
+    }
+
+    // One-year signed URL — long enough to never expire in practice for how
+    // these are used (support/admin review), but not a forever-public link.
+    return cloudinary.utils.private_download_url(uploadResponse.public_id, uploadResponse.format, {
+      resource_type: uploadResponse.resource_type,
+      type: 'authenticated',
+      expires_at: Math.floor(Date.now() / 1000) + 365 * 24 * 60 * 60
+    });
   } catch (error) {
     console.error("Cloudinary upload failed:", error);
     return fileStr; // Fallback to base64 so user uploads do not crash

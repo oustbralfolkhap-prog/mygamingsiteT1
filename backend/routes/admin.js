@@ -4,6 +4,7 @@ const User = require('../models/User');
 const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest } = require('../models/index');
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
+const { decrypt } = require('../config/encryption');
 const router = express.Router();
 
 // All admin routes require auth + admin role
@@ -79,7 +80,8 @@ router.get('/dashboard', async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -89,14 +91,14 @@ router.get('/users', async (req, res) => {
     const { role, status, search, page = 1, limit = 20 } = req.query;
     const query = {};
     
-    if (role) {
+    if (role && ['agent', 'admin', 'superadmin', 'user'].includes(role)) {
       query.role = role;
     } else {
       // Only list administrative/staff users in Role Management
       query.role = { $in: ['agent', 'admin', 'superadmin'] };
     }
-    
-    if (status) query.status = status;
+
+    if (status && ['active', 'suspended', 'banned'].includes(status)) query.status = status;
     if (search) {
       const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.$or = [
@@ -115,7 +117,8 @@ router.get('/users', async (req, res) => {
     const total = await User.countDocuments(query);
     res.json({ success: true, data: users, pagination: { page, limit, total } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -167,9 +170,13 @@ router.post('/users', async (req, res) => {
       status: 'success'
     });
 
-    res.status(201).json({ success: true, data: user });
+    const responseUser = user.toObject();
+    delete responseUser.password;
+    delete responseUser.plainPassword;
+    res.status(201).json({ success: true, data: responseUser });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -230,9 +237,13 @@ router.patch('/users/:id', async (req, res) => {
       status: 'success'
     });
 
-    res.json({ success: true, data: user });
+    const responseUser = user.toObject();
+    delete responseUser.password;
+    delete responseUser.plainPassword;
+    res.json({ success: true, data: responseUser });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -279,7 +290,8 @@ router.delete('/users/:id', async (req, res) => {
 
     res.json({ success: true, message: 'User deleted successfully' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -331,9 +343,13 @@ router.patch('/users/:id/role', async (req, res) => {
       status: 'success'
     });
 
-    res.json({ success: true, data: user });
+    const responseUser = user.toObject();
+    delete responseUser.password;
+    delete responseUser.plainPassword;
+    res.json({ success: true, data: responseUser });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -343,7 +359,8 @@ router.get('/credentials', async (req, res) => {
     const credentials = await GameCredential.find().select('-loginPassword -token -tokenExpiresAt -cookie').lean();
     res.json({ success: true, data: credentials });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -407,7 +424,8 @@ router.post('/credentials', async (req, res) => {
 
     res.json({ success: true, data: responseData });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -428,7 +446,8 @@ router.delete('/credentials/:id', async (req, res) => {
 
     res.json({ success: true, message: 'Credential deleted successfully' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -438,7 +457,8 @@ router.get('/receiving-accounts', async (req, res) => {
     const accounts = await ReceivingAccount.find().sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: accounts });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -467,7 +487,8 @@ router.post('/receiving-accounts', async (req, res) => {
 
     res.status(201).json({ success: true, data: account });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -488,7 +509,8 @@ router.delete('/receiving-accounts/:id', async (req, res) => {
 
     res.json({ success: true, message: 'Receiving account deleted successfully.' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -496,7 +518,8 @@ router.delete('/receiving-accounts/:id', async (req, res) => {
 router.get('/payments', async (req, res) => {
   try {
     const { status, page = 1, limit = 20 } = req.query;
-    const query = status ? { status } : {};
+    const validStatuses = ['pending', 'approved', 'rejected', 'under_review'];
+    const query = (status && validStatuses.includes(status)) ? { status } : {};
 
     const payments = await PaymentConfirmation.find(query)
       .sort({ createdAt: -1 })
@@ -510,27 +533,39 @@ router.get('/payments', async (req, res) => {
     const total = await PaymentConfirmation.countDocuments(query);
     res.json({ success: true, data: payments, pagination: { page, limit, total } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
 router.patch('/payments/:id', async (req, res) => {
   try {
     const { status, internalNotes, amount } = req.body;
-    
-    const payment = await PaymentConfirmation.findById(req.params.id);
-    if (!payment) return res.status(404).json({ success: false, message: 'Payment not found' });
 
+    const updateFields = {
+      status,
+      internalNotes,
+      reviewedBy: req.user._id,
+      reviewedAt: new Date()
+    };
     // Allow overriding the amount received on approval
     if (amount !== undefined && !isNaN(Number(amount))) {
-      payment.amount = Number(amount);
+      updateFields.amount = Number(amount);
     }
-    
-    payment.status = status;
-    payment.internalNotes = internalNotes;
-    payment.reviewedBy = req.user._id;
-    payment.reviewedAt = new Date();
-    await payment.save();
+
+    // Atomically claim the pending->status transition so a duplicate/replayed
+    // or concurrent approval request can't both pass and both credit the
+    // user's balance twice for the same payment.
+    const payment = await PaymentConfirmation.findOneAndUpdate(
+      { _id: req.params.id, status: 'pending' },
+      updateFields,
+      { new: true }
+    );
+    if (!payment) {
+      const existing = await PaymentConfirmation.findById(req.params.id).select('status').lean();
+      if (!existing) return res.status(404).json({ success: false, message: 'Payment not found' });
+      return res.status(400).json({ success: false, message: 'This payment has already been processed.' });
+    }
 
     const populated = await payment.populate([
       { path: 'userId', select: 'name email' },
@@ -573,7 +608,8 @@ router.patch('/payments/:id', async (req, res) => {
 
     res.json({ success: true, data: populated });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -588,7 +624,8 @@ router.get('/payments/user-history/:userId', async (req, res) => {
       .lean();
     res.json({ success: true, data: payments });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -606,7 +643,8 @@ router.get('/logs', async (req, res) => {
     const total = await AuditLog.countDocuments();
     res.json({ success: true, data: logs, pagination: { page, limit, total } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -616,7 +654,8 @@ router.get('/spin-prizes', async (req, res) => {
     const prizes = await WheelSegment.find().sort({ createdAt: 1 }).lean();
     res.json({ success: true, data: prizes });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -644,7 +683,8 @@ router.post('/spin-prizes', async (req, res) => {
 
     res.status(201).json({ success: true, data: prize });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -671,7 +711,8 @@ router.put('/spin-prizes/:id', async (req, res) => {
 
     res.json({ success: true, data: prize });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -692,7 +733,8 @@ router.delete('/spin-prizes/:id', async (req, res) => {
 
     res.json({ success: true, message: 'Prize deleted successfully' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -728,7 +770,7 @@ router.get('/credentials/orion-captcha', async (req, res) => {
     
     const vsData = GameOrchestrator.extractOrionViewState(getRes.data);
     
-    console.log('[Orion Captcha Route] Fetching captcha image with session cookie:', sessionId);
+    console.log('[Orion Captcha Route] Fetching captcha image...');
     const captchaRes = await axios.get(`${baseUrl}/Tools/VerifyImagePage.aspx?${Math.random()}`, {
       headers: {
         ...headers,
@@ -748,7 +790,8 @@ router.get('/credentials/orion-captcha', async (req, res) => {
     });
   } catch (error) {
     console.error('[Orion Captcha Route] Error:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -881,7 +924,8 @@ router.post('/credentials/orion-login', async (req, res) => {
     });
   } catch (error) {
     console.error('[Orion Login Route] Error:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -920,7 +964,8 @@ router.get('/players', async (req, res) => {
       pagination: { page, limit, total }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -955,14 +1000,17 @@ router.get('/players/:id', async (req, res) => {
       success: true,
       data: {
         player,
-        gameAccounts,
+        // Admin/superadmin support panel — the one legitimate place other
+        // than the owning player themselves that sees the real password.
+        gameAccounts: gameAccounts.map(acc => ({ ...acc, password: decrypt(acc.password) })),
         transactions,
         deposits,
         withdrawals
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -1021,7 +1069,8 @@ router.patch('/players/:id', async (req, res) => {
 
     res.json({ success: true, data: responseObj });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -1048,7 +1097,8 @@ router.delete('/players/:id', requireRole('superadmin'), async (req, res) => {
 
     res.json({ success: true, message: 'Player and all associated game accounts deleted successfully.' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -1092,9 +1142,10 @@ router.patch('/players/:id/game-accounts/:accountId', async (req, res) => {
       status: 'success'
     });
 
-    res.json({ success: true, data: account });
+    res.json({ success: true, data: { ...account.toObject(), password: decrypt(account.password) } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -1143,9 +1194,10 @@ router.post('/players/:id/game-accounts', async (req, res) => {
       status: 'success'
     });
 
-    res.status(201).json({ success: true, data: account });
+    res.status(201).json({ success: true, data: { ...account.toObject(), password: decrypt(account.password) } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -1169,7 +1221,8 @@ router.delete('/players/:id/game-accounts/:accountId', async (req, res) => {
 
     res.json({ success: true, message: 'Game account removed successfully.' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 

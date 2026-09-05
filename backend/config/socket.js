@@ -1,6 +1,7 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { ChatThread } = require('../models/index');
 
 let ioInstance = null;
 
@@ -46,11 +47,17 @@ function initSocket(server) {
         return next(new Error('Authentication error: Token is missing'));
       }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'uptown-slots-secret');
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
       const user = await User.findById(decoded.id).select('-password');
 
       if (!user) {
         return next(new Error('Authentication error: User not found'));
+      }
+
+      // Reject sockets authenticating with a token issued before the
+      // account's last logout/password change (see middleware/auth.js).
+      if ((decoded.tokenVersion || 0) !== (user.tokenVersion || 0)) {
+        return next(new Error('Authentication error: Session expired, please log in again'));
       }
 
       socket.user = user;
@@ -65,11 +72,26 @@ function initSocket(server) {
   ioInstance.on('connection', (socket) => {
     debugLog(`[SOCKET CONNECTED] Socket ID: ${socket.id}, User: ${socket.user.email} (${socket.user.role})`);
 
-    // Handle joining a support thread room
-    socket.on('join_thread', (threadId) => {
+    // Handle joining a support thread room — verify the socket's user actually
+    // owns this thread (or is staff) before letting them listen in, otherwise
+    // any logged-in user could eavesdrop on any other user's private chat by
+    // guessing/enumerating a thread id.
+    socket.on('join_thread', async (threadId) => {
       if (!threadId) return;
-      socket.join(threadId.toString());
-      debugLog(`[SOCKET ROOM] Socket ${socket.id} joined thread room: ${threadId}`);
+      try {
+        const thread = await ChatThread.findById(threadId).select('userId').lean();
+        if (!thread) return;
+        const isOwner = thread.userId.toString() === socket.user._id.toString();
+        const isStaff = ['agent', 'admin', 'superadmin'].includes(socket.user.role);
+        if (!isOwner && !isStaff) {
+          console.warn(`[SOCKET WARN] User ${socket.user.email} tried to join thread ${threadId} they don't own`);
+          return;
+        }
+        socket.join(threadId.toString());
+        debugLog(`[SOCKET ROOM] Socket ${socket.id} joined thread room: ${threadId}`);
+      } catch (e) {
+        console.error('[SOCKET ERROR] join_thread failed:', e.message);
+      }
     });
 
     // Handle leaving a support thread room

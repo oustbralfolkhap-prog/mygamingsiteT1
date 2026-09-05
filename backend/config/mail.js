@@ -29,10 +29,14 @@ async function sendMailUsingHttpApi(mailOptions) {
 }
 
 async function sendOtpEmail(email, otp) {
-  // Always log the OTP to the console first for frictionless local development and testing!
-  console.log('\n==================================================');
-  console.log(`👑 [OTP SERVICE] VERIFICATION CODE FOR ${email.toUpperCase()}: ${otp}`);
-  console.log('==================================================\n');
+  // Log the OTP to the console for local development convenience only — never
+  // in production, where anyone with log/console access could take over any
+  // account being registered within the OTP's validity window.
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('\n==================================================');
+    console.log(`👑 [OTP SERVICE] VERIFICATION CODE FOR ${email.toUpperCase()}: ${otp}`);
+    console.log('==================================================\n');
+  }
 
   if (!process.env.SMTP_PASS) {
     console.log('ℹ️ [OTP SERVICE] SMTP_PASS not set in .env. Skipping real email delivery.');

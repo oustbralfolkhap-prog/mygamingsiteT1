@@ -11,6 +11,7 @@ const {
   SpinReward
 } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
+const financialLimiter = require('../middleware/financialLimiter');
 const router = express.Router();
 
 // ─── Player Withdrawal Operations ───
@@ -21,12 +22,13 @@ router.get('/payout-methods', protect, async (req, res) => {
     const methods = await PayoutMethod.find({ isActive: true }).sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: methods });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
 // Submit a new withdrawal request (Instantly locks user depositBalance)
-router.post('/request', protect, async (req, res) => {
+router.post('/request', protect, financialLimiter, async (req, res) => {
   try {
     const { amount, method, receiverTag, receiverName, receiverQrUrl } = req.body;
     const requestedAmount = Number(amount);
@@ -35,27 +37,32 @@ router.post('/request', protect, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please enter a valid withdrawal amount.' });
     }
 
-    const user = req.user;
-    if (!user) {
+    if (!req.user) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
-    // Check balance
-    if (user.depositBalance < requestedAmount) {
-      return res.status(400).json({ 
-        success: false, 
-        message: `Insufficient deposit balance. You requested $${requestedAmount.toFixed(2)} but only have $${user.depositBalance.toFixed(2)}.`
+    // Atomically check-and-deduct in a single conditional update so two
+    // concurrent requests can't both read the same starting balance and both
+    // pass the check — findOneAndUpdate only matches (and decrements) if the
+    // balance is still sufficient at the moment MongoDB applies the write.
+    const user = await User.findOneAndUpdate(
+      { _id: req.user._id, depositBalance: { $gte: requestedAmount } },
+      { $inc: { depositBalance: -requestedAmount } },
+      { new: true }
+    );
+
+    if (!user) {
+      const current = req.user.depositBalance || 0;
+      return res.status(400).json({
+        success: false,
+        message: `Insufficient deposit balance. You requested $${requestedAmount.toFixed(2)} but only have $${current.toFixed(2)}.`
       });
     }
-
-    // Deduct/Lock balance immediately to prevent double spending
-    user.depositBalance -= requestedAmount;
-    await user.save();
 
     const ticketId = `WD-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
 
     const uploadedQrUrl = receiverQrUrl && receiverQrUrl.startsWith('data:image')
-      ? await uploadImage(receiverQrUrl, 'withdrawals')
+      ? await uploadImage(receiverQrUrl, 'withdrawals', true)
       : (receiverQrUrl || '');
 
     const request = await WithdrawalRequest.create({
@@ -69,9 +76,20 @@ router.post('/request', protect, async (req, res) => {
       status: 'pending'
     });
 
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'WITHDRAWAL_REQUESTED',
+      entityType: 'WithdrawalRequest',
+      entityId: request._id,
+      metadata: { amount: requestedAmount, method, ticketId },
+      status: 'success'
+    });
+
     res.status(201).json({ success: true, data: request, currentBalance: user.depositBalance });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -84,7 +102,8 @@ router.get('/my', protect, async (req, res) => {
       .lean();
     res.json({ success: true, data: requests });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -99,7 +118,8 @@ router.get('/admin/payout-methods', async (req, res) => {
     const methods = await PayoutMethod.find().sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: methods });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -108,19 +128,45 @@ router.post('/admin/payout-methods', async (req, res) => {
   try {
     const { type, name } = req.body;
     const method = await PayoutMethod.create({ type, name, isActive: true });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'PAYOUT_METHOD_CREATED',
+      entityType: 'PayoutMethod',
+      entityId: method._id,
+      metadata: { type, name },
+      status: 'success'
+    });
+
     res.status(201).json({ success: true, data: method });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
 // Delete/Toggle a payout method
 router.delete('/admin/payout-methods/:id', async (req, res) => {
   try {
-    await PayoutMethod.findByIdAndDelete(req.params.id);
+    const method = await PayoutMethod.findByIdAndDelete(req.params.id);
+
+    if (method) {
+      await AuditLog.create({
+        actorId: req.user._id,
+        actorEmail: req.user.email,
+        action: 'PAYOUT_METHOD_DELETED',
+        entityType: 'PayoutMethod',
+        entityId: method._id,
+        metadata: { type: method.type, name: method.name },
+        status: 'success'
+      });
+    }
+
     res.json({ success: true, message: 'Payout method removed successfully.' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -128,7 +174,8 @@ router.delete('/admin/payout-methods/:id', async (req, res) => {
 router.get('/admin/requests', async (req, res) => {
   try {
     const { status } = req.query;
-    const query = status ? { status } : {};
+    const validStatuses = ['pending', 'approved', 'rejected'];
+    const query = (status && validStatuses.includes(status)) ? { status } : {};
     
     const requests = await WithdrawalRequest.find(query)
       .sort({ createdAt: -1 })
@@ -139,7 +186,8 @@ router.get('/admin/requests', async (req, res) => {
 
     res.json({ success: true, data: requests });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -245,7 +293,8 @@ router.get('/admin/user-report/:userId', async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -253,13 +302,12 @@ router.get('/admin/user-report/:userId', async (req, res) => {
 router.patch('/admin/requests/:id', async (req, res) => {
   try {
     const { status, adminNotes, proofUrl } = req.body;
-    const request = await WithdrawalRequest.findById(req.params.id);
 
-    if (!request) {
+    const existing = await WithdrawalRequest.findById(req.params.id);
+    if (!existing) {
       return res.status(404).json({ success: false, message: 'Withdrawal request not found.' });
     }
-
-    if (request.status !== 'pending') {
+    if (existing.status !== 'pending') {
       return res.status(400).json({ success: false, message: 'Request has already been processed.' });
     }
 
@@ -271,25 +319,32 @@ router.patch('/admin/requests/:id', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Internal notes explaining the rejection are required.' });
     }
 
-    request.status = status;
-    request.adminNotes = adminNotes || '';
-    request.processedBy = req.user._id;
-    request.processedAt = new Date();
+    // Atomically claim the pending->status transition so a duplicate/replayed
+    // or concurrent approval/rejection can't double-process the same request
+    // (which would double-refund the locked balance on a double rejection).
+    const request = await WithdrawalRequest.findOneAndUpdate(
+      { _id: req.params.id, status: 'pending' },
+      {
+        status,
+        adminNotes: adminNotes || '',
+        processedBy: req.user._id,
+        processedAt: new Date()
+      },
+      { new: true }
+    );
+    if (!request) {
+      return res.status(400).json({ success: false, message: 'Request has already been processed.' });
+    }
 
     if (status === 'approved') {
       const uploadedProofUrl = proofUrl && proofUrl.startsWith('data:image')
-        ? await uploadImage(proofUrl, 'receipts')
+        ? await uploadImage(proofUrl, 'receipts', true)
         : proofUrl;
       request.proofUrl = uploadedProofUrl;
       await request.save();
     } else if (status === 'rejected') {
-      // Refund the locked amount back to the player's cash balance!
-      const user = await User.findById(request.userId);
-      if (user) {
-        user.depositBalance += request.amount;
-        await user.save();
-      }
-      await request.save();
+      // Refund the locked amount back to the player's cash balance atomically
+      await User.findByIdAndUpdate(request.userId, { $inc: { depositBalance: request.amount } });
     }
 
     // Save Audit log
@@ -310,7 +365,8 @@ router.patch('/admin/requests/:id', async (req, res) => {
 
     res.json({ success: true, data: populated });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 

@@ -4,7 +4,17 @@ const GameAccount = require('../models/GameAccount');
 const { ScoreTransaction, AuditLog } = require('../models/index');
 const User = require('../models/User');
 const GameOrchestrator = require('../config/gameOrchestrator');
+const financialLimiter = require('../middleware/financialLimiter');
+const { decrypt } = require('../config/encryption');
 const router = express.Router();
+
+// GameAccount.password is encrypted at rest (see models/GameAccount.js) — this
+// decrypts it back for the one legitimate audience: the owning player. Works
+// on both full Mongoose documents and .lean() plain objects.
+function withDecryptedPassword(account) {
+  const obj = typeof account.toObject === 'function' ? account.toObject() : account;
+  return { ...obj, password: decrypt(obj.password) };
+}
 
 // Vendors report a duplicate username with inconsistent wording per game family —
 // this is the one game-account creation failure that's actually user-actionable
@@ -90,9 +100,10 @@ router.get('/accounts/my', protect, async (req, res) => {
         }
       }));
     }
-    res.json({ success: true, data: accounts });
+    res.json({ success: true, data: accounts.map(withDecryptedPassword) });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -250,7 +261,7 @@ router.post('/accounts', protect, async (req, res) => {
       status: 'success'
     });
 
-    res.status(201).json({ success: true, data: account });
+    res.status(201).json({ success: true, data: withDecryptedPassword(account) });
   } catch (error) {
     console.error('[GameAccount] Create account failed:', error.message);
     res.status(500).json({ success: false, message: 'An error occurred. Please contact support.' });
@@ -277,9 +288,10 @@ router.get('/accounts/:id', protect, async (req, res) => {
     const transactions = await ScoreTransaction.find({ gameAccountId: account._id })
       .sort({ createdAt: -1 }).limit(20).lean();
 
-    res.json({ success: true, data: { account, transactions } });
+    res.json({ success: true, data: { account: withDecryptedPassword(account), transactions } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -336,7 +348,7 @@ router.post('/accounts/:id/reset-password', protect, async (req, res) => {
       status: 'success'
     });
 
-    res.json({ success: true, message: 'Game password reset successfully.', data: account });
+    res.json({ success: true, message: 'Game password reset successfully.', data: withDecryptedPassword(account) });
   } catch (error) {
     console.error('[GameAccount] Reset password failed:', error.message);
     res.status(500).json({ success: false, message: 'An error occurred. Please contact support.' });
@@ -344,7 +356,7 @@ router.post('/accounts/:id/reset-password', protect, async (req, res) => {
 });
 
 // ─── Add Score ────────────────────────────────────────────────────────────────
-router.post('/accounts/:id/add-score', protect, async (req, res) => {
+router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, res) => {
   try {
     let { amount, notes, walletType } = req.body;
     amount = Number(amount);
@@ -390,42 +402,48 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
       });
     }
 
-    const user = req.user;
-
     // Enforce Rule: Only show/allow if they have enough balance (at least $5 in deposit or $1 in freeplay)
-    if (user.depositBalance < 5 && user.freeplayBalance < 1) {
+    if (req.user.depositBalance < 5 && req.user.freeplayBalance < 1) {
       return res.status(400).json({ success: false, message: 'You must have at least $5 in Deposit or $1 in Freeplay wallet to add score.' });
     }
 
-    if (walletType === 'deposit') {
-      if (user.depositBalance < amount) {
-        return res.status(400).json({ success: false, message: 'Insufficient Deposit wallet balance.' });
-      }
-      user.depositBalance -= amount;
-    } else {
-      if (user.freeplayBalance < amount) {
-        return res.status(400).json({ success: false, message: 'Insufficient Freeplay wallet balance.' });
-      }
-      user.freeplayBalance -= amount;
+    const balanceField = walletType === 'deposit' ? 'depositBalance' : 'freeplayBalance';
+
+    // Atomically check-and-deduct in one conditional update so two concurrent
+    // requests can't both read the same starting balance and both pass the
+    // check (which would recharge the game account twice off one balance).
+    let user = await User.findOneAndUpdate(
+      { _id: req.user._id, [balanceField]: { $gte: amount } },
+      { $inc: { [balanceField]: -amount } },
+      { new: true }
+    );
+    if (!user) {
+      return res.status(400).json({ success: false, message: `Insufficient ${walletType === 'deposit' ? 'Deposit' : 'Freeplay'} wallet balance.` });
     }
 
-    // Call game external API recharge
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(account.gameName)) {
-      if (!account.externalId) {
-        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
-        account.externalId = liveDetails.user_id;
+    try {
+      // Call game external API recharge
+      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(account.gameName)) {
+        if (!account.externalId) {
+          const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
+          account.externalId = liveDetails.user_id;
+        }
+
+        const success = await GameOrchestrator.rechargeExternalScore(
+          account.gameName,
+          account.externalId,
+          account.username,
+          account.balance,
+          amount
+        );
+        if (!success) {
+          throw new Error(`${account.gameDisplayName} server recharge transaction failed.`);
+        }
       }
-      
-      const success = await GameOrchestrator.rechargeExternalScore(
-        account.gameName,
-        account.externalId,
-        account.username,
-        account.balance,
-        amount
-      );
-      if (!success) {
-        return res.status(500).json({ success: false, message: `${account.gameDisplayName} server recharge transaction failed.` });
-      }
+    } catch (rechargeError) {
+      // Refund the atomically-deducted amount since the external recharge didn't go through
+      user = await User.findByIdAndUpdate(req.user._id, { $inc: { [balanceField]: amount } }, { new: true });
+      return res.status(500).json({ success: false, message: rechargeError.message });
     }
 
     // Update balances
@@ -433,7 +451,6 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
     account.activeWalletSource = walletType;
     account.lastChargedAmount = amount;
     await account.save();
-    await user.save();
 
     const transaction = await ScoreTransaction.create({
       userId: req.user._id,
@@ -453,7 +470,7 @@ router.post('/accounts/:id/add-score', protect, async (req, res) => {
 });
 
 // ─── Withdraw Score ───────────────────────────────────────────────────────────
-router.post('/accounts/:id/withdraw', protect, async (req, res) => {
+router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res) => {
   try {
     let { amount, notes } = req.body;
     amount = Number(amount);
@@ -504,24 +521,18 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
       }
     }
 
-    // Call game external API redeem
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(account.gameName)) {
-      if (!account.externalId) {
-        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
-        account.externalId = liveDetails.user_id;
-      }
-
-      const success = await GameOrchestrator.redeemExternalScore(
-        account.gameName,
-        account.externalId,
-        account.username,
-        account.balance,
-        amount
-      );
-      if (!success) {
-        return res.status(500).json({ success: false, message: `${account.gameDisplayName} server redeem transaction failed.` });
-      }
+    // Atomically check-and-deduct the game account balance so two concurrent
+    // withdraw requests against the same account can't both pass the balance
+    // check above and both redeem (and both credit the user) off one balance.
+    const lockedAccount = await GameAccount.findOneAndUpdate(
+      { _id: account._id, balance: { $gte: amount } },
+      { $inc: { balance: -amount } },
+      { new: true }
+    );
+    if (!lockedAccount) {
+      return res.status(400).json({ success: false, message: `Insufficient game balance. You have $${account.balance.toFixed(2)}.` });
     }
+    account.balance = lockedAccount.balance;
 
     // Calculate real credit amount
     // If freeplay: only 10% is redeemable (credited to depositBalance as real cash)
@@ -530,9 +541,31 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
       creditAmount = Number((amount * 0.10).toFixed(2));
     }
 
-    // Deduct from game account balance
-    account.balance -= amount;
-    
+    // Call game external API redeem
+    try {
+      if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(account.gameName)) {
+        if (!account.externalId) {
+          const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
+          account.externalId = liveDetails.user_id;
+        }
+
+        const success = await GameOrchestrator.redeemExternalScore(
+          account.gameName,
+          account.externalId,
+          account.username,
+          account.balance,
+          amount
+        );
+        if (!success) {
+          throw new Error(`${account.gameDisplayName} server redeem transaction failed.`);
+        }
+      }
+    } catch (redeemError) {
+      // Refund the atomically-deducted game balance since the external redeem didn't go through
+      await GameAccount.findByIdAndUpdate(account._id, { $inc: { balance: amount } });
+      return res.status(500).json({ success: false, message: redeemError.message });
+    }
+
     // If balance is now < 1, reset active source
     if (account.balance < 1) {
       account.activeWalletSource = null;
@@ -540,10 +573,8 @@ router.post('/accounts/:id/withdraw', protect, async (req, res) => {
     }
     await account.save();
 
-    // Credit platform user balance
-    const user = req.user;
-    user.depositBalance += creditAmount;
-    await user.save();
+    // Credit platform user balance atomically
+    const user = await User.findByIdAndUpdate(req.user._id, { $inc: { depositBalance: creditAmount } }, { new: true });
 
     const transaction = await ScoreTransaction.create({
       userId: req.user._id,

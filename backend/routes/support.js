@@ -54,7 +54,8 @@ router.post('/threads', protect, async (req, res) => {
 
     res.status(201).json({ success: true, data: thread });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -73,7 +74,8 @@ router.get('/threads', protect, async (req, res) => {
 
     res.json({ success: true, data: threads });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -112,7 +114,8 @@ router.get('/active', protect, async (req, res) => {
 
     res.json({ success: true, data: thread });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -133,7 +136,7 @@ router.get('/threads/:id/messages', protect, async (req, res) => {
 
     const messages = await ChatMessage.find({ threadId: thread._id })
       .sort({ createdAt: 1 })
-      .populate('senderId', 'name email avatar role')
+      .populate('senderId', 'name avatar role')
       .lean();
 
     // Clear unread count when thread messages are loaded by staff (excluding owner)
@@ -145,7 +148,8 @@ router.get('/threads/:id/messages', protect, async (req, res) => {
 
     res.json({ success: true, data: { thread, messages } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -156,11 +160,17 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
     const thread = await ChatThread.findById(req.params.id);
     if (!thread) return res.status(404).json({ success: false, message: 'Thread not found' });
 
+    const isOwner = thread.userId.toString() === req.user._id.toString();
+    const isStaff = ['agent', 'admin', 'superadmin'].includes(req.user.role);
+    if (!isOwner && !isStaff) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
     const uploadedAttachments = [];
     if (attachments && Array.isArray(attachments)) {
       for (const attachment of attachments) {
         if (attachment.startsWith('data:image')) {
-          const uploadedUrl = await uploadImage(attachment, 'support');
+          const uploadedUrl = await uploadImage(attachment, 'support', true);
           uploadedAttachments.push(uploadedUrl);
         } else {
           uploadedAttachments.push(attachment);
@@ -188,7 +198,7 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
     thread.lastMessageAt = new Date();
     await thread.save();
 
-    const populated = await msg.populate('senderId', 'name email avatar role');
+    const populated = await msg.populate('senderId', 'name avatar role');
 
     // Live Socket dispatch
     try {
@@ -207,7 +217,8 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
 
     res.status(201).json({ success: true, data: populated });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -222,12 +233,13 @@ router.patch('/threads/:id/assign', protect, requireRole('agent', 'admin', 'supe
 
     res.json({ success: true, data: thread });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
 // ─── Close Thread ─────────────────────────────────────────────────────────────
-router.patch('/threads/:id/close', protect, async (req, res) => {
+router.patch('/threads/:id/close', protect, requireRole('agent', 'admin', 'superadmin'), async (req, res) => {
   try {
     const thread = await ChatThread.findByIdAndUpdate(
       req.params.id,
@@ -237,12 +249,13 @@ router.patch('/threads/:id/close', protect, async (req, res) => {
 
     res.json({ success: true, data: thread });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
 // ─── Open Thread ──────────────────────────────────────────────────────────────
-router.patch('/threads/:id/open', protect, async (req, res) => {
+router.patch('/threads/:id/open', protect, requireRole('agent', 'admin', 'superadmin'), async (req, res) => {
   try {
     const thread = await ChatThread.findByIdAndUpdate(
       req.params.id,
@@ -252,7 +265,8 @@ router.patch('/threads/:id/open', protect, async (req, res) => {
 
     res.json({ success: true, data: thread });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 

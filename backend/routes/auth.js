@@ -1,21 +1,22 @@
 const express = require('express');
 const passport = require('passport');
 const jwt = require('jsonwebtoken');
-const { protect } = require('../middleware/auth');
+const { protect, requireRole } = require('../middleware/auth');
 const { AuditLog } = require('../models/index');
 const User = require('../models/User');
 const { sendOtpEmail, sendWelcomeEmail } = require('../config/mail');
 
 const router = express.Router();
 
-const generateToken = (userId) => {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
+const generateToken = (userId, tokenVersion = 0) => {
+  return jwt.sign({ id: userId, tokenVersion }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d'
   });
 };
 
-// SMTP/API Connection Test Route
-router.get('/test-smtp', async (req, res) => {
+// SMTP/API Connection Test Route — sends a real email via a paid third-party
+// API, so it must never be reachable unauthenticated.
+router.get('/test-smtp', protect, requireRole('superadmin'), async (req, res) => {
   try {
     const axios = require('axios');
     const fromAddress = process.env.SMTP_FROM || '"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>';
@@ -141,7 +142,8 @@ router.post('/register', async (req, res) => {
       message: 'Verification code sent to your email.'
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -154,33 +156,35 @@ router.post('/verify-otp', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email and verification code are required.' });
     }
 
+    // Generic error for both "no such account" and "wrong code" so this
+    // endpoint can't be used to enumerate which emails have a pending
+    // registration.
     const user = await User.findOne({ email: email.toLowerCase() });
     if (!user) {
-      return res.status(404).json({ success: false, message: 'User account not found.' });
+      return res.status(400).json({ success: false, message: 'Invalid or expired verification code.' });
     }
 
     if (user.isEmailVerified) {
       return res.status(400).json({ success: false, message: 'This account has already been verified.' });
     }
 
-    if (!user.emailOtp || user.emailOtp !== otp.trim()) {
-      return res.status(400).json({ success: false, message: 'Invalid verification code.' });
-    }
-
-    if (user.emailOtpExpires < Date.now()) {
-      return res.status(400).json({ success: false, message: 'Verification code has expired. Please request a new one.' });
+    const otpCheck = user.verifyEmailOtp(otp);
+    if (!otpCheck.valid) {
+      await user.save(); // persist the incremented attempt counter
+      return res.status(400).json({ success: false, message: otpCheck.reason });
     }
 
     // Verify user and clear OTP fields
     user.isEmailVerified = true;
     user.emailOtp = undefined;
     user.emailOtpExpires = undefined;
+    user.emailOtpAttempts = 0;
     await user.save();
 
     // Send welcome email asynchronously in background
     sendWelcomeEmail(user.email, user.name);
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.tokenVersion);
 
     await AuditLog.create({
       actorId: user._id,
@@ -206,7 +210,8 @@ router.post('/verify-otp', async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -219,24 +224,20 @@ router.post('/resend-otp', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email address is required.' });
     }
 
+    // Generic response regardless of whether the account exists, so this
+    // can't be used to enumerate registered/pending emails.
     const user = await User.findOne({ email: email.toLowerCase() });
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User account not found.' });
+    if (user && !user.isEmailVerified) {
+      const otp = user.generateEmailOtp();
+      await user.save();
+      // Send/Print OTP (Asynchronously in background to avoid blocking the HTTP response)
+      sendOtpEmail(user.email, otp);
     }
 
-    if (user.isEmailVerified) {
-      return res.status(400).json({ success: false, message: 'This account has already been verified.' });
-    }
-
-    const otp = user.generateEmailOtp();
-    await user.save();
-
-    // Send/Print OTP (Asynchronously in background to avoid blocking the HTTP response)
-    sendOtpEmail(user.email, otp);
-
-    res.json({ success: true, message: 'A new verification code has been sent.' });
+    res.json({ success: true, message: 'If this email has a pending registration, a new verification code has been sent.' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -280,7 +281,7 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.tokenVersion);
 
     await AuditLog.create({
       actorId: user._id,
@@ -307,7 +308,8 @@ router.post('/login', async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -333,7 +335,7 @@ router.get('/google/callback',
   },
   async (req, res) => {
     try {
-      const token = generateToken(req.user._id);
+      const token = generateToken(req.user._id, req.user.tokenVersion);
 
       await AuditLog.create({
         actorId: req.user._id,
@@ -440,7 +442,8 @@ router.get('/me', protect, async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -466,10 +469,14 @@ router.post('/forgot-password', async (req, res) => {
     const otp = user.generateEmailOtp();
     await user.save();
 
-    // Print to logs for local developer comfort
-    console.log('\n==================================================');
-    console.log(`👑 [OTP SERVICE] PASSWORD RESET OTP FOR ${email.toUpperCase()}: ${otp}`);
-    console.log('==================================================\n');
+    // Print to logs for local developer comfort only — never in production,
+    // where anyone with log/console access could take over any account
+    // within the OTP's validity window.
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('\n==================================================');
+      console.log(`👑 [OTP SERVICE] PASSWORD RESET OTP FOR ${email.toUpperCase()}: ${otp}`);
+      console.log('==================================================\n');
+    }
 
     // NodeMailer Send code
     if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
@@ -517,7 +524,8 @@ router.post('/forgot-password', async (req, res) => {
       message: 'If this email address is registered, we have sent a password reset OTP code.'
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -540,8 +548,10 @@ router.post('/reset-password', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid email address or expired reset code.' });
     }
 
-    if (user.emailOtp !== otp || !user.emailOtpExpires || user.emailOtpExpires < Date.now()) {
-      return res.status(400).json({ success: false, message: 'Invalid or expired password reset OTP code.' });
+    const otpCheck = user.verifyEmailOtp(otp);
+    if (!otpCheck.valid) {
+      await user.save(); // persist the incremented attempt counter
+      return res.status(400).json({ success: false, message: otpCheck.reason });
     }
 
     // Set new password (Mongoose pre-save hook automatically hashes it!)
@@ -549,6 +559,11 @@ router.post('/reset-password', async (req, res) => {
     user.isEmailVerified = true; // resets verified email status
     user.emailOtp = undefined;
     user.emailOtpExpires = undefined;
+    user.emailOtpAttempts = 0;
+    // Invalidate any previously-issued tokens (e.g. a stolen one) now that the
+    // password has changed — otherwise an attacker's existing session would
+    // keep working right through this "security" action.
+    user.invalidateTokens();
     await user.save();
 
     await AuditLog.create({
@@ -562,12 +577,19 @@ router.post('/reset-password', async (req, res) => {
 
     res.json({ success: true, message: 'Password has been reset successfully. You can now log in.' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
 // ─── Logout ───────────────────────────────────────────────────────────────────
 router.post('/logout', protect, async (req, res) => {
+  // Actually invalidate the token server-side (bumping tokenVersion), not just
+  // clearing it client-side — otherwise a stolen token keeps working for the
+  // rest of its 7-day life even after the legitimate user "logs out".
+  req.user.invalidateTokens();
+  await req.user.save();
+
   await AuditLog.create({
     actorId: req.user._id,
     actorEmail: req.user.email,

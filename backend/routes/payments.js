@@ -1,8 +1,9 @@
 const express = require('express');
 const crypto = require('crypto');
 const { protect } = require('../middleware/auth');
-const { PaymentConfirmation, ReceivingAccount } = require('../models/index');
+const { PaymentConfirmation, ReceivingAccount, AuditLog } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
+const financialLimiter = require('../middleware/financialLimiter');
 const router = express.Router();
 
 // Get all active receiving accounts configured by admin for players to select
@@ -11,18 +12,19 @@ router.get('/receiving-accounts', protect, async (req, res) => {
     const accounts = await ReceivingAccount.find({ isActive: true }).sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: accounts });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
 // Submit a new deposit confirmation (card, crypto, or P2P Chime/PayPal with proof)
-router.post('/submit', protect, async (req, res) => {
+router.post('/submit', protect, financialLimiter, async (req, res) => {
   try {
     const { amount, method, proofUrl, senderTag, receivingAccountId } = req.body;
     const ticketId = `TRX-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
     
     const uploadedProofUrl = proofUrl && proofUrl.startsWith('data:image')
-      ? await uploadImage(proofUrl, 'deposits')
+      ? await uploadImage(proofUrl, 'deposits', true)
       : (proofUrl || '');
 
     const confirmation = await PaymentConfirmation.create({
@@ -36,10 +38,21 @@ router.post('/submit', protect, async (req, res) => {
       priority: Number(amount) >= 1000 ? 'urgent' : 'standard',
       kycVerified: true
     });
-    
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'PAYMENT_SUBMITTED',
+      entityType: 'PaymentConfirmation',
+      entityId: confirmation._id,
+      metadata: { amount: confirmation.amount, method, ticketId },
+      status: 'success'
+    });
+
     res.status(201).json({ success: true, data: confirmation });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -52,7 +65,8 @@ router.get('/my', protect, async (req, res) => {
       .lean();
     res.json({ success: true, data: payments });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 

@@ -14,6 +14,8 @@ const userSchema = new mongoose.Schema({
   isEmailVerified: { type: Boolean, default: false },
   emailOtp: { type: String },
   emailOtpExpires: { type: Date },
+  emailOtpAttempts: { type: Number, default: 0 }, // failed verification attempts against the current OTP; reset whenever a new OTP is issued
+  tokenVersion: { type: Number, default: 0 }, // bumped on password change/logout so previously-issued JWTs stop being accepted
   avatar: { type: String, default: '' },
   authProvider: { type: String, enum: ['google', 'email'], default: 'google' },
   role: { type: String, enum: ['user', 'agent', 'admin', 'superadmin'], default: 'user' },
@@ -98,7 +100,37 @@ userSchema.methods.generateEmailOtp = function () {
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
   this.emailOtp = otp;
   this.emailOtpExpires = Date.now() + 15 * 60 * 1000; // 15-minute validity window
+  this.emailOtpAttempts = 0;
   return otp;
+};
+
+const MAX_OTP_ATTEMPTS = 5;
+
+// Verifies a submitted OTP against the stored one, tracking failed attempts
+// per-account so a distributed/multi-IP attacker can't brute force a 6-digit
+// code just because they're spread across enough IPs to dodge the IP-based
+// rate limiter. Returns { valid, reason } — never throws.
+userSchema.methods.verifyEmailOtp = function (submittedOtp) {
+  if (!this.emailOtp || !this.emailOtpExpires) {
+    return { valid: false, reason: 'No verification code was requested.' };
+  }
+  if (this.emailOtpAttempts >= MAX_OTP_ATTEMPTS) {
+    return { valid: false, reason: 'Too many incorrect attempts. Please request a new verification code.' };
+  }
+  if (this.emailOtpExpires < Date.now()) {
+    return { valid: false, reason: 'Verification code has expired. Please request a new one.' };
+  }
+  if (this.emailOtp !== String(submittedOtp || '').trim()) {
+    this.emailOtpAttempts += 1;
+    return { valid: false, reason: 'Invalid verification code.' };
+  }
+  return { valid: true, reason: null };
+};
+
+// Invalidates every previously-issued JWT for this account (password change,
+// logout) by bumping the version embedded in newly-signed tokens.
+userSchema.methods.invalidateTokens = function () {
+  this.tokenVersion = (this.tokenVersion || 0) + 1;
 };
 
 module.exports = mongoose.model('User', userSchema);

@@ -1,7 +1,8 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const { protect } = require('../middleware/auth');
 const User = require('../models/User');
-const { ScoreTransaction } = require('../models/index');
+const { ScoreTransaction, AuditLog } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
@@ -10,7 +11,8 @@ router.get('/profile', protect, async (req, res) => {
     const user = req.user;
     res.json({ success: true, data: user });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -70,22 +72,47 @@ router.patch('/profile', protect, async (req, res) => {
       user.username = trimmedUsername;
     }
     
+    let passwordChanged = false;
     if (password !== undefined && password.trim()) {
       if (password.length < 6) {
         return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
       }
       user.password = password;
+      passwordChanged = true;
+      // Invalidate any other previously-issued tokens (e.g. a stolen one) now
+      // that the password has changed. A fresh token for THIS session is
+      // issued below so the user isn't logged out by their own change.
+      user.invalidateTokens();
     }
 
     await user.save();
 
+    if (passwordChanged) {
+      await AuditLog.create({
+        actorId: user._id,
+        actorEmail: user.email,
+        action: 'USER_PASSWORD_CHANGE',
+        entityType: 'User',
+        entityId: user._id,
+        status: 'success'
+      });
+    }
+
     const userObj = user.toObject();
     delete userObj.password;
 
-    res.json({ success: true, data: userObj });
+    const responseBody = { success: true, data: userObj };
+    if (passwordChanged) {
+      responseBody.token = jwt.sign({ id: user._id, tokenVersion: user.tokenVersion }, process.env.JWT_SECRET, {
+        expiresIn: process.env.JWT_EXPIRES_IN || '7d'
+      });
+    }
+
+    res.json(responseBody);
 
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -100,7 +127,8 @@ router.get('/transactions', protect, async (req, res) => {
     const total = await ScoreTransaction.countDocuments({ userId: req.user._id });
     res.json({ success: true, data: transactions, pagination: { page, limit, total } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 

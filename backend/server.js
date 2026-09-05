@@ -8,6 +8,19 @@ const session = require('express-session');
 const passport = require('passport');
 require('dotenv').config();
 
+// Fail closed instead of silently falling back to a hardcoded, publicly-known
+// secret if these are ever missing (new environment, container misconfig,
+// .env not loaded) — a missing JWT_SECRET/SESSION_SECRET must stop the server,
+// not let it start signing/verifying tokens with a guessable default.
+if (!process.env.JWT_SECRET || !process.env.SESSION_SECRET) {
+  console.error('❌ FATAL: JWT_SECRET and SESSION_SECRET must be set in the environment. Refusing to start.');
+  process.exit(1);
+}
+if (!process.env.GAME_ACCOUNT_ENCRYPTION_KEY || process.env.GAME_ACCOUNT_ENCRYPTION_KEY.length !== 64) {
+  console.error('❌ FATAL: GAME_ACCOUNT_ENCRYPTION_KEY must be set to a 64-character hex string in the environment. Refusing to start.');
+  process.exit(1);
+}
+
 // Import routes
 const authRoutes = require('./routes/auth');
 const spinRoutes = require('./routes/spin');
@@ -72,7 +85,7 @@ app.use(generalLimiter);
 
 // Session middleware scoped to Google OAuth routes only
 const sessionMiddleware = session({
-  secret: process.env.SESSION_SECRET || 'uptown-slots-secret',
+  secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -83,7 +96,13 @@ const sessionMiddleware = session({
 
 app.use(passport.initialize());
 
-// Enforce production domain/referer restrictions
+// Enforce production domain/referer restrictions.
+// NOTE: Origin/Referer are attacker-controlled on any non-browser HTTP client
+// (curl, scripts, etc.) — this only stops naive/careless bots and mismatched
+// browser-originated cross-origin calls (the real enforcement for the latter
+// is the cors() middleware above). It is defense-in-depth, not a real
+// perimeter control — don't rely on it in place of auth or per-endpoint rate
+// limiting for anything that actually needs protecting.
 app.use((req, res, next) => {
   // Allow health checks, diagnostic endpoints, and Google OAuth flow redirection
   const exemptPaths = [
@@ -162,6 +181,30 @@ mongoose.connect(process.env.MONGODB_URI, {
       console.error('❌ Failed to run chat thread migration:', e);
     }
 
+    // One-time migration: encrypt any GameAccount.password values saved
+    // before GAME_ACCOUNT_ENCRYPTION_KEY was introduced. Safe to run on every
+    // startup — decrypt()/isEncrypted() already treat legacy plaintext safely,
+    // this just converges everything to encrypted-at-rest.
+    try {
+      const GameAccount = require('./models/GameAccount');
+      const { isEncrypted } = require('./config/encryption');
+      const accounts = await GameAccount.find({});
+      let migrated = 0;
+      for (const account of accounts) {
+        if (!isEncrypted(account.password)) {
+          account.password = account.password; // re-triggers the encrypting setter
+          account.markModified('password');
+          await account.save();
+          migrated++;
+        }
+      }
+      if (migrated > 0) {
+        console.log(`🔒 Encrypted ${migrated} legacy plaintext GameAccount password(s) at rest.`);
+      }
+    } catch (e) {
+      console.error('❌ Failed to run GameAccount password encryption migration:', e);
+    }
+
     try {
       await supportRoutes.seedCaseNumberCounter();
     } catch (e) {
@@ -202,7 +245,7 @@ app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(err.status || 500).json({
     success: false,
-    message: err.message || 'Internal server error'
+    message: 'An error occurred. Please try again or contact support.'
   });
 });
 

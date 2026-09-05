@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { encrypt } = require('./../config/encryption');
 
 const gameAccountSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -12,7 +13,10 @@ const gameAccountSchema = new mongoose.Schema({
   gameDisplayName: { type: String, required: true },
   username: { type: String, required: true },
   nickname: { type: String },
-  password: { type: String, required: true },
+  // Encrypted at rest via this setter on every assignment (create, reset,
+  // admin edit) — decrypt() must be called explicitly wherever this needs to
+  // be shown back to the owning player; see routes/games.js and routes/admin.js.
+  password: { type: String, required: true, set: encrypt },
   balance: { type: Number, default: 0 },
   externalId: { type: String },
   orionInternalId: { type: String },

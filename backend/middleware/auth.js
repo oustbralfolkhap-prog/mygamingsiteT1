@@ -14,10 +14,20 @@ const protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id).select('_id name email role status avatar isEmailVerified vipTier totalWagered username firstName lastName age gender authProvider vipPoints depositBalance freeplayBalance dailySpinsUsed dailySpinsTotal spinStreak lastSpinDate lastSpinReset isNewUser createdAt plainPassword');
+    // plainPassword is intentionally excluded here — it's only ever meant to be
+    // visible on the admin staff-list screen (GET /admin/users), and every
+    // other route that touches req.user should never carry it at all.
+    req.user = await User.findById(decoded.id).select('_id name email role status avatar isEmailVerified vipTier totalWagered username firstName lastName age gender authProvider vipPoints depositBalance freeplayBalance dailySpinsUsed dailySpinsTotal spinStreak lastSpinDate lastSpinReset isNewUser createdAt tokenVersion');
 
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'User not found' });
+    }
+
+    // Reject tokens issued before the account's last logout/password change —
+    // otherwise a stolen token keeps working for its full 7-day life
+    // regardless of what the real user does to try to secure their account.
+    if ((decoded.tokenVersion || 0) !== (req.user.tokenVersion || 0)) {
+      return res.status(401).json({ success: false, message: 'Session expired, please log in again' });
     }
 
     next();
@@ -45,7 +55,8 @@ const optionalAuth = async (req, res, next) => {
     token = req.headers.authorization.split(' ')[1];
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded.id).select('-password');
+      const user = await User.findById(decoded.id).select('-password');
+      req.user = (user && (decoded.tokenVersion || 0) === (user.tokenVersion || 0)) ? user : null;
     } catch (e) {
       req.user = null;
     }
