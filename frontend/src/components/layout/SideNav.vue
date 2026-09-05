@@ -34,7 +34,7 @@
       </router-link>
 
       <!-- Admin Portal External Link -->
-      <a v-if="auth.isAgent" href="http://localhost:5174" target="_blank"
+      <a v-if="auth.isAgent" :href="adminUrl" target="_blank"
         @click="ui.closeSidebar()"
         class="sidebar-item border border-dashed border-primary/30 text-primary hover:bg-primary/5 mt-md">
         <span class="material-symbols-outlined text-xl text-primary">admin_panel_settings</span>
@@ -69,6 +69,7 @@ const route  = useRoute()
 const router = useRouter()
 const auth   = useAuthStore()
 const ui     = useUiStore()
+const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'
 
 async function handleLogout() {
   ui.closeSidebar()

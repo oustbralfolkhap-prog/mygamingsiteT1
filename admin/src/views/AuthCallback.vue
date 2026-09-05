@@ -45,6 +45,12 @@ const errorOccurred = ref(false)
 onMounted(async () => {
   const token = route.query.token
 
+  // Strip the token out of the URL/history immediately — it's sensitive and
+  // shouldn't persist in browser history, sync, or shared screenshots. This
+  // page also holds it visible in the address bar for several seconds via
+  // the setTimeout delays below, so this needs to happen up front.
+  window.history.replaceState(null, '', window.location.pathname)
+
   if (token) {
     auth.setToken(token)
     try {

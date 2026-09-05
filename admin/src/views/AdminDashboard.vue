@@ -53,7 +53,7 @@
                   <p class="font-bold text-sm text-on-surface">{{ log.title }}</p>
                   <span class="text-xs text-on-surface-variant whitespace-nowrap">{{ log.time }}</span>
                 </div>
-                <p class="text-xs text-on-surface-variant" v-html="log.desc"></p>
+                <p class="text-xs text-on-surface-variant">Actor: <span class="text-primary">{{ log.actorName }}</span> - {{ log.details }}</p>
               </div>
             </div>
             <div v-if="activityLogs.length === 0" class="text-center py-xl">
@@ -149,7 +149,8 @@ onMounted(async () => {
           time: formatTimeAgo(log.createdAt),
           icon,
           bgClass,
-          desc: `Actor: <span class="text-primary">${log.actorId?.name || 'System'}</span> - ${log.details || ''}`
+          actorName: log.actorId?.name || 'System',
+          details: log.details || ''
         }
       })
     }

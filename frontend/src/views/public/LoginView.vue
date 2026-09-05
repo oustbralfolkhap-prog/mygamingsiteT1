@@ -309,6 +309,7 @@ const route         = useRoute()
 const router        = useRouter()
 const auth          = useAuthStore()
 const ui            = useUiStore()
+const adminUrl      = import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'
 
 const loading       = ref(false)
 const termsAccepted = ref(true)
@@ -400,7 +401,7 @@ async function loginEmail() {
       auth.user = data.user
       ui.success(`Welcome back, ${data.user.name}!`)
       if (auth.isAgent) {
-        window.location.href = 'http://localhost:5174'
+        window.location.href = adminUrl
       } else {
         const redirect = route.query.redirect || '/'
         router.push(redirect)
@@ -445,7 +446,7 @@ async function verifyOtpCode() {
     auth.user = data.user
     ui.success(`Registration complete! Welcome, ${data.user.name}!`)
     if (auth.isAgent) {
-      window.location.href = 'http://localhost:5174'
+      window.location.href = adminUrl
     } else {
       const redirect = route.query.redirect || '/'
       router.push(redirect)

@@ -19,17 +19,22 @@ const auth   = useAuthStore()
 onMounted(async () => {
   const token  = route.query.token
 
+  // Strip the token out of the URL/history immediately — it's sensitive and
+  // shouldn't persist in browser history, sync, or shared screenshots.
+  window.history.replaceState(null, '', window.location.pathname)
+
   if (token) {
     auth.setToken(token)
     await auth.fetchMe()
-    
+
     if (auth.isAgent) {
-      window.location.href = 'http://localhost:5174'
+      const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'
+      window.location.href = adminUrl
     } else {
-      router.push(route.query.redirect || '/')
+      router.replace(route.query.redirect || '/')
     }
   } else {
-    router.push('/login?error=no_token')
+    router.replace('/login?error=no_token')
   }
 })
 </script>

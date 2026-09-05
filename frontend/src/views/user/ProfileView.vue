@@ -321,7 +321,11 @@ async function handleSaveProfile() {
       payload.password = profileForm.value.password
     }
 
-    await api.patch('/users/profile', payload)
+    const { data } = await api.patch('/users/profile', payload)
+    // Changing the password invalidates the old token server-side, so a fresh
+    // one is issued for this session — apply it before fetchMe() or the
+    // very next request would fail and silently log the user out.
+    if (data.token) auth.setToken(data.token)
     await auth.fetchMe() // refresh state
     loadUserData() // reset inputs
     ui.success('VIP Profile updated successfully!')
