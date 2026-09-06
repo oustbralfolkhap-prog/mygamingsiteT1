@@ -35,12 +35,17 @@ const withdrawalRoutes = require('./routes/withdrawals');
 require('./config/passport');
 
 const app = express();
-// Production runs behind a single reverse proxy/load balancer that sets
-// X-Forwarded-For, so Express needs to trust exactly that one hop to
+// Production runs behind one or more reverse proxies/load balancers that set
+// X-Forwarded-For, so Express needs to trust exactly that many hops to
 // resolve the real client IP — required for express-rate-limit and for
-// req.secure to be accurate behind TLS-terminating proxies.
+// req.secure to be accurate behind TLS-terminating proxies. Configurable
+// since different deployments sit behind a different number of hops (e.g.
+// a deployment behind Cloudflare in front of the platform's own load
+// balancer needs 2, not 1) — trusting the wrong count either breaks IP
+// detection or, worse, lets a client spoof its own IP via a forged header.
 if (process.env.NODE_ENV === 'production') {
-  app.set('trust proxy', 1);
+  const trustProxyHops = parseInt(process.env.TRUST_PROXY_HOPS, 10) || 1;
+  app.set('trust proxy', trustProxyHops);
 }
 const http = require('http');
 const server = http.createServer(app);
