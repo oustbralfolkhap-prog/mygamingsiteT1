@@ -1,8 +1,16 @@
 <template>
   <div class="min-h-screen bg-background flex items-center justify-center overflow-hidden relative">
-    <!-- Atmospheric Background -->
-    <div class="fixed inset-0 z-0">
+    <!-- Atmospheric Background: a blurred, dark-overlaid collage of the same
+         game cover art shown elsewhere on the site -- thematic texture, not
+         a distraction from the form (see getGameCover callers in Home/Games/
+         GameDetailView for the same asset source). -->
+    <div class="fixed inset-0 z-0 overflow-hidden">
       <div class="w-full h-full" style="background: radial-gradient(ellipse at center, #1A122B 0%, #16130B 70%)"></div>
+      <div class="absolute inset-0 grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1 scale-110" style="filter: blur(18px);">
+        <img v-for="(id, i) in collageCovers" :key="i" :src="getGameCover(id)" loading="lazy" alt=""
+          class="w-full aspect-square object-cover" />
+      </div>
+      <div class="absolute inset-0" style="background: radial-gradient(ellipse at center, rgba(15,10,26,0.80) 0%, rgba(15,10,26,0.94) 55%, #0F0A1A 100%)"></div>
     </div>
     <div class="fixed top-1/4 left-1/4 w-64 h-64 bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
     <div class="fixed bottom-1/4 right-1/4 w-96 h-96 bg-secondary/10 rounded-full blur-[120px] pointer-events-none"></div>
@@ -37,16 +45,16 @@
           <div v-if="viewMode === 'login'" class="space-y-md animate-fade-in">
             <button @click="loginGoogle"
               :disabled="loading"
-              class="w-full gold-gradient text-on-primary py-md px-lg rounded-xl font-bold flex items-center justify-center gap-md
-                     active:scale-95 transition-transform shadow-gold group disabled:opacity-50 cursor-pointer">
-              <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24">
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="currentColor"/>
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="currentColor"/>
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="currentColor"/>
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="currentColor"/>
+              class="w-full bg-white text-[#1F1F1F] py-md px-lg rounded-xl font-medium flex items-center justify-center gap-md border border-[#747775]
+                     hover:bg-[#f8f8f8] active:scale-95 transition-all shadow-sm disabled:opacity-50 cursor-pointer">
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                <path fill="#4285F4" d="M23.52 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.44c-.28 1.48-1.13 2.73-2.4 3.58v2.84h3.86c2.26-2.08 3.62-5.16 3.62-8.66z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-2.84c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v2.93C3.26 21.3 7.31 24 12 24z"/>
+                <path fill="#FBBC05" d="M5.27 14.45c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.96H1.29A11.94 11.94 0 000 12.17c0 1.93.46 3.76 1.29 5.38l3.98-3.1z"/>
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.63l3.98 3.1c.95-2.85 3.6-4.98 6.73-4.98z"/>
               </svg>
-              <span class="text-base font-display font-semibold">
-                Sign In with Google
+              <span class="text-base font-medium">
+                Sign in with Google
               </span>
             </button>
 
@@ -78,9 +86,9 @@
 
               <!-- OTP 6-Digit input -->
               <div class="relative max-w-xs mx-auto pt-sm">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">6-DIGIT VERIFICATION CODE</label>
-                <input v-model="otpInput" type="text" maxlength="6" placeholder="e.g. 123456"
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
+                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">pin</span>
+                <input v-model="otpInput" type="text" maxlength="6" placeholder="6-Digit Verification Code"
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
                 <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center justify-center gap-xs">
                   <span>⚠️ {{ formErrors.otp }}</span>
                 </p>
@@ -118,9 +126,9 @@
             <div v-else-if="viewMode === 'login'" class="space-y-md animate-fade-in">
               <!-- Email Input -->
               <div class="relative">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">EMAIL</label>
-                <input v-model="emailInput" type="email" placeholder="crown@elite.com" required
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">mail</span>
+                <input v-model="emailInput" type="email" placeholder="Email Address" required
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                 <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center text-left gap-xs">
                   <span>⚠️ {{ formErrors.email }}</span>
                 </p>
@@ -128,9 +136,9 @@
 
               <!-- Password Input -->
               <div class="relative">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">PASSWORD</label>
-                <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="••••••••" required
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
+                <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="Password" required
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
                 <button @click="showPassword = !showPassword" type="button"
                   class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                   <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
@@ -168,9 +176,9 @@
 
               <!-- Email Input -->
               <div class="relative text-left pt-sm">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">REGISTERED EMAIL</label>
-                <input v-model="emailInput" type="email" placeholder="crown@elite.com" required
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">mail</span>
+                <input v-model="emailInput" type="email" placeholder="Registered Email" required
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                 <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ {{ formErrors.email }}</span>
                 </p>
@@ -205,9 +213,9 @@
 
               <!-- OTP 6-Digit input -->
               <div class="relative max-w-xs mx-auto pt-sm text-left">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">6-DIGIT RESET CODE</label>
-                <input v-model="otpInput" type="text" maxlength="6" placeholder="e.g. 123456" required
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
+                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">pin</span>
+                <input v-model="otpInput" type="text" maxlength="6" placeholder="6-Digit Reset Code" required
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
                 <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center justify-center gap-xs">
                   <span>⚠️ {{ formErrors.otp }}</span>
                 </p>
@@ -215,9 +223,9 @@
 
               <!-- New Password Input -->
               <div class="relative text-left">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">NEW SECURE PASSWORD</label>
-                <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="Min. 6 characters" required
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
+                <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="New Password (min. 6 characters)" required
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
                 <button @click="showPassword = !showPassword" type="button"
                   class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                   <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
@@ -229,9 +237,9 @@
 
               <!-- Confirm Password Input -->
               <div class="relative text-left">
-                <label class="absolute -top-2 left-3 bg-[#0F0A1A] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">CONFIRM PASSWORD</label>
-                <input v-model="confirmPasswordInput" :type="showPassword ? 'text' : 'password'" placeholder="Repeat password" required
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
+                <input v-model="confirmPasswordInput" :type="showPassword ? 'text' : 'password'" placeholder="Confirm Password" required
+                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
                 <button @click="showPassword = !showPassword" type="button"
                   class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                   <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
@@ -304,6 +312,19 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Background collage: same Cloudinary cover assets used on Home/Games/
+// GameDetailView, tiled + blurred behind the form (see the atmospheric
+// background block above). Repeated a few times since there are only 14
+// unique covers but the grid needs more tiles to fill a large screen.
+const GAMES_WITH_COVERS = [
+  'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room',
+  'fire_kirin', 'cash_machine', 'panda_masters', 'vblink',
+  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame'
+]
+const collageCovers = Array(3).fill(GAMES_WITH_COVERS).flat()
+function getGameCover(gameId) {
+  return `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
+}
 
 const route         = useRoute()
 const router        = useRouter()
