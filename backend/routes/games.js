@@ -1,7 +1,7 @@
 const express = require('express');
 const { protect } = require('../middleware/auth');
 const GameAccount = require('../models/GameAccount');
-const { ScoreTransaction, AuditLog } = require('../models/index');
+const { ScoreTransaction, AuditLog, GameCredential } = require('../models/index');
 const User = require('../models/User');
 const GameOrchestrator = require('../config/gameOrchestrator');
 const financialLimiter = require('../middleware/financialLimiter');
@@ -25,57 +25,49 @@ function isDuplicateUsernameError(message) {
   return signals.some(signal => (message || '').includes(signal));
 }
 
-const GAME_CATALOG = [
-  { id: 'fire_kirin',      displayName: 'Fire Kirin',        category: 'fish',  rtp: 97.2, minBet: 0.10, provider: 'Ocean Gaming',   hot: true,  isNew: false },
-  { id: 'orion_stars',     displayName: 'Orion Stars',       category: 'fish',  rtp: 96.5, minBet: 0.10, provider: 'Orion Gaming',   hot: false, isNew: true  },
-  { id: 'juwa',            displayName: 'Juwa',              category: 'slots', rtp: 95.8, minBet: 0.05, provider: 'Juwa Studios',   hot: false, isNew: false },
-  { id: 'juwa_2',          displayName: 'Juwa 2.0',          category: 'slots', rtp: 96.1, minBet: 0.05, provider: 'Juwa Studios',   hot: false, isNew: true  },
-  { id: 'game_vault',      displayName: 'Game Vault',        category: 'slots', rtp: 96.8, minBet: 0.10, provider: 'Vault Gaming',   hot: false, isNew: false },
-  { id: 'vegas_sweep',     displayName: 'Vegas Sweep',       category: 'slots', rtp: 95.5, minBet: 0.05, provider: 'Vegas Corp',     hot: false, isNew: false },
-  { id: 'panda_masters',   displayName: 'Panda Masters',     category: 'fish',  rtp: 97.0, minBet: 0.10, provider: 'Panda Gaming',   hot: false, isNew: false },
-  { id: 'golden_treasure', displayName: 'Golden Treasure',   category: 'slots', rtp: 96.3, minBet: 0.10, provider: 'Gold Studios',   hot: false, isNew: false },
-  { id: 'vblink',          displayName: 'Vblink',            category: 'table', rtp: 97.5, minBet: 1.00, provider: 'Vblink Inc',     hot: false, isNew: false },
-  { id: 'milkyway',        displayName: 'Milky Way',         category: 'fish',  rtp: 96.9, minBet: 0.10, provider: 'Galaxy Gaming',  hot: false, isNew: false },
-  { id: 'ultra_panda',     displayName: 'Ultra Panda',       category: 'fish',  rtp: 97.1, minBet: 0.10, provider: 'Ultra Gaming',   hot: false, isNew: false },
-  { id: 'egame',           displayName: 'Egame',             category: 'table', rtp: 96.0, minBet: 0.50, provider: 'E-Gaming Ltd',   hot: false, isNew: false },
-  { id: 'cash_machine',    displayName: 'Cash Machine',      category: 'slots', rtp: 95.9, minBet: 0.05, provider: 'Cash Gaming',    hot: false, isNew: false },
-  { id: 'game_room',       displayName: 'Game Room',         category: 'table', rtp: 96.7, minBet: 0.25, provider: 'Room Gaming',    hot: false, isNew: false }
-];
+// Public catalog fields only -- never leak loginUsername/loginPassword/
+// token/cookie/apiBaseUrl (internal vendor-panel credentials) through these
+// unauthenticated routes.
+const PUBLIC_GAME_FIELDS = 'gameName gameDisplayName category isHot isNewGame webLink androidLink iosLink status';
+
+function toPublicGame(cred) {
+  return {
+    id: cred.gameName,
+    displayName: cred.gameDisplayName,
+    category: cred.category,
+    hot: cred.isHot,
+    isNew: cred.isNewGame,
+    webLink: cred.webLink || '',
+    androidLink: cred.androidLink || '',
+    iosLink: cred.iosLink || ''
+  };
+}
 
 // ─── List All Games ───────────────────────────────────────────────────────────
 router.get('/', async (req, res) => {
-  const { category, search } = req.query;
-  let games = GAME_CATALOG;
+  try {
+    const { category, search } = req.query;
+    const query = {};
+    if (category && category !== 'all') query.category = category;
+    if (search) query.gameDisplayName = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
-  if (category && category !== 'all') {
-    games = games.filter(g => g.category === category);
+    const games = await GameCredential.find(query).select(PUBLIC_GAME_FIELDS).lean();
+    res.json({ success: true, data: games.map(toPublicGame) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
-  if (search) {
-    games = games.filter(g => g.displayName.toLowerCase().includes(search.toLowerCase()));
-  }
-
-  res.json({ success: true, data: games });
 });
 
 // ─── Get Single Game ──────────────────────────────────────────────────────────
 router.get('/:gameId', async (req, res) => {
-  const game = GAME_CATALOG.find(g => g.id === req.params.gameId);
-  if (!game) return res.status(404).json({ success: false, message: 'Game not found' });
-
   try {
-    // Dynamically resolve admin-configured play/download links (cached — these change rarely)
-    const cred = await GameOrchestrator.getCredential(req.params.gameId);
-
-    const gameData = {
-      ...game,
-      webLink: cred?.webLink || '',
-      androidLink: cred?.androidLink || '',
-      iosLink: cred?.iosLink || ''
-    };
-
-    res.json({ success: true, data: gameData });
-  } catch (err) {
-    res.json({ success: true, data: { ...game, webLink: '', androidLink: '', iosLink: '' } });
+    const cred = await GameCredential.findOne({ gameName: req.params.gameId }).select(PUBLIC_GAME_FIELDS).lean();
+    if (!cred) return res.status(404).json({ success: false, message: 'Game not found' });
+    res.json({ success: true, data: toPublicGame(cred) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 

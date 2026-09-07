@@ -243,7 +243,7 @@
           </div>
 
           <p class="text-center text-[10px] text-on-surface-variant">
-            By continuing, you join 50,000+ elite players.
+            By continuing, you agree to our Terms of Service.
             <br/><span class="font-bold text-secondary uppercase tracking-wider">Play Responsibly.</span>
           </p>
         </div>

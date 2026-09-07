@@ -5,7 +5,7 @@
     <main class="md:ml-64 pt-24 pb-xl px-margin-mobile md:px-margin-desktop">
       <div class="mb-xl">
         <h1 class="font-display font-bold text-5xl text-on-surface">Game Library</h1>
-        <p class="text-on-surface-variant text-lg mt-1">15 premium games — high stakes, instant rewards</p>
+        <p class="text-on-surface-variant text-lg mt-1">{{ allGames.length }} premium games — high stakes, instant rewards</p>
       </div>
 
       <!-- Filters -->
@@ -60,10 +60,11 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import TopNav    from '@/components/layout/TopNav.vue'
 import SideNav   from '@/components/layout/SideNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
+import api from '@/composables/useApi'
 
 const selectedCategory = ref('all')
 const categories = [
@@ -74,8 +75,8 @@ const categories = [
 ]
 
 const gamesWithCovers = [
-  'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room', 
-  'fire_kirin', 'cash_machine', 'panda_masters', 'vblink', 
+  'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room',
+  'fire_kirin', 'cash_machine', 'panda_masters', 'vblink',
   'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame'
 ]
 
@@ -86,26 +87,46 @@ function getGameCover(gameId) {
   return ''
 }
 
-const allGames = [
-  { id: 'fire_kirin',      displayName: 'Fire Kirin',      category: 'fish',  hot: true,  isNew: false, icon: 'local_fire_department', color1: '#1a0a2e', color2: '#3d1144' },
-  { id: 'orion_stars',     displayName: 'Orion Stars',     category: 'fish',  hot: false, isNew: true,  icon: 'star',                  color1: '#0a1a3e', color2: '#112266' },
-  { id: 'juwa',            displayName: 'Juwa',            category: 'slots', hot: false, isNew: false, icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
-  { id: 'juwa_2',          displayName: 'Juwa 2.0',        category: 'slots', hot: false, isNew: true,  icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
-  { id: 'game_vault',      displayName: 'Game Vault',      category: 'slots', hot: false, isNew: false, icon: 'lock',                  color1: '#2e1a0a', color2: '#441122' },
-  { id: 'vegas_sweep',     displayName: 'Vegas Sweep',     category: 'slots', hot: false, isNew: false, icon: 'emoji_events',          color1: '#2e0a1a', color2: '#441133' },
-  { id: 'panda_masters',   displayName: 'Panda Masters',   category: 'fish',  hot: false, isNew: false, icon: 'pets',                  color1: '#1a2e0a', color2: '#334411' },
-  { id: 'golden_treasure', displayName: 'Golden Treasure', category: 'slots', hot: false, isNew: false, icon: 'workspace_premium',     color1: '#2e2a0a', color2: '#443311' },
-  { id: 'vblink',          displayName: 'Vblink',          category: 'table', hot: false, isNew: false, icon: 'bolt',                  color1: '#0a1a2e', color2: '#113344' },
-  { id: 'milkyway',        displayName: 'Milky Way',       category: 'fish',  hot: false, isNew: false, icon: 'token',                 color1: '#1a0a2e', color2: '#221144' },
-  { id: 'ultra_panda',     displayName: 'Ultra Panda',     category: 'fish',  hot: false, isNew: false, icon: 'sports_esports',        color1: '#0a2e2e', color2: '#114444' },
-  { id: 'egame',           displayName: 'Egame',           category: 'table', hot: false, isNew: false, icon: 'videogame_asset',       color1: '#2e0a2e', color2: '#441144' },
-  { id: 'cash_machine',    displayName: 'Cash Machine',    category: 'slots', hot: false, isNew: false, icon: 'atm',                   color1: '#2e2e0a', color2: '#444411' },
-  { id: 'game_room',       displayName: 'Game Room',       category: 'table', hot: false, isNew: false, icon: 'meeting_room',          color1: '#2e1a2e', color2: '#442244' },
-]
+// Icon/colors are purely cosmetic styling, deterministic per game id (no
+// factual claim attached) -- kept as a static lookup. displayName/category/
+// hot/isNew now come from the real API, not a second hardcoded catalog copy.
+const GAME_STYLE = {
+  fire_kirin:      { icon: 'local_fire_department', color1: '#1a0a2e', color2: '#3d1144' },
+  orion_stars:     { icon: 'star',                  color1: '#0a1a3e', color2: '#112266' },
+  juwa:            { icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
+  juwa_2:          { icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
+  game_vault:      { icon: 'lock',                  color1: '#2e1a0a', color2: '#441122' },
+  vegas_sweep:     { icon: 'emoji_events',           color1: '#2e0a1a', color2: '#441133' },
+  panda_masters:   { icon: 'pets',                  color1: '#1a2e0a', color2: '#334411' },
+  golden_treasure: { icon: 'workspace_premium',      color1: '#2e2a0a', color2: '#443311' },
+  vblink:          { icon: 'bolt',                  color1: '#0a1a2e', color2: '#113344' },
+  milkyway:        { icon: 'token',                 color1: '#1a0a2e', color2: '#221144' },
+  ultra_panda:     { icon: 'sports_esports',         color1: '#0a2e2e', color2: '#114444' },
+  egame:           { icon: 'videogame_asset',         color1: '#2e0a2e', color2: '#441144' },
+  cash_machine:    { icon: 'atm',                     color1: '#2e2e0a', color2: '#444411' },
+  game_room:       { icon: 'meeting_room',            color1: '#2e1a2e', color2: '#442244' }
+}
+const DEFAULT_STYLE = { icon: 'sports_esports', color1: '#1a0a2e', color2: '#2d1144' }
+
+const rawGames = ref([])
+
+onMounted(async () => {
+  try {
+    const { data } = await api.get('/games')
+    rawGames.value = data.data
+  } catch (e) {
+    console.error('Failed to load games', e)
+  }
+})
+
+const allGames = computed(() => rawGames.value.map(g => ({
+  ...g,
+  ...(GAME_STYLE[g.id] || DEFAULT_STYLE)
+})))
 
 const filteredGames = computed(() =>
   selectedCategory.value === 'all'
-    ? allGames
-    : allGames.filter(g => g.category === selectedCategory.value)
+    ? allGames.value
+    : allGames.value.filter(g => g.category === selectedCategory.value)
 )
 </script>

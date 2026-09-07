@@ -304,20 +304,24 @@ router.get('/credentials', requirePermission('gameCredentials'), async (req, res
 
 router.post('/credentials', requirePermission('gameCredentials'), async (req, res) => {
   try {
-    const { gameName, gameDisplayName, gameId, loginUsername, loginPassword, apiBaseUrl, webLink, androidLink, iosLink } = req.body;
+    const { gameName, gameDisplayName, gameId, loginUsername, loginPassword, apiBaseUrl, webLink, androidLink, iosLink, category, isHot, isNewGame } = req.body;
 
-    const updateFields = { 
-      gameName, 
-      gameDisplayName, 
-      gameId, 
-      loginUsername, 
-      apiBaseUrl, 
-      webLink: webLink || '', 
-      androidLink: androidLink || '', 
-      iosLink: iosLink || '', 
-      updatedBy: req.user._id, 
-      status: 'active' 
+    const updateFields = {
+      gameName,
+      gameDisplayName,
+      gameId,
+      loginUsername,
+      apiBaseUrl,
+      webLink: webLink || '',
+      androidLink: androidLink || '',
+      iosLink: iosLink || '',
+      updatedBy: req.user._id,
+      status: 'active'
     };
+
+    if (['fish', 'slots', 'table'].includes(category)) updateFields.category = category;
+    if (isHot !== undefined) updateFields.isHot = !!isHot;
+    if (isNewGame !== undefined) updateFields.isNewGame = !!isNewGame;
 
     if (loginPassword && loginPassword.trim() !== '') {
       updateFields.loginPassword = loginPassword;

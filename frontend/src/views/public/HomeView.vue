@@ -173,14 +173,17 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import TopNav    from '@/components/layout/TopNav.vue'
 import SideNav   from '@/components/layout/SideNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAuthStore } from '@/store/auth'
+import api from '@/composables/useApi'
 
 const auth = useAuthStore()
 const selectedCategory = ref('all')
+
+onMounted(fetchGames)
 
 function formatBalance(val = 0) {
   return Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -199,33 +202,60 @@ function getGameCover(gameId) {
   return ''
 }
 
-const trendingGames = [
-  { id: 'fire_kirin',    displayName: 'Fire Kirin',    subtitle: 'Jackpot: $24,500', hot: true,  isNew: false, color1: '#1a0a2e', color2: '#2d1144' },
-  { id: 'orion_stars',   displayName: 'Orion Stars',   subtitle: '2.4k Players Online', hot: false, isNew: true,  color1: '#0a1a2e', color2: '#112244' },
-  { id: 'juwa',          displayName: 'Juwa',          subtitle: 'Free Spins Available', hot: false, isNew: false, color1: '#0a2e1a', color2: '#114422' },
-  { id: 'game_vault',    displayName: 'Game Vault',    subtitle: 'Multi-Jackpot System', hot: false, isNew: false, color1: '#2e1a0a', color2: '#442211' },
-]
+// Per-game icon/colors are purely cosmetic (same for every visitor, no
+// factual claim attached) so they stay a static lookup client-side; the
+// actual displayName/category/hot/isNew badges come from the real API below
+// -- these used to be a second hardcoded copy of the whole catalog with
+// fabricated subtitles ("Jackpot: $24,500", "2.4k Players Online", etc.).
+const GAME_STYLE = {
+  fire_kirin:      { icon: 'local_fire_department', color1: '#1a0a2e', color2: '#3d1144' },
+  orion_stars:     { icon: 'star',                  color1: '#0a1a3e', color2: '#112266' },
+  juwa:            { icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
+  juwa_2:          { icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
+  game_vault:      { icon: 'lock',                  color1: '#2e1a0a', color2: '#441122' },
+  vegas_sweep:     { icon: 'emoji_events',           color1: '#2e0a1a', color2: '#441133' },
+  panda_masters:   { icon: 'pets',                  color1: '#1a2e0a', color2: '#334411' },
+  golden_treasure: { icon: 'workspace_premium',      color1: '#2e2a0a', color2: '#443311' },
+  vblink:          { icon: 'bolt',                  color1: '#0a1a2e', color2: '#113344' },
+  milkyway:        { icon: 'token',                 color1: '#1a0a2e', color2: '#221144' },
+  ultra_panda:     { icon: 'sports_esports',         color1: '#0a2e2e', color2: '#114444' },
+  egame:           { icon: 'videogame_asset',         color1: '#2e0a2e', color2: '#441144' },
+  cash_machine:    { icon: 'atm',                     color1: '#2e2e0a', color2: '#444411' },
+  game_room:       { icon: 'meeting_room',            color1: '#2e1a2e', color2: '#442244' }
+}
+const DEFAULT_STYLE = { icon: 'sports_esports', color1: '#1a0a2e', color2: '#2d1144' }
+const CATEGORY_LABELS = { fish: 'Fish Games', slots: 'Slots', table: 'Table Games' }
 
-const gameLibrary = [
-  { id: 'fire_kirin',     displayName: 'Fire Kirin',     category: 'fish',   icon: 'local_fire_department', color1: '#1a0a2e', color2: '#3d1144' },
-  { id: 'orion_stars',    displayName: 'Orion Stars',    category: 'fish',   icon: 'star',                  color1: '#0a1a3e', color2: '#112266' },
-  { id: 'juwa',           displayName: 'Juwa',           category: 'slots',  icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
-  { id: 'juwa_2',         displayName: 'Juwa 2.0',       category: 'slots',  icon: 'casino',                color1: '#0a2e1a', color2: '#114433' },
-  { id: 'game_vault',     displayName: 'Game Vault',     category: 'slots',  icon: 'lock',                  color1: '#2e1a0a', color2: '#441122' },
-  { id: 'vegas_sweep',    displayName: 'Vegas Sweep',    category: 'slots',  icon: 'emoji_events',          color1: '#2e0a1a', color2: '#441133' },
-  { id: 'panda_masters',  displayName: 'Panda Masters',  category: 'fish',   icon: 'pets',                  color1: '#1a2e0a', color2: '#334411' },
-  { id: 'golden_treasure',displayName: 'Golden Treasure',category: 'slots',  icon: 'workspace_premium',     color1: '#2e2a0a', color2: '#443311' },
-  { id: 'vblink',         displayName: 'Vblink',         category: 'table',  icon: 'bolt',                  color1: '#0a1a2e', color2: '#113344' },
-  { id: 'milkyway',       displayName: 'Milky Way',      category: 'fish',   icon: 'token',                 color1: '#1a0a2e', color2: '#221144' },
-  { id: 'ultra_panda',    displayName: 'Ultra Panda',    category: 'fish',   icon: 'sports_esports',        color1: '#0a2e2e', color2: '#114444' },
-  { id: 'egame',          displayName: 'Egame',          category: 'table',  icon: 'videogame_asset',       color1: '#2e0a2e', color2: '#441144' },
-  { id: 'cash_machine',   displayName: 'Cash Machine',   category: 'slots',  icon: 'atm',                   color1: '#2e2e0a', color2: '#444411' },
-  { id: 'game_room',      displayName: 'Game Room',      category: 'table',  icon: 'meeting_room',          color1: '#2e1a2e', color2: '#442244' }
-]
+const rawGames = ref([])
+
+async function fetchGames() {
+  try {
+    const { data } = await api.get('/games')
+    rawGames.value = data.data
+  } catch (e) {
+    console.error('Failed to load games', e)
+  }
+}
+
+const gameLibrary = computed(() => rawGames.value.map(g => ({
+  ...g,
+  ...(GAME_STYLE[g.id] || DEFAULT_STYLE)
+})))
+
+// "Trending Now" surfaces whatever the admin has actually tagged Hot; if
+// nothing's tagged yet, fall back to the first few games so the section
+// isn't empty on a fresh install rather than showing fabricated stats.
+const trendingGames = computed(() => {
+  const hot = gameLibrary.value.filter(g => g.hot)
+  return (hot.length > 0 ? hot : gameLibrary.value).slice(0, 4).map(g => ({
+    ...g,
+    subtitle: CATEGORY_LABELS[g.category] || ''
+  }))
+})
 
 const filteredGames = computed(() => {
-  if (selectedCategory.value === 'all') return gameLibrary
-  return gameLibrary.filter(g => g.category === selectedCategory.value)
+  if (selectedCategory.value === 'all') return gameLibrary.value
+  return gameLibrary.value.filter(g => g.category === selectedCategory.value)
 })
 
 const vipProgress = computed(() => {

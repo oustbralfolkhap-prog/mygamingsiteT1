@@ -38,6 +38,17 @@ const gameCredentialSchema = new mongoose.Schema({
   webLink: { type: String, default: '' },
   androidLink: { type: String, default: '' },
   iosLink: { type: String, default: '' },
+  // Public catalog metadata, admin-editable via the Credentials screen --
+  // replaces what used to be a hardcoded GAME_CATALOG array in routes/games.js.
+  category: { type: String, enum: ['fish', 'slots', 'table'], default: 'slots' },
+  isHot: { type: Boolean, default: false },
+  // Named isNewGame, not isNew -- `isNew` is a reserved Mongoose document
+  // property (tracks whether the document itself is unsaved) and defining a
+  // schema path with that exact name silently corrupts saves on some
+  // documents. Learned this the hard way: 4 of 14 seeded games ended up with
+  // category/isHot/isNewGame all undefined after a migration that should
+  // have backfilled every document.
+  isNewGame: { type: Boolean, default: false },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });
 

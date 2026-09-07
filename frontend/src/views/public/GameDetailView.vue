@@ -27,11 +27,6 @@
             <div class="flex items-center gap-sm mb-md flex-wrap">
               <span class="bg-primary text-on-primary text-xs px-2 py-0.5 rounded-full font-bold" v-if="game?.hot">HOT</span>
               <span class="bg-secondary-container text-white text-xs px-2 py-0.5 rounded-full" v-if="game?.category">{{ game?.category }}</span>
-              <div class="flex items-center gap-1 sm:ml-4">
-                <span class="material-symbols-outlined text-primary text-sm" style="font-variation-settings:'FILL' 1">star</span>
-                <span class="font-display font-semibold text-lg text-on-surface">4.9</span>
-                <span class="text-sm text-on-surface-variant">(2.4k reviews)</span>
-              </div>
             </div>
             <h2 class="font-display font-extrabold text-3xl sm:text-5xl md:text-8xl text-white mb-lg tracking-tighter leading-tight">
               {{ game?.displayName }}
@@ -314,11 +309,6 @@
             <!-- Tabs: Reviews / Account Info / Transactions -->
             <div class="bg-surface-container-low rounded-xl overflow-hidden glass">
               <div class="flex border-b border-outline-variant px-md sm:px-lg overflow-x-auto select-none no-scrollbar">
-                <button @click="activeTab = 'reviews'"
-                  class="py-md px-sm sm:py-lg sm:px-md text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0 flex-shrink-0"
-                  :class="activeTab === 'reviews' ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant hover:text-on-surface'">
-                  REVIEWS
-                </button>
                 <button @click="activeTab = 'account'"
                   class="py-md px-sm sm:py-lg sm:px-md text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0 flex-shrink-0"
                   :class="activeTab === 'account' ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant hover:text-on-surface'">
@@ -331,24 +321,7 @@
                   TX HISTORY
                 </button>
               </div>
-              <div v-if="activeTab === 'reviews'" class="p-lg space-y-lg">
-                <div v-for="r in reviews" :key="r.name" class="flex items-start gap-md p-md bg-surface-container/50 rounded-lg">
-                  <div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center flex-shrink-0">
-                    <span class="material-symbols-outlined text-on-secondary-container">person</span>
-                  </div>
-                  <div class="flex-grow min-w-0">
-                    <div class="flex justify-between items-center mb-1 gap-sm">
-                      <span class="font-bold text-on-surface text-xs sm:text-sm truncate pr-xs" :title="r.name">{{ r.name }}</span>
-                      <div class="flex text-primary flex-shrink-0">
-                        <span v-for="i in 5" :key="i" class="material-symbols-outlined text-[10px] sm:text-sm"
-                          :style="`font-variation-settings:'FILL' ${i <= r.stars ? 1 : 0}`">star</span>
-                      </div>
-                    </div>
-                    <p class="text-sm text-on-surface-variant italic">"{{ r.text }}"</p>
-                  </div>
-                </div>
-              </div>
-              <div v-else-if="activeTab === 'account'" class="p-lg">
+              <div v-if="activeTab === 'account'" class="p-lg">
                 <div v-if="myAccount" class="p-lg bg-surface-container/50 rounded-lg border border-outline-variant/30">
                   <h4 class="font-display font-semibold text-xl text-white mb-md">Your Account Credentials</h4>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-sm sm:gap-md">
@@ -413,18 +386,10 @@
             </div>
           </div>
 
-          <!-- Right: Quick Details -->
+          <!-- Right: Actions -->
           <div class="space-y-lg">
             <div class="bg-surface-container p-lg rounded-xl glass sticky top-24">
-              <h3 class="font-display font-semibold text-xl text-white mb-lg">Quick Details</h3>
               <div class="space-y-md">
-                <div v-for="d in details" :key="d.label"
-                  class="flex justify-between py-sm border-b border-outline-variant/50">
-                  <span class="text-on-surface-variant">{{ d.label }}</span>
-                  <span class="font-bold" :class="d.highlight ? 'text-primary' : 'text-white'">{{ d.value }}</span>
-                </div>
-              </div>
-              <div class="mt-xl space-y-md">
                 <button class="w-full bg-surface-container-highest text-white py-3 rounded-lg border border-outline-variant
                                hover:border-primary transition-all flex items-center justify-center gap-2 cursor-pointer">
                   <span class="material-symbols-outlined">favorite</span> Add to Favorites
@@ -786,7 +751,7 @@ const ui     = useUiStore()
 
 const game              = ref(null)
 const myAccount         = ref(null)
-const activeTab         = ref('reviews')
+const activeTab         = ref('account')
 const showCreateAccount = ref(false)
 
 // Wallet sync modals & forms
@@ -805,19 +770,6 @@ const regMode           = ref('auto')
 const usernameError     = ref('')
 const creatingAccount   = ref(false)
 const newAcc = ref({ username: '', nickname: '', password: '' })
-
-const reviews = [
-  { name: 'Alex_Vegas88',    stars: 5, text: 'The graphics are insane. I hit for a 1200x payout. Best game on the portal.' },
-  { name: 'HighRoller_Sarah',stars: 4, text: 'Love the community events. The boss hunts are intense!' },
-]
-
-const details = computed(() => game.value ? [
-  { label: 'Provider',   value: game.value.provider,                                     highlight: false },
-  { label: 'Volatility', value: 'High',                                                   highlight: true  },
-  { label: 'RTP',        value: `${game.value.rtp}%`,                                     highlight: false },
-  { label: 'Min Bet',    value: `$${game.value.minBet}`,                                   highlight: false },
-  { label: 'Category',   value: game.value.category,                                      highlight: false },
-] : [])
 
 // Computed properties for add score visibility / active source
 const canAddScoreButton = computed(() => {
