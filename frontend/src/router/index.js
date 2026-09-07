@@ -132,6 +132,17 @@ router.beforeEach(async (to, from, next) => {
   next()
 })
 
+// Sets (creating if absent) a <meta name="..."> tag's content attribute.
+function setMetaByName(name, content) {
+  let el = document.querySelector(`meta[name="${name}"]`)
+  if (!el) {
+    el = document.createElement('meta')
+    el.name = name
+    document.head.appendChild(el)
+  }
+  el.setAttribute('content', content)
+}
+
 router.afterEach((to) => {
   // Update document title dynamically
   if (to.meta.title) {
@@ -141,16 +152,32 @@ router.afterEach((to) => {
   }
 
   // Update dynamic meta description tag for search crawler indexing
-  const descriptionElement = document.querySelector('meta[name="description"]')
   const descriptionText = to.meta.description || 'Welcome to the elite Uptown Slots digital gaming lounge. Play premium slots, skill fish tables, and enjoy instant payouts.'
-  if (descriptionElement) {
-    descriptionElement.setAttribute('content', descriptionText)
-  } else {
-    const meta = document.createElement('meta')
-    meta.name = 'description'
-    meta.content = descriptionText
-    document.head.appendChild(meta)
+  setMetaByName('description', descriptionText)
+
+  // requiresAuth routes (dashboard, wallet, profile, support, spin) have no
+  // SEO value -- a crawler without a session just sees a redirect to /login --
+  // so keep them out of the index regardless of which domain this build is on.
+  // VITE_ROBOTS_INDEXABLE is the full meta content string for this deployment
+  // ("index, follow" on production/casinozehub.com, "noindex, nofollow" on the
+  // staging/uptownslots.com build) -- see .env.example for how it's set per branch.
+  const siteRobots = import.meta.env.VITE_ROBOTS_INDEXABLE || 'noindex, nofollow'
+  const robotsContent = to.meta.requiresAuth ? 'noindex, nofollow' : siteRobots
+  setMetaByName('robots', robotsContent)
+
+  // Canonical always points at the production domain (VITE_SITE_URL), even
+  // when this code is running on the staging domain -- this is what tells
+  // Google "the authoritative copy of this page lives at casinozehub.com",
+  // preventing the two domains from being treated as duplicate content.
+  const siteUrl = (import.meta.env.VITE_SITE_URL || 'https://casinozehub.com').replace(/\/$/, '')
+  const canonicalUrl = `${siteUrl}${to.path}`
+  let canonicalEl = document.querySelector('link[rel="canonical"]')
+  if (!canonicalEl) {
+    canonicalEl = document.createElement('link')
+    canonicalEl.rel = 'canonical'
+    document.head.appendChild(canonicalEl)
   }
+  canonicalEl.setAttribute('href', canonicalUrl)
 })
 
 export default router

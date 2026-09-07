@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /wallet
+Disallow: /profile
+Disallow: /support
+Disallow: /spin
+Disallow: /auth/callback
+
+Sitemap: https://casinozehub.com/sitemap.xml
