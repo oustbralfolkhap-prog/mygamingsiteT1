@@ -12,8 +12,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap"></noscript>
-    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" as="style" onload="this.onload=null;this.rel='stylesheet'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"></noscript>
+    <!-- Material Symbols is a *ligature* icon font -- literal text like
+         "person" or "close" gets converted to an icon glyph. Deferring this
+         one (like the text fonts above) makes every icon on the page flash
+         as raw fallback-font text until the stylesheet swaps in, which reads
+         as broken rather than a normal font-loading flash. Loaded as a
+         normal blocking stylesheet instead, with display=block so even the
+         brief font *file* download (after the CSS itself is applied) hides
+         the ligature text rather than flashing it. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
   </head>
   <body class="bg-background text-on-surface">
     <div id="app"></div>
