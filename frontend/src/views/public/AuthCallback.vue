@@ -27,7 +27,7 @@ onMounted(async () => {
     auth.setToken(token)
     await auth.fetchMe()
 
-    if (auth.isAgent) {
+    if (auth.isStaff) {
       const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'
       window.location.href = adminUrl
     } else {

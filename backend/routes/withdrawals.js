@@ -1,6 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
-const { protect, requireRole } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
 const User = require('../models/User');
 const { 
   PayoutMethod, 
@@ -109,8 +109,8 @@ router.get('/my', protect, async (req, res) => {
 
 // ─── Admin Payout Configurations & Queue ───
 
-// Require admin role for all routes below
-router.use(protect, requireRole('admin', 'superadmin'));
+// Require the 'withdrawals' permission for all routes below
+router.use(protect, requirePermission('withdrawals'));
 
 // List all active configured payout channels
 router.get('/admin/payout-methods', async (req, res) => {

@@ -146,7 +146,7 @@ async function handleLogin() {
     const data = await auth.loginWithEmail(emailInput.value.trim(), passwordInput.value)
     
     // Check role to verify they are administrative staff
-    if (!['agent', 'admin', 'superadmin'].includes(data.user?.role)) {
+    if (!['staff', 'superadmin'].includes(data.user?.role)) {
       formErrors.value.general = 'Access Denied: You do not have staff permissions.'
       await auth.logout()
       return

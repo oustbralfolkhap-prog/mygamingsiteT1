@@ -8,9 +8,18 @@ export const useAuthStore = defineStore('auth', () => {
   const loading = ref(false)
 
   const isLoggedIn  = computed(() => !!token.value && !!user.value)
-  const isAdmin     = computed(() => ['admin', 'superadmin'].includes(user.value?.role))
   const isSuperAdmin= computed(() => user.value?.role === 'superadmin')
-  const isAgent     = computed(() => ['agent', 'admin', 'superadmin'].includes(user.value?.role))
+  // Any admin-panel-eligible account, regardless of which specific
+  // permissions they hold -- used for "is this a staff account at all"
+  // checks (e.g. can they log into the admin panel in the first place).
+  const isStaff     = computed(() => ['staff', 'superadmin'].includes(user.value?.role))
+  // superadmin implicitly holds every permission; a 'staff' account's real
+  // access is whatever's in their permissions array. See
+  // backend/config/permissions.js for the canonical list of keys.
+  function hasPermission(key) {
+    if (user.value?.role === 'superadmin') return true
+    return !!user.value?.permissions?.includes(key)
+  }
 
   async function fetchMe() {
     if (!token.value) return
@@ -60,6 +69,6 @@ export const useAuthStore = defineStore('auth', () => {
     window.location.href = '/login'
   }
 
-  return { user, token, loading, isLoggedIn, isAdmin, isSuperAdmin, isAgent,
+  return { user, token, loading, isLoggedIn, isSuperAdmin, isStaff, hasPermission,
            fetchMe, loginWithGoogle, loginWithEmail, setToken, logout }
 })

@@ -497,7 +497,7 @@ async function sendMessage() {
 }
 
 function isStaffSender(msg) {
-  return ['agent', 'admin', 'superadmin'].includes(msg.senderRole || msg.senderId?.role)
+  return ['staff', 'superadmin'].includes(msg.senderRole || msg.senderId?.role)
 }
 
 function openLightbox(img) {

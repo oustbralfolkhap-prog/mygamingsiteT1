@@ -204,6 +204,7 @@ router.post('/verify-otp', async (req, res) => {
         email: user.email,
         avatar: user.avatar,
         role: user.role,
+        permissions: user.permissions,
         vipTier: user.vipTier,
         depositBalance: user.depositBalance,
         freeplayBalance: user.freeplayBalance
@@ -302,6 +303,7 @@ router.post('/login', async (req, res) => {
         email: user.email,
         avatar: user.avatar,
         role: user.role,
+        permissions: user.permissions,
         vipTier: user.vipTier,
         depositBalance: user.depositBalance,
         freeplayBalance: user.freeplayBalance
@@ -428,6 +430,7 @@ router.get('/me', protect, async (req, res) => {
         email: req.user.email,
         avatar: req.user.avatar,
         role: req.user.role,
+        permissions: req.user.permissions,
         authProvider: req.user.authProvider,
         status: req.user.status,
         vipTier: req.user.vipTier,

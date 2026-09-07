@@ -27,7 +27,7 @@
 
     <!-- Nav Items -->
     <nav class="flex-1 flex flex-col gap-1">
-      <router-link v-for="item in adminItems" :key="item.to" :to="item.to"
+      <router-link v-for="item in visibleAdminItems" :key="item.to" :to="item.to"
         @click="ui.closeSidebar()"
         :class="isActive(item.to) ? 'sidebar-item-active' : 'sidebar-item'">
         <span class="material-symbols-outlined text-xl">{{ item.icon }}</span>
@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
@@ -61,15 +62,17 @@ const auth   = useAuthStore()
 const ui     = useUiStore()
 
 const adminItems = [
-  { to: '/',             icon: 'admin_panel_settings', label: 'Dashboard'   },
-  { to: '/roles',       icon: 'manage_accounts',      label: 'Roles'       },
-  { to: '/players',     icon: 'group',                label: 'Users'       },
-  { to: '/credentials', icon: 'key',                  label: 'Credentials' },
-  { to: '/payments',    icon: 'payments',             label: 'Payments'    },
-  { to: '/withdrawals', icon: 'account_balance_wallet', label: 'Withdrawals' },
-  { to: '/support',     icon: 'headset_mic',          label: 'Live Chat'   },
-  { to: '/spin-prizes', icon: 'casino',               label: 'Spin Prizes' },
+  { to: '/',             icon: 'admin_panel_settings', label: 'Dashboard',   permission: 'dashboard' },
+  { to: '/players',     icon: 'group',                label: 'Users',       permission: 'players' },
+  { to: '/credentials', icon: 'key',                  label: 'Credentials', permission: 'gameCredentials' },
+  { to: '/payments',    icon: 'payments',             label: 'Payments',    permission: 'payments' },
+  { to: '/withdrawals', icon: 'account_balance_wallet', label: 'Withdrawals', permission: 'withdrawals' },
+  { to: '/support',     icon: 'headset_mic',          label: 'Live Chat',   permission: 'chat' },
+  { to: '/spin-prizes', icon: 'casino',               label: 'Spin Prizes', permission: 'spinPrizes' },
+  { to: '/roles',       icon: 'manage_accounts',      label: 'Staff',       permission: 'staffManagement' },
 ]
+
+const visibleAdminItems = computed(() => adminItems.filter(item => auth.hasPermission(item.permission)))
 
 async function handleLogout() {
   ui.closeSidebar()

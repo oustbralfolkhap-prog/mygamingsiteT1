@@ -1,11 +1,21 @@
 const express = require('express');
-const { protect, requireRole } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
 const { ChatThread, ChatMessage, Counter } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const { getIO } = require('../config/socket');
 const router = express.Router();
 
 const CASE_NUMBER_COUNTER_ID = 'chatThreadCaseNumber';
+
+// These routes are shared between customers (viewing/sending in their own
+// thread) and staff (viewing/replying across every thread), so they can't be
+// gated with requirePermission('chat') at the route level -- that would lock
+// customers out of their own support chat. This checks the real 'chat'
+// permission (not just role) so a staff account without chat access is
+// treated as an ordinary caller here, same as any other permission boundary.
+function hasChatAccess(user) {
+  return user.role === 'superadmin' || (user.role === 'staff' && (user.permissions || []).includes('chat'));
+}
 
 // Must run once at server startup (before requests are accepted) so the counter
 // is seeded from the current thread count before any concurrent request can race
@@ -62,7 +72,7 @@ router.post('/threads', protect, async (req, res) => {
 // ─── Get My Threads ───────────────────────────────────────────────────────────
 router.get('/threads', protect, async (req, res) => {
   try {
-    const isAgent = ['agent', 'admin', 'superadmin'].includes(req.user.role);
+    const isAgent = hasChatAccess(req.user);
     const query = isAgent ? { userHasMessaged: true } : { userId: req.user._id };
 
     const threads = await ChatThread.find(query)
@@ -129,7 +139,7 @@ router.get('/threads/:id/messages', protect, async (req, res) => {
     if (!thread) return res.status(404).json({ success: false, message: 'Thread not found' });
 
     const isOwner = thread.userId._id.toString() === req.user._id.toString();
-    const isStaff = ['agent', 'admin', 'superadmin'].includes(req.user.role);
+    const isStaff = hasChatAccess(req.user);
     if (!isOwner && !isStaff) {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
@@ -161,7 +171,7 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
     if (!thread) return res.status(404).json({ success: false, message: 'Thread not found' });
 
     const isOwner = thread.userId.toString() === req.user._id.toString();
-    const isStaff = ['agent', 'admin', 'superadmin'].includes(req.user.role);
+    const isStaff = hasChatAccess(req.user);
     if (!isOwner && !isStaff) {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
@@ -186,7 +196,7 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
       attachments: uploadedAttachments
     });
 
-    const isStaffSender = ['agent', 'admin', 'superadmin'].includes(req.user.role) &&
+    const isStaffSender = hasChatAccess(req.user) &&
                           thread.userId.toString() !== req.user._id.toString();
     if (!isStaffSender) {
       thread.userHasMessaged = true;
@@ -223,7 +233,7 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
 });
 
 // ─── Assign Agent ─────────────────────────────────────────────────────────────
-router.patch('/threads/:id/assign', protect, requireRole('agent', 'admin', 'superadmin'), async (req, res) => {
+router.patch('/threads/:id/assign', protect, requirePermission('chat'), async (req, res) => {
   try {
     const thread = await ChatThread.findByIdAndUpdate(
       req.params.id,
@@ -239,7 +249,7 @@ router.patch('/threads/:id/assign', protect, requireRole('agent', 'admin', 'supe
 });
 
 // ─── Close Thread ─────────────────────────────────────────────────────────────
-router.patch('/threads/:id/close', protect, requireRole('agent', 'admin', 'superadmin'), async (req, res) => {
+router.patch('/threads/:id/close', protect, requirePermission('chat'), async (req, res) => {
   try {
     const thread = await ChatThread.findByIdAndUpdate(
       req.params.id,
@@ -255,7 +265,7 @@ router.patch('/threads/:id/close', protect, requireRole('agent', 'admin', 'super
 });
 
 // ─── Open Thread ──────────────────────────────────────────────────────────────
-router.patch('/threads/:id/open', protect, requireRole('agent', 'admin', 'superadmin'), async (req, res) => {
+router.patch('/threads/:id/open', protect, requirePermission('chat'), async (req, res) => {
   try {
     const thread = await ChatThread.findByIdAndUpdate(
       req.params.id,

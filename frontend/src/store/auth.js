@@ -8,9 +8,11 @@ export const useAuthStore = defineStore('auth', () => {
   const loading = ref(false)
 
   const isLoggedIn  = computed(() => !!token.value && !!user.value)
-  const isAdmin     = computed(() => ['admin', 'superadmin'].includes(user.value?.role))
-  const isSuperAdmin= computed(() => user.value?.role === 'superadmin')
-  const isAgent     = computed(() => ['agent', 'admin', 'superadmin'].includes(user.value?.role))
+  // Any admin-panel-eligible account (staff or superadmin) -- used only to
+  // decide whether to show/redirect to the admin panel link. Granular
+  // per-feature permissions are an admin-panel-only concept (see
+  // admin/src/store/auth.js's hasPermission), not needed on the public site.
+  const isStaff     = computed(() => ['staff', 'superadmin'].includes(user.value?.role))
 
   async function fetchMe() {
     if (!token.value) return
@@ -47,6 +49,6 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('us_token')
   }
 
-  return { user, token, loading, isLoggedIn, isAdmin, isSuperAdmin, isAgent,
+  return { user, token, loading, isLoggedIn, isStaff,
            fetchMe, loginWithGoogle, setToken, logout }
 })

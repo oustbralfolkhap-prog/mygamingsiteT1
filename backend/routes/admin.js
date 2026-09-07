@@ -1,5 +1,6 @@
 const express = require('express');
-const { protect, requireRole } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
+const { PERMISSION_KEYS } = require('../config/permissions');
 const User = require('../models/User');
 const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest } = require('../models/index');
 const GameAccount = require('../models/GameAccount');
@@ -7,11 +8,13 @@ const { uploadImage } = require('../config/cloudinary');
 const { decrypt } = require('../config/encryption');
 const router = express.Router();
 
-// All admin routes require auth + admin role
-router.use(protect, requireRole('admin', 'superadmin'));
+// Every admin route requires auth; which specific routes a given staff
+// account can reach is decided per-route below via requirePermission(),
+// not by a single blanket role gate — see config/permissions.js.
+router.use(protect);
 
 // ─── Dashboard KPIs ───────────────────────────────────────────────────────────
-router.get('/dashboard', async (req, res) => {
+router.get('/dashboard', requirePermission('dashboard'), async (req, res) => {
   try {
     // Calculate Today's Deposits and Withdrawals (since local midnight)
     const startOfToday = new Date();
@@ -85,17 +88,18 @@ router.get('/dashboard', async (req, res) => {
   }
 });
 
-// ─── List All Users ───────────────────────────────────────────────────────────
-router.get('/users', async (req, res) => {
+// ─── List All Staff/Superadmin Users ───────────────────────────────────────────
+router.get('/users', requirePermission('staffManagement'), async (req, res) => {
   try {
     const { role, status, search, page = 1, limit = 20 } = req.query;
     const query = {};
-    
-    if (role && ['agent', 'admin', 'superadmin', 'user'].includes(role)) {
+
+    if (role && ['staff', 'superadmin'].includes(role)) {
       query.role = role;
     } else {
-      // Only list administrative/staff users in Role Management
-      query.role = { $in: ['agent', 'admin', 'superadmin'] };
+      // Only list administrative/staff users here — regular players are managed
+      // through the separate Players screen, not Staff Management.
+      query.role = { $in: ['staff', 'superadmin'] };
     }
 
     if (status && ['active', 'suspended', 'banned'].includes(status)) query.status = status;
@@ -122,27 +126,39 @@ router.get('/users', async (req, res) => {
   }
 });
 
-// ─── Create Admin User ────────────────────────────────────────────────────────
-router.post('/users', async (req, res) => {
+// Filters a requested permissions array down to real keys, and blocks
+// granting 'staffManagement' itself unless the requester is a superadmin --
+// otherwise any staff member with staffManagement could hand themselves (or
+// anyone) that same power, collapsing the whole permission boundary.
+function sanitizePermissions(requestedPermissions, requesterRole) {
+  const next = Array.isArray(requestedPermissions)
+    ? requestedPermissions.filter(p => PERMISSION_KEYS.includes(p))
+    : [];
+  if (next.includes('staffManagement') && requesterRole !== 'superadmin') {
+    throw Object.assign(new Error('Only a superadmin can grant Staff Management permission.'), { status: 403 });
+  }
+  return next;
+}
+
+// ─── Create Staff User ─────────────────────────────────────────────────────────
+router.post('/users', requirePermission('staffManagement'), async (req, res) => {
   try {
-    const { name, email, role, password } = req.body;
+    const { name, email, role, password, permissions } = req.body;
 
-    const roleHierarchy = {
-      superadmin: 3,
-      admin: 2,
-      agent: 1,
-      user: 0
-    };
+    // Only a superadmin can create another superadmin; everyone else creating
+    // a staff account gets role 'staff' regardless of what was requested.
+    const targetRole = (role === 'superadmin') ? 'superadmin' : 'staff';
+    if (targetRole === 'superadmin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({ success: false, message: 'Only a superadmin can create another superadmin.' });
+    }
 
-    const requesterRoleVal = roleHierarchy[req.user.role] || 0;
-    const targetRoleVal = roleHierarchy[role] || 0;
-
-    // Requester must have equal or higher role level than the role they are trying to create
-    if (requesterRoleVal < targetRoleVal) {
-      return res.status(403).json({ 
-        success: false, 
-        message: `Insufficient permissions: A ${req.user.role} cannot create a ${role}` 
-      });
+    let targetPermissions = [];
+    if (targetRole === 'staff') {
+      try {
+        targetPermissions = sanitizePermissions(permissions, req.user.role);
+      } catch (e) {
+        return res.status(e.status || 400).json({ success: false, message: e.message });
+      }
     }
 
     const existing = await User.findOne({ email: email.toLowerCase() }, '_id').lean();
@@ -153,20 +169,21 @@ router.post('/users', async (req, res) => {
     const user = await User.create({
       name: name.trim(),
       email: email.toLowerCase(),
-      role,
+      role: targetRole,
+      permissions: targetPermissions,
       password,
       plainPassword: password, // Store raw password for superadmin display
       authProvider: 'email',
-      isEmailVerified: true // Pre-verified since created by Super Admin
+      isEmailVerified: true // Pre-verified since created by staff management
     });
 
     await AuditLog.create({
       actorId: req.user._id,
       actorEmail: req.user.email,
-      action: 'CREATE_ADMIN_USER',
+      action: 'CREATE_STAFF_USER',
       entityType: 'User',
       entityId: user._id,
-      metadata: { targetRole: role, targetEmail: email },
+      metadata: { targetRole, targetEmail: email, permissions: targetPermissions },
       status: 'success'
     });
 
@@ -180,46 +197,41 @@ router.post('/users', async (req, res) => {
   }
 });
 
-// ─── Update User Details ───────────────────────────────────────────────────────────
-router.patch('/users/:id', async (req, res) => {
+// ─── Update Staff User (details, role, permissions) ────────────────────────────
+router.patch('/users/:id', requirePermission('staffManagement'), async (req, res) => {
   try {
-    const { name, email, role, password } = req.body;
-    
+    const { name, email, role, password, permissions } = req.body;
+
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
-    const roleHierarchy = {
-      superadmin: 3,
-      admin: 2,
-      agent: 1,
-      user: 0
-    };
-
-    const requesterRoleVal = roleHierarchy[req.user.role] || 0;
-    const targetCurrentRoleVal = roleHierarchy[user.role] || 0;
-
-    // Requester must have equal or higher role level than the target's current role
-    if (requesterRoleVal < targetCurrentRoleVal) {
-      return res.status(403).json({ 
-        success: false, 
-        message: `Insufficient permissions: A ${req.user.role} cannot edit a ${user.role}` 
-      });
+    // Editing your own account here would let a staff member (e.g.) drop
+    // their own restrictions or quietly promote themselves — use the normal
+    // profile/password-change flow for your own account instead.
+    if (user._id.toString() === req.user._id.toString()) {
+      return res.status(400).json({ success: false, message: 'You cannot edit your own account from Staff Management.' });
+    }
+    if (user.role === 'superadmin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({ success: false, message: 'Only a superadmin can edit another superadmin.' });
     }
 
-    // If changing the target's role, requester must have equal or higher level than the new role
-    if (role) {
-      const targetNewRoleVal = roleHierarchy[role] || 0;
-      if (requesterRoleVal < targetNewRoleVal) {
-        return res.status(403).json({ 
-          success: false, 
-          message: `Insufficient permissions: A ${req.user.role} cannot set role to ${role}` 
-        });
+    if (role !== undefined) {
+      if (role === 'superadmin' && req.user.role !== 'superadmin') {
+        return res.status(403).json({ success: false, message: 'Only a superadmin can promote someone to superadmin.' });
+      }
+      user.role = (role === 'superadmin') ? 'superadmin' : 'staff';
+    }
+
+    if (permissions !== undefined && user.role === 'staff') {
+      try {
+        user.permissions = sanitizePermissions(permissions, req.user.role);
+      } catch (e) {
+        return res.status(e.status || 400).json({ success: false, message: e.message });
       }
     }
 
     if (name) user.name = name.trim();
     if (email) user.email = email.toLowerCase().trim();
-    if (role) user.role = role;
     if (password) {
       user.password = password;
       user.plainPassword = password; // Update plain password representation
@@ -230,10 +242,10 @@ router.patch('/users/:id', async (req, res) => {
     await AuditLog.create({
       actorId: req.user._id,
       actorEmail: req.user.email,
-      action: 'UPDATE_ADMIN_USER',
+      action: 'UPDATE_STAFF_USER',
       entityType: 'User',
       entityId: user._id,
-      metadata: { targetEmail: user.email },
+      metadata: { targetEmail: user.email, role: user.role, permissions: user.permissions },
       status: 'success'
     });
 
@@ -247,33 +259,17 @@ router.patch('/users/:id', async (req, res) => {
   }
 });
 
-// ─── Delete Admin User ─────────────────────────────────────────────────────────────
-router.delete('/users/:id', async (req, res) => {
+// ─── Delete Staff User ──────────────────────────────────────────────────────────
+router.delete('/users/:id', requirePermission('staffManagement'), async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
-    // Prevent deleting themselves
     if (user._id.toString() === req.user._id.toString()) {
       return res.status(400).json({ success: false, message: 'Cannot delete your own account' });
     }
-
-    const roleHierarchy = {
-      superadmin: 3,
-      admin: 2,
-      agent: 1,
-      user: 0
-    };
-
-    const requesterRoleVal = roleHierarchy[req.user.role] || 0;
-    const targetRoleVal = roleHierarchy[user.role] || 0;
-
-    // Requester must have equal or higher role level than target user's role
-    if (requesterRoleVal < targetRoleVal) {
-      return res.status(403).json({ 
-        success: false, 
-        message: `Insufficient permissions: A ${req.user.role} cannot delete a ${user.role}` 
-      });
+    if (user.role === 'superadmin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({ success: false, message: 'Only a superadmin can delete a superadmin.' });
     }
 
     await User.findByIdAndDelete(req.params.id);
@@ -281,7 +277,7 @@ router.delete('/users/:id', async (req, res) => {
     await AuditLog.create({
       actorId: req.user._id,
       actorEmail: req.user.email,
-      action: 'DELETE_ADMIN_USER',
+      action: 'DELETE_STAFF_USER',
       entityType: 'User',
       entityId: user._id,
       metadata: { deletedEmail: user.email },
@@ -295,66 +291,8 @@ router.delete('/users/:id', async (req, res) => {
   }
 });
 
-// ─── Update User Role ─────────────────────────────────────────────────────────
-router.patch('/users/:id/role', async (req, res) => {
-  try {
-    const { role } = req.body;
-    
-    const user = await User.findById(req.params.id);
-    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-
-    const roleHierarchy = {
-      superadmin: 3,
-      admin: 2,
-      agent: 1,
-      user: 0
-    };
-
-    const requesterRoleVal = roleHierarchy[req.user.role] || 0;
-    const targetCurrentRoleVal = roleHierarchy[user.role] || 0;
-    const targetNewRoleVal = roleHierarchy[role] || 0;
-
-    // Requester must have equal or higher role level than target's current role
-    if (requesterRoleVal < targetCurrentRoleVal) {
-      return res.status(403).json({ 
-        success: false, 
-        message: `Insufficient permissions: A ${req.user.role} cannot change the role of a ${user.role}` 
-      });
-    }
-
-    // Requester must have equal or higher level than the new role
-    if (requesterRoleVal < targetNewRoleVal) {
-      return res.status(403).json({ 
-        success: false, 
-        message: `Insufficient permissions: A ${req.user.role} cannot set role to ${role}` 
-      });
-    }
-
-    user.role = role;
-    await user.save();
-
-    await AuditLog.create({
-      actorId: req.user._id,
-      actorEmail: req.user.email,
-      action: 'UPDATE_USER_ROLE',
-      entityType: 'User',
-      entityId: user._id,
-      metadata: { newRole: role },
-      status: 'success'
-    });
-
-    const responseUser = user.toObject();
-    delete responseUser.password;
-    delete responseUser.plainPassword;
-    res.json({ success: true, data: responseUser });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
-  }
-});
-
 // ─── Game Credentials ─────────────────────────────────────────────────────────
-router.get('/credentials', async (req, res) => {
+router.get('/credentials', requirePermission('gameCredentials'), async (req, res) => {
   try {
     const credentials = await GameCredential.find().select('-loginPassword -token -tokenExpiresAt -cookie').lean();
     res.json({ success: true, data: credentials });
@@ -364,7 +302,7 @@ router.get('/credentials', async (req, res) => {
   }
 });
 
-router.post('/credentials', async (req, res) => {
+router.post('/credentials', requirePermission('gameCredentials'), async (req, res) => {
   try {
     const { gameName, gameDisplayName, gameId, loginUsername, loginPassword, apiBaseUrl, webLink, androidLink, iosLink } = req.body;
 
@@ -429,7 +367,7 @@ router.post('/credentials', async (req, res) => {
   }
 });
 
-router.delete('/credentials/:id', async (req, res) => {
+router.delete('/credentials/:id', requirePermission('gameCredentials'), async (req, res) => {
   try {
     const cred = await GameCredential.findByIdAndDelete(req.params.id);
     if (!cred) return res.status(404).json({ success: false, message: 'Credential not found' });
@@ -452,7 +390,7 @@ router.delete('/credentials/:id', async (req, res) => {
 });
 
 // ─── Receiving Accounts Configuration (Admin) ──────────────────────────────────
-router.get('/receiving-accounts', async (req, res) => {
+router.get('/receiving-accounts', requirePermission('payments'), async (req, res) => {
   try {
     const accounts = await ReceivingAccount.find().sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: accounts });
@@ -462,7 +400,7 @@ router.get('/receiving-accounts', async (req, res) => {
   }
 });
 
-router.post('/receiving-accounts', async (req, res) => {
+router.post('/receiving-accounts', requirePermission('payments'), async (req, res) => {
   try {
     const { type, name, tag, qrCodeUrl } = req.body;
     if (!type || !name || !tag) {
@@ -492,7 +430,7 @@ router.post('/receiving-accounts', async (req, res) => {
   }
 });
 
-router.delete('/receiving-accounts/:id', async (req, res) => {
+router.delete('/receiving-accounts/:id', requirePermission('payments'), async (req, res) => {
   try {
     const account = await ReceivingAccount.findByIdAndDelete(req.params.id);
     if (!account) return res.status(404).json({ success: false, message: 'Account not found.' });
@@ -515,7 +453,7 @@ router.delete('/receiving-accounts/:id', async (req, res) => {
 });
 
 // ─── Payment Confirmations ────────────────────────────────────────────────────
-router.get('/payments', async (req, res) => {
+router.get('/payments', requirePermission('payments'), async (req, res) => {
   try {
     const { status, page = 1, limit = 20 } = req.query;
     const validStatuses = ['pending', 'approved', 'rejected', 'under_review'];
@@ -538,7 +476,7 @@ router.get('/payments', async (req, res) => {
   }
 });
 
-router.patch('/payments/:id', async (req, res) => {
+router.patch('/payments/:id', requirePermission('payments'), async (req, res) => {
   try {
     const { status, internalNotes, amount } = req.body;
 
@@ -614,7 +552,7 @@ router.patch('/payments/:id', async (req, res) => {
 });
 
 // Get a specific user's payment confirmation history for admin auditing
-router.get('/payments/user-history/:userId', async (req, res) => {
+router.get('/payments/user-history/:userId', requirePermission('payments'), async (req, res) => {
   try {
     const payments = await PaymentConfirmation.find({ userId: req.params.userId })
       .sort({ createdAt: -1 })
@@ -630,7 +568,7 @@ router.get('/payments/user-history/:userId', async (req, res) => {
 });
 
 // ─── Audit Logs ───────────────────────────────────────────────────────────────
-router.get('/logs', async (req, res) => {
+router.get('/logs', requirePermission('auditLogs'), async (req, res) => {
   try {
     const { page = 1, limit = 50 } = req.query;
     const logs = await AuditLog.find()
@@ -649,7 +587,7 @@ router.get('/logs', async (req, res) => {
 });
 
 // ─── Spin Prizes (Wheel Segments) ─────────────────────────────────────────────
-router.get('/spin-prizes', async (req, res) => {
+router.get('/spin-prizes', requirePermission('spinPrizes'), async (req, res) => {
   try {
     const prizes = await WheelSegment.find().sort({ createdAt: 1 }).lean();
     res.json({ success: true, data: prizes });
@@ -659,7 +597,7 @@ router.get('/spin-prizes', async (req, res) => {
   }
 });
 
-router.post('/spin-prizes', async (req, res) => {
+router.post('/spin-prizes', requirePermission('spinPrizes'), async (req, res) => {
   try {
     const { label, value, type, color, probability, isActive } = req.body;
     const prize = await WheelSegment.create({
@@ -688,7 +626,7 @@ router.post('/spin-prizes', async (req, res) => {
   }
 });
 
-router.put('/spin-prizes/:id', async (req, res) => {
+router.put('/spin-prizes/:id', requirePermission('spinPrizes'), async (req, res) => {
   try {
     const { label, value, type, color, probability, isActive } = req.body;
     const prize = await WheelSegment.findByIdAndUpdate(
@@ -716,7 +654,7 @@ router.put('/spin-prizes/:id', async (req, res) => {
   }
 });
 
-router.delete('/spin-prizes/:id', async (req, res) => {
+router.delete('/spin-prizes/:id', requirePermission('spinPrizes'), async (req, res) => {
   try {
     const prize = await WheelSegment.findByIdAndDelete(req.params.id);
     if (!prize) return res.status(404).json({ success: false, message: 'Prize not found' });
@@ -739,7 +677,7 @@ router.delete('/spin-prizes/:id', async (req, res) => {
 });
 
 // ─── Orion Stars Interactive Login ───────────────────────────────────────────────
-router.get('/credentials/orion-captcha', async (req, res) => {
+router.get('/credentials/orion-captcha', requirePermission('gameCredentials'), async (req, res) => {
   try {
     const axios = require('axios');
     const GameOrchestrator = require('../config/gameOrchestrator');
@@ -795,7 +733,7 @@ router.get('/credentials/orion-captcha', async (req, res) => {
   }
 });
 
-router.post('/credentials/orion-login', async (req, res) => {
+router.post('/credentials/orion-login', requirePermission('gameCredentials'), async (req, res) => {
   try {
     const axios = require('axios');
     const querystring = require('querystring');
@@ -932,7 +870,7 @@ router.post('/credentials/orion-login', async (req, res) => {
 // ─── Registered Players Management (Admin/Superadmin) ──────────────────────────
 
 // 1. List all players (role: 'user') with search & pagination (NO email, NO avatar)
-router.get('/players', async (req, res) => {
+router.get('/players', requirePermission('players'), async (req, res) => {
   try {
     const { search, page = 1, limit = 20 } = req.query;
     const query = { role: 'user' };
@@ -970,7 +908,7 @@ router.get('/players', async (req, res) => {
 });
 
 // 2. Get single player complete dossier (NO email, NO avatar)
-router.get('/players/:id', async (req, res) => {
+router.get('/players/:id', requirePermission('players'), async (req, res) => {
   try {
     const player = await User.findOne({ _id: req.params.id, role: 'user' })
       .select('-password -email -avatar -plainPassword')
@@ -1015,7 +953,7 @@ router.get('/players/:id', async (req, res) => {
 });
 
 // 3. Update player details & wallet balances (NO email, NO avatar editing)
-router.patch('/players/:id', async (req, res) => {
+router.patch('/players/:id', requirePermission('players'), async (req, res) => {
   try {
     const { name, firstName, lastName, age, gender, vipTier, vipPoints, depositBalance, freeplayBalance, status, password } = req.body;
     const player = await User.findOne({ _id: req.params.id, role: 'user' });
@@ -1075,7 +1013,7 @@ router.patch('/players/:id', async (req, res) => {
 });
 
 // 4. Delete player user and their game accounts
-router.delete('/players/:id', requireRole('superadmin'), async (req, res) => {
+router.delete('/players/:id', requirePermission('deleteUsers'), async (req, res) => {
   try {
     const player = await User.findOneAndDelete({ _id: req.params.id, role: 'user' });
     if (!player) {
@@ -1103,7 +1041,7 @@ router.delete('/players/:id', requireRole('superadmin'), async (req, res) => {
 });
 
 // 5. Update a player's game account credentials (username, password, balance, status, notes)
-router.patch('/players/:id/game-accounts/:accountId', async (req, res) => {
+router.patch('/players/:id/game-accounts/:accountId', requirePermission('players'), async (req, res) => {
   try {
     const { username, password, balance, status, notes } = req.body;
     const account = await GameAccount.findOne({ _id: req.params.accountId, userId: req.params.id });
@@ -1150,7 +1088,7 @@ router.patch('/players/:id/game-accounts/:accountId', async (req, res) => {
 });
 
 // 5b. Register a new game account for player
-router.post('/players/:id/game-accounts', async (req, res) => {
+router.post('/players/:id/game-accounts', requirePermission('players'), async (req, res) => {
   try {
     const { gameName, gameDisplayName, username, password } = req.body;
 
@@ -1202,7 +1140,7 @@ router.post('/players/:id/game-accounts', async (req, res) => {
 });
 
 // 6. Delete a player's game account
-router.delete('/players/:id/game-accounts/:accountId', async (req, res) => {
+router.delete('/players/:id/game-accounts/:accountId', requirePermission('players'), async (req, res) => {
   try {
     const account = await GameAccount.findOneAndDelete({ _id: req.params.accountId, userId: req.params.id });
     if (!account) {

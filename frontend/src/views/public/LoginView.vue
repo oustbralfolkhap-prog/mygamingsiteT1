@@ -400,7 +400,7 @@ async function loginEmail() {
       auth.setToken(data.token)
       auth.user = data.user
       ui.success(`Welcome back, ${data.user.name}!`)
-      if (auth.isAgent) {
+      if (auth.isStaff) {
         window.location.href = adminUrl
       } else {
         const redirect = route.query.redirect || '/'
@@ -445,7 +445,7 @@ async function verifyOtpCode() {
     auth.setToken(data.token)
     auth.user = data.user
     ui.success(`Registration complete! Welcome, ${data.user.name}!`)
-    if (auth.isAgent) {
+    if (auth.isStaff) {
       window.location.href = adminUrl
     } else {
       const redirect = route.query.redirect || '/'

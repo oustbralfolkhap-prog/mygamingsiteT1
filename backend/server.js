@@ -220,6 +220,34 @@ mongoose.connect(process.env.MONGODB_URI, {
       console.error('❌ Failed to run GameAccount password encryption migration:', e);
     }
 
+    // One-time migration: the old 4-tier role system (user/agent/admin/
+    // superadmin) is replaced by a 3-tier one (user/staff/superadmin) plus a
+    // granular `permissions` array on staff accounts — see
+    // config/permissions.js. Existing 'agent'/'admin' accounts are converted
+    // to 'staff' with a reasonable default permission set matching their old
+    // access; a superadmin can adjust exactly who gets what from the new
+    // Staff Management screen afterward. staffManagement itself is
+    // deliberately left off both defaults (safer default; only a superadmin
+    // grants that going forward). Safe to run on every startup — it only
+    // touches documents still on the old role values.
+    try {
+      const User = require('./models/User');
+      const agentResult = await User.updateMany(
+        { role: 'agent' },
+        { $set: { role: 'staff', permissions: ['dashboard', 'players', 'chat'] } }
+      );
+      const adminResult = await User.updateMany(
+        { role: 'admin' },
+        { $set: { role: 'staff', permissions: ['dashboard', 'players', 'deleteUsers', 'chat', 'payments', 'withdrawals', 'gameCredentials', 'spinPrizes', 'auditLogs'] } }
+      );
+      const migratedCount = (agentResult.modifiedCount || 0) + (adminResult.modifiedCount || 0);
+      if (migratedCount > 0) {
+        console.log(`👥 Migrated ${migratedCount} staff account(s) from the old role system to the new permission system.`);
+      }
+    } catch (e) {
+      console.error('❌ Failed to run staff role/permission migration:', e);
+    }
+
     try {
       await supportRoutes.seedCaseNumberCounter();
     } catch (e) {

@@ -82,7 +82,7 @@ function initSocket(server) {
         const thread = await ChatThread.findById(threadId).select('userId').lean();
         if (!thread) return;
         const isOwner = thread.userId.toString() === socket.user._id.toString();
-        const isStaff = ['agent', 'admin', 'superadmin'].includes(socket.user.role);
+        const isStaff = socket.user.role === 'superadmin' || (socket.user.role === 'staff' && (socket.user.permissions || []).includes('chat'));
         if (!isOwner && !isStaff) {
           console.warn(`[SOCKET WARN] User ${socket.user.email} tried to join thread ${threadId} they don't own`);
           return;
@@ -103,7 +103,7 @@ function initSocket(server) {
 
     // Handle joining the admin dashboard global lobby
     socket.on('join_admin_lobby', () => {
-      const isStaff = ['agent', 'admin', 'superadmin'].includes(socket.user.role);
+      const isStaff = socket.user.role === 'superadmin' || (socket.user.role === 'staff' && (socket.user.permissions || []).includes('chat'));
       if (isStaff) {
         socket.join('admin_lobby');
         debugLog(`[SOCKET ROOM] Staff ${socket.user.email} joined admin_lobby`);

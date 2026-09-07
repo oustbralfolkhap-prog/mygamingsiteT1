@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { PERMISSION_KEYS } = require('../config/permissions');
 
 const userSchema = new mongoose.Schema({
   googleId: { type: String, sparse: true },
@@ -18,7 +19,11 @@ const userSchema = new mongoose.Schema({
   tokenVersion: { type: Number, default: 0 }, // bumped on password change/logout so previously-issued JWTs stop being accepted
   avatar: { type: String, default: '' },
   authProvider: { type: String, enum: ['google', 'email'], default: 'google' },
-  role: { type: String, enum: ['user', 'agent', 'admin', 'superadmin'], default: 'user' },
+  // 'staff' covers every admin-panel account that isn't the superadmin --
+  // their actual access is entirely defined by `permissions` below, not by
+  // this field. superadmin always has every permission implicitly.
+  role: { type: String, enum: ['user', 'staff', 'superadmin'], default: 'user' },
+  permissions: { type: [{ type: String, enum: PERMISSION_KEYS }], default: [] },
   status: { type: String, enum: ['active', 'suspended', 'banned'], default: 'active' },
   isNewUser: { type: Boolean, default: true },
 

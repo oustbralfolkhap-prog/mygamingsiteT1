@@ -17,7 +17,7 @@ const protect = async (req, res, next) => {
     // plainPassword is intentionally excluded here — it's only ever meant to be
     // visible on the admin staff-list screen (GET /admin/users), and every
     // other route that touches req.user should never carry it at all.
-    req.user = await User.findById(decoded.id).select('_id name email role status avatar isEmailVerified vipTier totalWagered username firstName lastName age gender authProvider vipPoints depositBalance freeplayBalance dailySpinsUsed dailySpinsTotal spinStreak lastSpinDate lastSpinReset isNewUser createdAt tokenVersion');
+    req.user = await User.findById(decoded.id).select('_id name email role permissions status avatar isEmailVerified vipTier totalWagered username firstName lastName age gender authProvider vipPoints depositBalance freeplayBalance dailySpinsUsed dailySpinsTotal spinStreak lastSpinDate lastSpinReset isNewUser createdAt tokenVersion');
 
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'User not found' });
@@ -48,6 +48,24 @@ const requireRole = (...roles) => {
   };
 };
 
+// Granular access check: superadmin always passes (implicit full access,
+// never gated by the permissions array); a 'staff' account passes only if
+// they hold at least one of the listed permission keys. See
+// config/permissions.js for the full catalog.
+const requirePermission = (...permissionKeys) => {
+  return (req, res, next) => {
+    if (req.user.role === 'superadmin') return next();
+    const held = req.user.permissions || [];
+    if (req.user.role === 'staff' && permissionKeys.some(p => held.includes(p))) {
+      return next();
+    }
+    return res.status(403).json({
+      success: false,
+      message: `You don't have permission to access this. Required: ${permissionKeys.join(' or ')}.`
+    });
+  };
+};
+
 const optionalAuth = async (req, res, next) => {
   let token;
 
@@ -65,4 +83,4 @@ const optionalAuth = async (req, res, next) => {
   next();
 };
 
-module.exports = { protect, requireRole, optionalAuth };
+module.exports = { protect, requireRole, requirePermission, optionalAuth };

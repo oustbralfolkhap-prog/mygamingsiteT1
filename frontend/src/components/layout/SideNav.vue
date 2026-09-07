@@ -34,7 +34,7 @@
       </router-link>
 
       <!-- Admin Portal External Link -->
-      <a v-if="auth.isAgent" :href="adminUrl" target="_blank"
+      <a v-if="auth.isStaff" :href="adminUrl" target="_blank"
         @click="ui.closeSidebar()"
         class="sidebar-item border border-dashed border-primary/30 text-primary hover:bg-primary/5 mt-md">
         <span class="material-symbols-outlined text-xl text-primary">admin_panel_settings</span>
