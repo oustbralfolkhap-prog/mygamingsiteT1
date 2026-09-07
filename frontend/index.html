@@ -14,7 +14,15 @@
        (VITE_ROBOTS_INDEXABLE / VITE_SITE_URL) -- these are just the
        pre-hydration defaults so crawlers that don't run JS still see something sane. -->
   <meta name="robots" content="%VITE_ROBOTS_INDEXABLE%" />
-  <link rel="canonical" href="%VITE_SITE_URL%/" />
+  <!-- Vite treats link[href] as an asset URL and calls decodeURI() on it during
+       the build's HTML asset-resolution pass -- BEFORE %VITE_X% substitution
+       happens for any deployment missing that env var, which crashes the whole
+       build ("URI malformed") since the literal "%VITE_SITE_URL%" text isn't
+       valid percent-encoding. meta[content] and <script> bodies aren't in
+       Vite's asset-attrs list, so they don't have this problem -- only
+       link[href] does. Kept static (not a %VITE_X% placeholder) for that
+       reason; router/index.js overwrites this correctly at runtime anyway. -->
+  <link rel="canonical" href="https://casinozehub.com/" />
   <meta name="author" content="Uptown Slots" />
   <meta name="theme-color" content="#1e1a11" />
 
