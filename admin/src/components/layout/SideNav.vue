@@ -71,6 +71,7 @@ const adminItems = [
   { to: '/support',     icon: 'headset_mic',          label: 'Live Chat'   },
   { to: '/spin-prizes', icon: 'casino',               label: 'Spin Prizes' },
   { to: '/branding',    icon: 'palette',              label: 'Branding', superAdminOnly: true },
+  { to: '/email-templates', icon: 'mail',             label: 'Email Templates', superAdminOnly: true },
 ]
 
 const visibleAdminItems = computed(() =>

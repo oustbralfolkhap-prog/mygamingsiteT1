@@ -165,6 +165,15 @@ const settingsSchema = new mongoose.Schema({
   faviconUrl: { type: String, default: '' },
   metaDescription: { type: String, default: 'Play premium slots, skill fish tables, and enjoy instant payouts.', trim: true },
   supportEmail: { type: String, default: '', trim: true, lowercase: true },
+  // Empty string on any of these means "use the built-in default template"
+  // (see config/mail.js's DEFAULT_* constants) -- a superadmin only needs to
+  // set these once they've actually customized a template.
+  emailTemplates: {
+    otpSubject: { type: String, default: '' },
+    otpHtml: { type: String, default: '' },
+    welcomeSubject: { type: String, default: '' },
+    welcomeHtml: { type: String, default: '' }
+  },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });
 
