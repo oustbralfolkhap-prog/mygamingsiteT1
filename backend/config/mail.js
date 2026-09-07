@@ -1,20 +1,13 @@
 const axios = require('axios');
 require('dotenv').config();
 
-// Lets the same codebase serve multiple branded domains (each backend
-// deployment sets its own BRAND_NAME/BRAND_TAGLINE/FRONTEND_URL) without
-// hardcoding one brand's identity into the email templates.
-const BRAND_NAME = process.env.BRAND_NAME || 'Uptown Slots';
-const BRAND_TAGLINE = process.env.BRAND_TAGLINE || 'Elite Nightlife Gaming';
-const DASHBOARD_URL = `${(process.env.FRONTEND_URL || 'https://uptownslots.com').split(',')[0].trim()}/dashboard`;
-
 async function sendMailUsingHttpApi(mailOptions) {
   if (!process.env.SMTP_PASS) {
     console.log(`ℹ️ [MAIL SERVICE] SMTP_PASS not set. Skipping real email delivery.`);
     return;
   }
 
-  const fromAddress = mailOptions.from || process.env.SMTP_FROM || `"${BRAND_NAME} VIP Lounge" <no-reply@uptownslots.com>`;
+  const fromAddress = process.env.SMTP_FROM || '"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>';
 
   try {
     const response = await axios.post('https://api.resend.com/emails', {
@@ -52,13 +45,13 @@ async function sendOtpEmail(email, otp) {
 
   try {
     const mailOptions = {
-      from: process.env.SMTP_FROM || `"${BRAND_NAME} VIP Lounge" <no-reply@uptownslots.com>`,
+      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>`,
       to: email,
-      subject: `👑 Verify Your ${BRAND_NAME} VIP Account — Code: ${otp}`,
+      subject: `👑 Verify Your Uptown Slots VIP Account — Code: ${otp}`,
       html: `
         <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 28px; border-radius: 16px; border: 1px solid #ffd700; max-width: 500px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
-          <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">${BRAND_NAME.toUpperCase()}</h2>
-          <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">${BRAND_TAGLINE}</p>
+          <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">UPTOWN SLOTS</h2>
+          <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Elite Nightlife Gaming</p>
           <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
             <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Welcome to the elite inner circle, VIP.</p>
             <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Please use the secure One-Time Password (OTP) below to verify your email and activate your account:</p>
@@ -68,7 +61,7 @@ async function sendOtpEmail(email, otp) {
             <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes. If you did not request this, you can safely ignore this email.</p>
           </div>
           <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
-            <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · ${BRAND_NAME} VIP Lounge</p>
+            <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Uptown Slots VIP Lounge</p>
           </div>
         </div>
       `
@@ -89,15 +82,15 @@ async function sendWelcomeEmail(email, name) {
 
   try {
     const mailOptions = {
-      from: process.env.SMTP_FROM || `"${BRAND_NAME} VIP Lounge" <no-reply@uptownslots.com>`,
+      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>`,
       to: email,
-      subject: `👑 Welcome to ${BRAND_NAME} VIP — Your Elite Access is Ready!`,
+      subject: `👑 Welcome to Uptown Slots VIP — Your Elite Access is Ready!`,
       html: `
         <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 32px 20px; border-radius: 16px; border: 1px solid #ffd700; max-width: 550px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
           <!-- Header -->
           <div style="text-align: center; padding-bottom: 20px; border-bottom: 1px solid rgba(255, 215, 0, 0.2);">
-            <h1 style="color: #ffd700; font-size: 32px; font-weight: 800; margin: 0; letter-spacing: 2px;">${BRAND_NAME.toUpperCase()}</h1>
-            <p style="text-transform: uppercase; font-size: 10px; letter-spacing: 4px; color: #a49fc6; margin: 5px 0 0 0;">${BRAND_TAGLINE}</p>
+            <h1 style="color: #ffd700; font-size: 32px; font-weight: 800; margin: 0; letter-spacing: 2px;">UPTOWN SLOTS</h1>
+            <p style="text-transform: uppercase; font-size: 10px; letter-spacing: 4px; color: #a49fc6; margin: 5px 0 0 0;">Elite Nightlife Gaming</p>
           </div>
 
           <!-- Body Content -->
@@ -157,14 +150,14 @@ async function sendWelcomeEmail(email, name) {
 
             <!-- Action Button -->
             <div style="text-align: center; margin-top: 32px;">
-              <a href="${DASHBOARD_URL}" target="_blank" style="background: linear-gradient(180deg, #d4af37 0%, #b8860b 100%); color: #3c2f00; font-size: 15px; font-weight: 800; text-decoration: none; padding: 14px 36px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3); text-transform: uppercase; letter-spacing: 1px;">Access Player Dashboard</a>
+              <a href="https://www.uptownslots.com/dashboard" target="_blank" style="background: linear-gradient(180deg, #d4af37 0%, #b8860b 100%); color: #3c2f00; font-size: 15px; font-weight: 800; text-decoration: none; padding: 14px 36px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3); text-transform: uppercase; letter-spacing: 1px;">Access Player Dashboard</a>
             </div>
           </div>
 
           <!-- Footer -->
           <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
-            <p style="font-size: 10px; color: #a49fc6; margin: 0 0 5px 0;">👑 Play Responsibly · ${BRAND_NAME} VIP Lounge</p>
-            <p style="font-size: 9px; color: #696582; margin: 0;">You received this email because you signed up on ${new URL(DASHBOARD_URL).host}</p>
+            <p style="font-size: 10px; color: #a49fc6; margin: 0 0 5px 0;">👑 Play Responsibly · Uptown Slots VIP Lounge</p>
+            <p style="font-size: 9px; color: #696582; margin: 0;">You received this email because you signed up on uptownslots.com</p>
           </div>
         </div>
       `
