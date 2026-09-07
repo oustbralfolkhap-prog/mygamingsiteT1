@@ -57,8 +57,8 @@ onMounted(async () => {
       statusMessage.value = 'Contacting central security gateway...'
       await auth.fetchMe()
 
-      // Validate staff authorization role (agent, admin, or superadmin)
-      if (auth.isAgent) {
+      // Validate staff authorization role (staff or superadmin)
+      if (auth.isStaff) {
         statusMessage.value = 'Access Granted. Generating session keys...'
         setTimeout(() => {
           router.push('/')
