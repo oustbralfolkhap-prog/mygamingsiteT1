@@ -60,12 +60,6 @@ const routes = [
     meta: { requiresAuth: true, requiresAdmin: true }
   },
   {
-    path: '/branding',
-    name: 'Branding',
-    component: () => import('@/views/BrandingView.vue'),
-    meta: { requiresAuth: true, requiresSuperAdmin: true }
-  },
-  {
     path: '/login',
     name: 'Login',
     component: () => import('@/views/LoginView.vue'),
@@ -111,13 +105,6 @@ router.beforeEach(async (to, from, next) => {
   }
 
   // Staff Authorization checks
-  if (to.meta.requiresSuperAdmin && !auth.isSuperAdmin) {
-    nextTick(() => {
-      const ui = useUiStore(pinia)
-      ui.warning('Access Denied: Superadmin permissions required.')
-    })
-    return next({ name: 'AdminDashboard' })
-  }
   if (to.meta.requiresAdmin && !auth.isAdmin) {
     nextTick(() => {
       const ui = useUiStore(pinia)

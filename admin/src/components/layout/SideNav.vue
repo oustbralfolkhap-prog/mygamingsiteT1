@@ -27,7 +27,7 @@
 
     <!-- Nav Items -->
     <nav class="flex-1 flex flex-col gap-1">
-      <router-link v-for="item in visibleAdminItems" :key="item.to" :to="item.to"
+      <router-link v-for="item in adminItems" :key="item.to" :to="item.to"
         @click="ui.closeSidebar()"
         :class="isActive(item.to) ? 'sidebar-item-active' : 'sidebar-item'">
         <span class="material-symbols-outlined text-xl">{{ item.icon }}</span>
@@ -44,7 +44,6 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
@@ -70,12 +69,7 @@ const adminItems = [
   { to: '/withdrawals', icon: 'account_balance_wallet', label: 'Withdrawals' },
   { to: '/support',     icon: 'headset_mic',          label: 'Live Chat'   },
   { to: '/spin-prizes', icon: 'casino',               label: 'Spin Prizes' },
-  { to: '/branding',    icon: 'palette',              label: 'Branding', superAdminOnly: true },
 ]
-
-const visibleAdminItems = computed(() =>
-  adminItems.filter(item => !item.superAdminOnly || auth.isSuperAdmin)
-)
 
 async function handleLogout() {
   ui.closeSidebar()

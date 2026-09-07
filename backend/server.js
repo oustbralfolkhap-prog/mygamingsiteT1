@@ -31,7 +31,6 @@ const adminRoutes = require('./routes/admin');
 const supportRoutes = require('./routes/support');
 const paymentRoutes = require('./routes/payments');
 const withdrawalRoutes = require('./routes/withdrawals');
-const settingsRoutes = require('./routes/settings');
 
 // Import passport config
 require('./config/passport');
@@ -246,7 +245,6 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/withdrawals', withdrawalRoutes);
-app.use('/api/settings', settingsRoutes);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {

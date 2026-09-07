@@ -150,24 +150,6 @@ const counterSchema = new mongoose.Schema({
   seq: { type: Number, default: 0 }
 });
 
-// ─── Settings (Site Branding) ──────────────────────────────────────────────────
-// A single deployment-wide document (one per database, i.e. one per self-hosted
-// customer) holding the site's brand identity -- name, logo, and default meta
-// description shown to visitors, plus the sender name used on outgoing emails.
-// Editable through the admin panel (routes/settings.js) with no code change or
-// redeploy required, which is the whole point: the exact same codebase can be
-// handed to every customer, and only what's stored in *their* database makes
-// their deployment look like theirs.
-const settingsSchema = new mongoose.Schema({
-  siteName: { type: String, default: 'Uptown Slots', trim: true },
-  tagline: { type: String, default: 'Elite Nightlife Gaming', trim: true },
-  logoUrl: { type: String, default: '' },
-  faviconUrl: { type: String, default: '' },
-  metaDescription: { type: String, default: 'Play premium slots, skill fish tables, and enjoy instant payouts.', trim: true },
-  supportEmail: { type: String, default: '', trim: true, lowercase: true },
-  updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
-}, { timestamps: true });
-
 // ─── Indexes ──────────────────────────────────────────────────────────────────
 spinRewardSchema.index({ userId: 1, spinDate: -1 });
 scoreTransactionSchema.index({ userId: 1, createdAt: -1 });
@@ -193,6 +175,5 @@ module.exports = {
   WheelSegment: mongoose.model('WheelSegment', wheelSegmentSchema),
   PayoutMethod: mongoose.model('PayoutMethod', payoutMethodSchema),
   WithdrawalRequest: mongoose.model('WithdrawalRequest', withdrawalRequestSchema),
-  Counter: mongoose.model('Counter', counterSchema),
-  Settings: mongoose.model('Settings', settingsSchema)
+  Counter: mongoose.model('Counter', counterSchema)
 };
