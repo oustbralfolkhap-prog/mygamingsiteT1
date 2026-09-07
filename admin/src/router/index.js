@@ -66,12 +66,6 @@ const routes = [
     meta: { requiresAuth: true, requiresSuperAdmin: true }
   },
   {
-    path: '/email-templates',
-    name: 'EmailTemplates',
-    component: () => import('@/views/EmailTemplatesView.vue'),
-    meta: { requiresAuth: true, requiresSuperAdmin: true }
-  },
-  {
     path: '/login',
     name: 'Login',
     component: () => import('@/views/LoginView.vue'),
