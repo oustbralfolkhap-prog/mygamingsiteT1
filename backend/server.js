@@ -5,6 +5,7 @@ const compression = require('compression');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const session = require('express-session');
+const { MongoStore } = require('connect-mongo');
 const passport = require('passport');
 require('dotenv').config();
 
@@ -88,14 +89,23 @@ app.use(helmet());
 app.use(compression());
 app.use(generalLimiter);
 
-// Session middleware scoped to Google OAuth routes only
+// Session middleware scoped to Google OAuth routes only. Backed by MongoDB
+// (not the default in-memory store) since MemoryStore leaks over time and
+// can't be shared across multiple server instances — a user could otherwise
+// lose their in-progress OAuth handshake if Railway routes them to a
+// different instance mid-flow.
 const sessionMiddleware = session({
+  store: MongoStore.create({
+    mongoUrl: process.env.MONGODB_URI,
+    collectionName: 'sessions',
+    ttl: 60 * 60 // 1 hour — sessions here only need to survive the brief Google OAuth redirect round-trip
+  }),
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: {
     secure: process.env.NODE_ENV === 'production',
-    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    maxAge: 60 * 60 * 1000 // 1 hour
   }
 });
 
