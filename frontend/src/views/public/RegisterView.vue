@@ -44,12 +44,16 @@
           <!-- Feature Grid -->
           <div class="grid grid-cols-2 gap-sm animate-fade-in">
             <div class="bg-surface-container-low/30 p-sm rounded-lg border border-outline-variant/20 flex flex-col items-center text-center">
-              <span class="material-symbols-outlined text-primary mb-xs" style="font-variation-settings:'FILL' 1">redeem</span>
-              <span class="text-[10px] font-bold text-primary uppercase tracking-wider">50 FREE SPINS</span>
+              <div class="w-8 h-8 rounded-full bg-primary/15 flex items-center justify-center mb-xs">
+                <span class="material-symbols-outlined text-primary text-lg" style="font-variation-settings:'FILL' 1">redeem</span>
+              </div>
+              <span class="text-[10px] font-bold text-primary uppercase tracking-wider">FREE SPINS</span>
               <p class="text-[10px] text-on-surface-variant mt-xs">On registration</p>
             </div>
             <div class="bg-surface-container-low/30 p-sm rounded-lg border border-outline-variant/20 flex flex-col items-center text-center">
-              <span class="material-symbols-outlined text-secondary mb-xs" style="font-variation-settings:'FILL' 1">leaderboard</span>
+              <div class="w-8 h-8 rounded-full bg-secondary/15 flex items-center justify-center mb-xs">
+                <span class="material-symbols-outlined text-secondary text-lg" style="font-variation-settings:'FILL' 1">leaderboard</span>
+              </div>
               <span class="text-[10px] font-bold text-secondary uppercase tracking-wider">GLOBAL STATS</span>
               <p class="text-[10px] text-on-surface-variant mt-xs">Track every win</p>
             </div>
@@ -92,18 +96,23 @@
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
                 <span class="material-symbols-outlined text-primary text-3xl">mark_email_unread</span>
               </div>
-              <h2 class="font-display font-bold text-xl text-on-surface">Verify Your Account</h2>
+              <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
+                <span class="material-symbols-outlined text-sm">shield</span> Two-Factor Auth
+              </span>
+              <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Security Verification</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
-                We sent a secure One-Time Verification Code (OTP) to:
-                <br /><strong class="text-primary font-mono">{{ emailInput }}</strong>
+                We sent a 6-digit verification code to
+                <br />
+                <span class="inline-flex items-center gap-xs mt-1 bg-[#1b152a] border border-outline-variant/30 rounded-full px-md py-1">
+                  <strong class="text-primary font-mono">{{ emailInput }}</strong>
+                </span>
               </p>
 
               <!-- OTP 6-Digit input -->
-              <div class="relative max-w-xs mx-auto pt-sm">
-                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">pin</span>
-                <input v-model="otpInput" type="text" maxlength="6" placeholder="6-Digit Verification Code"
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
-                <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center justify-center gap-xs">
+              <div class="pt-sm">
+                <p class="text-[10px] text-on-surface-variant uppercase tracking-widest font-bold mb-sm">Enter 6-Digit Verification Code</p>
+                <OtpInput v-model="otpInput" />
+                <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-2 animate-fade-in flex items-center justify-center gap-xs">
                   <span>⚠️ {{ formErrors.otp }}</span>
                 </p>
               </div>
@@ -113,6 +122,7 @@
                 class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
                 <span>{{ loading ? 'Verifying OTP...' : 'Activate My Account' }}</span>
+                <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
 
               <!-- Resend code drawer -->
@@ -141,7 +151,7 @@
               <!-- First & Last Name Grid -->
               <div class="grid grid-cols-2 gap-md">
                 <div class="relative">
-                  <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">badge</span>
+                  <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">person</span>
                   <input v-model="firstNameInput" type="text" placeholder="First Name" required
                     class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                   <p v-if="formErrors.firstName" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
@@ -149,7 +159,7 @@
                   </p>
                 </div>
                 <div class="relative">
-                  <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">badge</span>
+                  <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">person</span>
                   <input v-model="lastNameInput" type="text" placeholder="Last Name" required
                     class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                   <p v-if="formErrors.lastName" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
@@ -161,7 +171,7 @@
               <!-- Age & Gender Grid -->
               <div class="grid grid-cols-2 gap-md">
                 <div class="relative">
-                  <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">cake</span>
+                  <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">calendar_today</span>
                   <input v-model.number="ageInput" type="number" min="18" max="99" placeholder="Age" required
                     class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                   <p v-if="formErrors.age" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
@@ -185,7 +195,7 @@
 
               <!-- Username Input -->
               <div class="relative">
-                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">person</span>
+                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">alternate_email</span>
                 <input v-model="usernameInput" type="text" placeholder="Username" required
                   class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                 <p v-if="formErrors.username" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
@@ -231,13 +241,18 @@
                 </p>
               </div>
 
-
+              <!-- Terms / Age Confirmation -->
+              <label class="flex items-start gap-sm text-[10px] text-on-surface-variant leading-relaxed cursor-pointer">
+                <input v-model="termsAccepted" type="checkbox" class="mt-0.5 w-4 h-4 flex-shrink-0 accent-primary cursor-pointer" />
+                <span>I confirm I am 18+ and agree to the Terms of Service.</span>
+              </label>
 
               <!-- Submit Register -->
               <button type="submit" :disabled="loading || (passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput)"
                 class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
-                <span>{{ loading ? 'Creating Account...' : 'Sign Up with Email' }}</span>
+                <span>{{ loading ? 'Creating Account...' : 'Claim Spins & Create Account' }}</span>
+                <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
             </div>
           </form>
@@ -251,12 +266,24 @@
           </div>
 
           <p class="text-center text-[10px] text-on-surface-variant">
-            By continuing, you agree to our Terms of Service.
+            By continuing, you confirm you are 18+ and agree to our Terms of Service.
             <br/><span class="font-bold text-secondary uppercase tracking-wider">Play Responsibly.</span>
           </p>
         </div>
         <!-- Gold accent bar -->
         <div class="h-1 gold-gradient w-full opacity-50"></div>
+      </div>
+
+      <!-- Trust badges -- only claims we can actually back (real TLS
+           encryption); no fabricated player counts. -->
+      <div class="flex items-center justify-center gap-md mt-lg text-[10px] text-on-surface-variant">
+        <span class="flex items-center gap-xs">
+          <span class="material-symbols-outlined text-sm text-primary">verified_user</span> 256-Bit SSL Encrypted
+        </span>
+        <span class="w-1 h-1 rounded-full bg-on-surface-variant/40"></span>
+        <span class="flex items-center gap-xs">
+          <span class="material-symbols-outlined text-sm text-primary">shield</span> Play Responsibly
+        </span>
       </div>
     </main>
   </div>
@@ -269,6 +296,7 @@ import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
+import OtpInput from '@/components/ui/OtpInput.vue'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -292,7 +320,6 @@ const auth          = useAuthStore()
 const ui            = useUiStore()
 
 const loading       = ref(false)
-const termsAccepted = ref(true)
 const showPassword  = ref(false)
 
 // State management
@@ -308,6 +335,7 @@ const emailInput            = ref('')
 const passwordInput         = ref('')
 const confirmPasswordInput  = ref('')
 const otpInput              = ref('')
+const termsAccepted         = ref(false)
 
 const formErrors = ref({
   firstName: '',
@@ -404,6 +432,10 @@ async function registerEmail() {
   }
   if (passwordInput.value !== confirmPasswordInput.value) {
     formErrors.value.confirmPassword = 'Passwords do not match.'
+    hasErrors = true
+  }
+  if (!termsAccepted.value) {
+    formErrors.value.general = 'Please confirm you are 18+ and agree to the Terms of Service to continue.'
     hasErrors = true
   }
 

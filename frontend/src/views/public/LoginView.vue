@@ -78,18 +78,24 @@
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
                 <span class="material-symbols-outlined text-primary text-3xl">mark_email_unread</span>
               </div>
-              <h2 class="font-display font-bold text-xl text-on-surface">Verify Your Account</h2>
+              <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
+                <span class="material-symbols-outlined text-sm">shield</span> Two-Factor Auth
+              </span>
+              <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Security Verification</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
-                We sent a secure One-Time Verification Code (OTP) to:
-                <br /><strong class="text-primary font-mono">{{ emailInput }}</strong>
+                We sent a 6-digit verification code to
+                <br />
+                <span class="inline-flex items-center gap-xs mt-1 bg-[#1b152a] border border-outline-variant/30 rounded-full px-md py-1">
+                  <strong class="text-primary font-mono">{{ emailInput }}</strong>
+                  <button @click="viewMode = 'login'" type="button" class="text-[10px] text-secondary font-bold hover:underline cursor-pointer bg-transparent border-none p-0">Edit</button>
+                </span>
               </p>
 
               <!-- OTP 6-Digit input -->
-              <div class="relative max-w-xs mx-auto pt-sm">
-                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">pin</span>
-                <input v-model="otpInput" type="text" maxlength="6" placeholder="6-Digit Verification Code"
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
-                <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center justify-center gap-xs">
+              <div class="pt-sm">
+                <p class="text-[10px] text-on-surface-variant uppercase tracking-widest font-bold mb-sm">Enter 6-Digit Verification Code</p>
+                <OtpInput v-model="otpInput" />
+                <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-2 animate-fade-in flex items-center justify-center gap-xs">
                   <span>⚠️ {{ formErrors.otp }}</span>
                 </p>
               </div>
@@ -99,6 +105,7 @@
                 class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
                 <span>{{ loading ? 'Verifying OTP...' : 'Activate My Account' }}</span>
+                <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
 
               <!-- Resend code drawer -->
@@ -161,6 +168,7 @@
                 class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
                 <span>{{ loading ? 'Signing In...' : 'Sign In with Email' }}</span>
+                <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
             </div>
 
@@ -169,9 +177,12 @@
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
                 <span class="material-symbols-outlined text-primary text-3xl">lock_reset</span>
               </div>
-              <h2 class="font-display font-bold text-xl text-on-surface">Recover Password</h2>
+              <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
+                <span class="material-symbols-outlined text-sm">verified_user</span> VIP Security Access
+              </span>
+              <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Reset Password</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
-                Enter your registered email address below and we'll send you a 6-digit One-Time reset code.
+                Enter your registered email address and we'll dispatch a 6-digit reset code.
               </p>
 
               <!-- Email Input -->
@@ -188,7 +199,8 @@
               <button type="submit" :disabled="loading"
                 class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
-                <span>{{ loading ? 'Sending Reset Code...' : 'Send Password Reset Code' }}</span>
+                <span>{{ loading ? 'Sending Reset Code...' : 'Send Reset Code' }}</span>
+                <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
 
               <!-- Back to Login Link -->
@@ -205,18 +217,20 @@
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
                 <span class="material-symbols-outlined text-primary text-3xl">lock_open</span>
               </div>
-              <h2 class="font-display font-bold text-xl text-on-surface">Set New Password</h2>
+              <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
+                <span class="material-symbols-outlined text-sm">shield</span> Two-Factor Auth
+              </span>
+              <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Set New Password</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
-                We sent a 6-digit verification reset code to:<br />
+                We sent a 6-digit reset code to:<br />
                 <strong class="text-primary font-mono">{{ emailInput }}</strong>
               </p>
 
               <!-- OTP 6-Digit input -->
-              <div class="relative max-w-xs mx-auto pt-sm text-left">
-                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">pin</span>
-                <input v-model="otpInput" type="text" maxlength="6" placeholder="6-Digit Reset Code" required
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-center text-on-surface font-mono font-bold text-lg focus:border-secondary outline-none transition-all tracking-widest" />
-                <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center justify-center gap-xs">
+              <div class="pt-sm">
+                <p class="text-[10px] text-on-surface-variant uppercase tracking-widest font-bold mb-sm">Enter 6-Digit Reset Code</p>
+                <OtpInput v-model="otpInput" />
+                <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-2 animate-fade-in flex items-center justify-center gap-xs">
                   <span>⚠️ {{ formErrors.otp }}</span>
                 </p>
               </div>
@@ -258,6 +272,7 @@
                 class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
                 <span>{{ loading ? 'Updating Password...' : 'Save New Password' }}</span>
+                <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
 
               <!-- Resend code drawer -->
@@ -291,12 +306,24 @@
           </div>
 
           <p class="text-center text-[10px] text-on-surface-variant">
-            By continuing, you agree to our Terms of Service.
+            By continuing, you confirm you are 18+ and agree to our Terms of Service.
             <br/><span class="font-bold text-secondary uppercase tracking-wider">Play Responsibly.</span>
           </p>
         </div>
         <!-- Gold accent bar -->
         <div class="h-1 gold-gradient w-full opacity-50"></div>
+      </div>
+
+      <!-- Trust badges -- only claims we can actually back (real TLS
+           encryption); no fabricated player counts. -->
+      <div class="flex items-center justify-center gap-md mt-lg text-[10px] text-on-surface-variant">
+        <span class="flex items-center gap-xs">
+          <span class="material-symbols-outlined text-sm text-primary">verified_user</span> 256-Bit SSL Encrypted
+        </span>
+        <span class="w-1 h-1 rounded-full bg-on-surface-variant/40"></span>
+        <span class="flex items-center gap-xs">
+          <span class="material-symbols-outlined text-sm text-primary">shield</span> Play Responsibly
+        </span>
       </div>
     </main>
   </div>
@@ -309,6 +336,7 @@ import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
+import OtpInput from '@/components/ui/OtpInput.vue'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
