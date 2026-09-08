@@ -13,6 +13,18 @@
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: #16130b; }
   ::-webkit-scrollbar-thumb { background: #4d4635; border-radius: 10px; }
+
+  /* Hide the native up/down spinner on number inputs across every browser --
+     it clashes with our own input styling and isn't needed for short
+     numeric fields (amounts, probability weights, etc.). */
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
 }
 
 @layer components {

@@ -178,12 +178,17 @@ import TopNav    from '@/components/layout/TopNav.vue'
 import SideNav   from '@/components/layout/SideNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAuthStore } from '@/store/auth'
-import api from '@/composables/useApi'
+import { useGamesStore } from '@/store/games'
 
 const auth = useAuthStore()
+const gamesStore = useGamesStore()
 const selectedCategory = ref('all')
 
-onMounted(fetchGames)
+// Usually a no-op by the time this page mounts -- App.vue already kicked this
+// off at boot (see store/games.js) -- but calling it again here is free
+// (returns the cached/in-flight result) and keeps this page correct even if
+// someone lands here first via a direct link.
+onMounted(() => gamesStore.fetchGames())
 
 function formatBalance(val = 0) {
   return Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -226,18 +231,7 @@ const GAME_STYLE = {
 const DEFAULT_STYLE = { icon: 'sports_esports', color1: '#1a0a2e', color2: '#2d1144' }
 const CATEGORY_LABELS = { fish: 'Fish Games', slots: 'Slots', table: 'Table Games' }
 
-const rawGames = ref([])
-
-async function fetchGames() {
-  try {
-    const { data } = await api.get('/games')
-    rawGames.value = data.data
-  } catch (e) {
-    console.error('Failed to load games', e)
-  }
-}
-
-const gameLibrary = computed(() => rawGames.value.map(g => ({
+const gameLibrary = computed(() => gamesStore.games.map(g => ({
   ...g,
   ...(GAME_STYLE[g.id] || DEFAULT_STYLE)
 })))

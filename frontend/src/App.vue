@@ -13,6 +13,7 @@ import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { useGamesStore } from '@/store/games'
 import Snackbar from '@/components/ui/Snackbar.vue'
 import LoadingScreen from '@/components/ui/LoadingScreen.vue'
 
@@ -23,6 +24,11 @@ const ChatWidget = defineAsyncComponent(() => import('@/components/ui/ChatWidget
 const auth = useAuthStore()
 const route = useRoute()
 const ui = useUiStore()
+
+// Kick off the games catalog fetch as early as possible, regardless of which
+// page the visitor lands on first -- by the time they navigate to Home/Games/
+// a game detail page, it's usually already resolved (see store/games.js).
+useGamesStore().fetchGames()
 
 const isOnSupportPage = computed(() =>
   route.path.includes('/support') || route.path.includes('/admin/support')
