@@ -191,17 +191,15 @@ const spinData = ref({
 
 onMounted(async () => {
   if (!auth.isLoggedIn) {
-    // Seed default segments to draw the wheel for guest users
-    segments.value = [
-      { label: '$1 Free Play', value: 1, type: 'freeplay', color: '#2A203D' },
-      { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
-      { label: '$3 Free Play', value: 3, type: 'freeplay', color: '#D4AF37' },
-      { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
-      { label: '$5 Free Play', value: 5, type: 'freeplay', color: '#5D03CA' },
-      { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
-      { label: '$10 Mega Win', value: 10, type: 'freeplay', color: '#B8860B' },
-      { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' }
-    ]
+    // Show the real, admin-configured prize segments even before login --
+    // previously this was a hardcoded placeholder wheel that didn't match
+    // what a player would actually win once signed in.
+    try {
+      const { data } = await api.get('/spin/segments')
+      segments.value = data.data || []
+    } catch (e) {
+      console.error('Failed to load wheel segments', e)
+    }
     return
   }
 

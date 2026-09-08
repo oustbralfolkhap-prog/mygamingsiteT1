@@ -25,6 +25,20 @@ async function getActiveSegments() {
   return segments;
 }
 
+// ─── Get Active Wheel Segments (public) ────────────────────────────────────────
+// Unauthenticated on purpose: a visitor should see the site's real,
+// admin-configured prizes on the wheel before logging in, not a hardcoded
+// placeholder that doesn't match what they'd actually win.
+router.get('/segments', async (req, res) => {
+  try {
+    const segments = await getActiveSegments();
+    res.json({ success: true, data: segments });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
 // ─── Get Spin Eligibility & Catalog ──────────────────────────────────────────
 router.get('/eligibility', protect, async (req, res) => {
   try {
