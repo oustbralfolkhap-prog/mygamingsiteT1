@@ -6,10 +6,10 @@
         <p class="text-xs text-on-surface-variant mt-1">© 2024 Uptown Slots. Play Responsibly.</p>
       </div>
       <div class="flex flex-wrap justify-center gap-lg">
-        <a v-for="link in links" :key="link" href="#"
+        <router-link v-for="link in links" :key="link.label" :to="link.to"
           class="text-xs font-bold uppercase tracking-widest text-on-surface-variant hover:text-tertiary transition-colors hover:underline underline-offset-4">
-          {{ link }}
-        </a>
+          {{ link.label }}
+        </router-link>
       </div>
       <div class="flex gap-md">
         <span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-primary">language</span>
@@ -21,6 +21,9 @@
 </template>
 
 <script setup>
-const links = ['Terms of Service', 'Privacy Policy', 'Responsible Gaming', 'Contact Us']
+const links = [
+  { label: 'Terms of Service', to: '/terms' },
+  { label: 'Privacy Policy', to: '/privacy-policy' },
+]
 </script>
 

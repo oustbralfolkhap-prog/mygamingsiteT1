@@ -48,11 +48,29 @@ const routes = [
       description: 'Experience immersive multi-player battle modes, high multipliers, daily drops, and customizable play options.' 
     }
   },
-  { 
-    path: '/auth/callback', 
-    name: 'AuthCallback', 
+  {
+    path: '/auth/callback',
+    name: 'AuthCallback',
     component: () => import('@/views/public/AuthCallback.vue'),
     meta: { title: 'Entering the Lounge... | Uptown Slots' }
+  },
+  {
+    path: '/privacy-policy',
+    name: 'PrivacyPolicy',
+    component: () => import('@/views/public/PrivacyPolicyView.vue'),
+    meta: {
+      title: 'Privacy Policy — Uptown Slots',
+      description: 'Learn how Uptown Slots collects, uses, and protects your personal information.'
+    }
+  },
+  {
+    path: '/terms',
+    name: 'Terms',
+    component: () => import('@/views/public/TermsView.vue'),
+    meta: {
+      title: 'Terms & Conditions — Uptown Slots',
+      description: 'Read the terms and conditions governing your use of Uptown Slots.'
+    }
   },
 
   // ── Authenticated User ───────────────────────────────────────────────────────
