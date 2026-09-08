@@ -50,17 +50,45 @@
         DEPOSIT NOW
       </router-link>
 
-      <button v-if="auth.isLoggedIn" @click="handleLogout"
+      <button v-if="auth.isLoggedIn" @click="showLogoutConfirm = true"
         class="border border-outline-variant/30 text-on-surface-variant hover:text-error hover:bg-error/5 hover:border-error/30 font-bold py-sm rounded-xl text-center uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-xs">
         <span class="material-symbols-outlined text-sm font-bold">logout</span>
         <span>LOGOUT</span>
       </button>
     </div>
   </aside>
+
+  <!-- Logout Confirmation Popup -->
+  <Teleport to="body">
+    <Transition name="fade">
+      <div v-if="showLogoutConfirm" @click.self="showLogoutConfirm = false"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-md">
+        <div class="glass-gold w-full max-w-sm rounded-2xl overflow-hidden shadow-gold border border-primary/20 text-on-surface p-lg text-center space-y-lg">
+          <div class="w-14 h-14 mx-auto rounded-full bg-error/10 flex items-center justify-center">
+            <span class="material-symbols-outlined text-error text-3xl">logout</span>
+          </div>
+          <div class="space-y-xs">
+            <h3 class="font-display font-bold text-xl text-on-surface">Log Out?</h3>
+            <p class="text-sm text-on-surface-variant">Are you sure you want to log out of your account?</p>
+          </div>
+          <div class="flex gap-sm">
+            <button @click="showLogoutConfirm = false"
+              class="flex-1 border border-outline-variant/30 text-on-surface-variant hover:text-white hover:bg-white/5 font-bold py-sm rounded-xl uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer">
+              Cancel
+            </button>
+            <button @click="handleLogout"
+              class="flex-1 bg-error text-white font-bold py-sm rounded-xl uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer hover:brightness-110">
+              Log Out
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
@@ -71,7 +99,10 @@ const auth   = useAuthStore()
 const ui     = useUiStore()
 const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'
 
+const showLogoutConfirm = ref(false)
+
 async function handleLogout() {
+  showLogoutConfirm.value = false
   ui.closeSidebar()
   await auth.logout()
   router.push('/login')
@@ -91,4 +122,9 @@ function isActive(path) {
   return route.path.startsWith(path)
 }
 </script>
+
+<style scoped>
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+</style>
 

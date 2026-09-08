@@ -46,16 +46,6 @@
             DEPOSIT
           </router-link>
 
-          <!-- Notifications -->
-          <button class="relative p-1 cursor-pointer hidden sm:block">
-            <span class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors">notifications</span>
-          </button>
-
-          <!-- Logout Button -->
-          <button @click="handleLogout" class="relative p-1 cursor-pointer animate-fade-in hidden sm:block" title="Log Out">
-            <span class="material-symbols-outlined text-on-surface-variant hover:text-error transition-colors">logout</span>
-          </button>
-
           <!-- Avatar (Clickable to redirect to profile page) -->
           <router-link to="/profile" class="relative group cursor-pointer active:scale-95 transition-transform flex-shrink-0" title="Edit Profile">
             <img :src="auth.user?.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown'"
@@ -192,14 +182,13 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
 
 const auth = useAuthStore()
 const ui = useUiStore()
-const router = useRouter()
 const route = useRoute()
 
 const showProfileModal = ref(false)
@@ -271,11 +260,6 @@ function openProfileModal() {
   profileForm.value.confirmPassword = ''
   showSecurityFields.value = false
   showProfileModal.value = true
-}
-
-async function handleLogout() {
-  await auth.logout()
-  router.push('/login')
 }
 
 async function saveProfile() {
