@@ -1,10 +1,18 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const { protect } = require('../middleware/auth');
+const financialLimiter = require('../middleware/financialLimiter');
 const User = require('../models/User');
 const { ScoreTransaction, AuditLog } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
+
+// Freeplay -> Deposit conversion rule: a $10 minimum freeplay stake converts
+// at a flat 10% rate (so $10 freeplay becomes $1 real/withdrawable deposit
+// balance). Kept as named constants (rather than inline magic numbers) so the
+// rule reads clearly at both call sites below and is easy to tune later.
+const FREEPLAY_CONVERSION_MIN = 10;
+const FREEPLAY_CONVERSION_RATE = 0.10;
 
 router.get('/profile', protect, async (req, res) => {
   try {
@@ -110,6 +118,55 @@ router.patch('/profile', protect, async (req, res) => {
 
     res.json(responseBody);
 
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// Converts a chunk of the caller's freeplay balance into real, withdrawable
+// deposit balance. Requires at least $10 freeplay to convert and pays out at
+// a flat 10% rate (e.g. converting $10 freeplay credits $1 deposit).
+router.post('/convert-freeplay', protect, financialLimiter, async (req, res) => {
+  try {
+    const amount = Number(req.body.amount);
+    if (!Number.isFinite(amount) || amount < FREEPLAY_CONVERSION_MIN) {
+      return res.status(400).json({
+        success: false,
+        message: `You need at least $${FREEPLAY_CONVERSION_MIN.toFixed(2)} freeplay balance to convert.`
+      });
+    }
+
+    const creditAmount = Number((amount * FREEPLAY_CONVERSION_RATE).toFixed(2));
+
+    // Atomically check-and-deduct so two concurrent conversion requests can't
+    // both pass a balance check read earlier and double-spend the same funds.
+    const debited = await User.findOneAndUpdate(
+      { _id: req.user._id, freeplayBalance: { $gte: amount } },
+      { $inc: { freeplayBalance: -amount, depositBalance: creditAmount } },
+      { new: true }
+    );
+    if (!debited) {
+      return res.status(400).json({ success: false, message: 'Insufficient freeplay balance for that amount.' });
+    }
+
+    await ScoreTransaction.create({
+      userId: req.user._id,
+      amount: creditAmount,
+      type: 'bonus',
+      notes: `Converted $${amount.toFixed(2)} freeplay to $${creditAmount.toFixed(2)} deposit balance (10% rate).`,
+      status: 'completed'
+    });
+
+    res.json({
+      success: true,
+      data: {
+        convertedAmount: amount,
+        creditedAmount: creditAmount,
+        depositBalance: debited.depositBalance,
+        freeplayBalance: debited.freeplayBalance
+      }
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

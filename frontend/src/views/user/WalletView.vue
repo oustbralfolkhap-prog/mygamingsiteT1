@@ -6,7 +6,7 @@
     </div>
 
     <!-- Balance Row -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-lg mb-xl">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-lg mb-xl">
       <div class="glass rounded-2xl p-lg relative overflow-hidden">
         <div class="absolute -right-8 -top-8 w-32 h-32 bg-primary/10 rounded-full blur-2xl"></div>
         <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-xs">Deposit Balance</p>
@@ -18,14 +18,43 @@
         <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-xs">Freeplay Balance</p>
         <h3 class="font-display font-bold text-4xl text-secondary">${{ fmtMoney(auth.user?.freeplayBalance) }}</h3>
         <p class="text-xs text-on-surface-variant mt-1">From spins & bonuses</p>
-      </div>
-      <div class="glass rounded-2xl p-lg relative overflow-hidden">
-        <div class="absolute -right-8 -top-8 w-32 h-32 bg-tertiary/10 rounded-full blur-2xl"></div>
-        <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-xs">Total Balance</p>
-        <h3 class="font-display font-bold text-4xl text-tertiary">
-          ${{ fmtMoney((auth.user?.depositBalance || 0) + (auth.user?.freeplayBalance || 0)) }}
-        </h3>
-        <p class="text-xs text-on-surface-variant mt-1">Combined</p>
+
+        <!-- Convert to Deposit -->
+        <div class="mt-md pt-md border-t border-outline-variant/20">
+          <button v-if="!showConvertForm" @click="openConvertForm"
+            :disabled="(auth.user?.freeplayBalance || 0) < 10"
+            class="w-full btn-secondary text-xs py-sm rounded-xl font-bold uppercase tracking-wider flex items-center justify-center gap-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+            <span class="material-symbols-outlined text-sm">currency_exchange</span>
+            Convert to Deposit
+          </button>
+          <p v-if="!showConvertForm && (auth.user?.freeplayBalance || 0) < 10" class="text-[10px] text-on-surface-variant mt-1.5 text-center">
+            Minimum $10 freeplay balance required to convert.
+          </p>
+
+          <div v-else class="space-y-sm animate-fade-in">
+            <label class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant block">Amount to Convert (min $10)</label>
+            <div class="relative">
+              <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold text-sm">$</span>
+              <input v-model="convertAmount" type="number" min="10" :max="auth.user?.freeplayBalance"
+                class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl py-sm pl-8 pr-3 text-sm text-on-surface focus:border-secondary outline-none font-bold" />
+            </div>
+            <p class="text-[10px] text-on-surface-variant">
+              You'll receive <span class="text-secondary font-bold">${{ fmtMoney(convertPreview) }}</span> deposit balance (10% rate).
+            </p>
+            <p v-if="convertError" class="text-[10px] text-error font-semibold">{{ convertError }}</p>
+            <div class="flex gap-xs">
+              <button @click="submitConvert" :disabled="convertingFreeplay"
+                class="flex-1 btn-primary text-xs py-sm rounded-xl font-bold uppercase tracking-wider flex items-center justify-center gap-xs cursor-pointer disabled:opacity-50">
+                <LoadingSpinner v-if="convertingFreeplay" size="sm" color="#ffffff" />
+                <span>{{ convertingFreeplay ? 'Converting...' : 'Confirm' }}</span>
+              </button>
+              <button @click="closeConvertForm" :disabled="convertingFreeplay"
+                class="px-md btn-secondary text-xs py-sm rounded-xl font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -458,6 +487,17 @@ const withdrawQrInput    = ref(null)
 const submittingWithdraw = ref(false)
 const withdrawalRequests = ref([])
 
+// Freeplay -> Deposit conversion
+const showConvertForm    = ref(false)
+const convertAmount      = ref('')
+const convertingFreeplay = ref(false)
+const convertError       = ref('')
+
+const convertPreview = computed(() => {
+  const amt = Number(convertAmount.value)
+  return Number.isFinite(amt) && amt > 0 ? amt * 0.10 : 0
+})
+
 const filteredAccounts = computed(() => {
   return receivingAccounts.value.filter(acc => acc.type === depositMethod.value)
 })
@@ -729,6 +769,47 @@ async function submitWithdrawal() {
     ui.error(e.response?.data?.message || 'Failed to submit withdrawal request')
   } finally {
     submittingWithdraw.value = false
+  }
+}
+
+function openConvertForm() {
+  convertError.value = ''
+  convertAmount.value = String(auth.user?.freeplayBalance ? Math.floor(auth.user.freeplayBalance) : 10)
+  showConvertForm.value = true
+}
+
+function closeConvertForm() {
+  showConvertForm.value = false
+  convertAmount.value = ''
+  convertError.value = ''
+}
+
+async function submitConvert() {
+  const amt = Number(convertAmount.value)
+  convertError.value = ''
+
+  if (!Number.isFinite(amt) || amt < 10) {
+    convertError.value = 'Minimum $10 freeplay balance required to convert.'
+    return
+  }
+  if (amt > (auth.user?.freeplayBalance || 0)) {
+    convertError.value = 'Amount exceeds your available freeplay balance.'
+    return
+  }
+
+  convertingFreeplay.value = true
+  try {
+    const { data } = await api.post('/users/convert-freeplay', { amount: amt })
+    if (auth.user) {
+      auth.user.depositBalance = data.data.depositBalance
+      auth.user.freeplayBalance = data.data.freeplayBalance
+    }
+    closeConvertForm()
+    ui.success(`Converted! $${fmtMoney(data.data.creditedAmount)} added to your deposit balance.`)
+  } catch (e) {
+    convertError.value = e.response?.data?.message || 'Failed to convert freeplay balance.'
+  } finally {
+    convertingFreeplay.value = false
   }
 }
 
