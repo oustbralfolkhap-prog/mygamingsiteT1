@@ -5,6 +5,7 @@
     <ChatWidget v-if="auth.isLoggedIn && !isOnSupportPage" />
     <Snackbar />
     <LoadingScreen v-if="ui.screenLoading" :message="ui.loadingMessage" />
+    <InstallAppPrompt />
   </div>
 </template>
 
@@ -16,6 +17,7 @@ import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
 import Snackbar from '@/components/ui/Snackbar.vue'
 import LoadingScreen from '@/components/ui/LoadingScreen.vue'
+import InstallAppPrompt from '@/components/ui/InstallAppPrompt.vue'
 
 // Lazy-loaded: pulls in socket.io-client, which logged-out visitors (who never
 // see this widget, per the v-if below) shouldn't have to download at all.
