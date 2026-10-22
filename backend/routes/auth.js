@@ -14,28 +14,51 @@ const generateToken = (userId, tokenVersion = 0) => {
   });
 };
 
-// If this browser was chatting as an anonymous guest (see POST
-// /support/guest) before registering/logging in, re-home that guest's chat
-// thread(s) and messages onto the now-real account so their conversation
-// isn't lost, then remove the now-redundant guest account. The guest token
-// is verified server-side (never trusted as a bare id) so a malicious caller
-// can't hijack someone else's chat history by guessing/passing an arbitrary
-// user id. Never throws -- a missing/expired/invalid guest token just means
-// there's nothing to merge, which must never block login/registration.
-async function mergeGuestChatHistory(guestToken, realUserId) {
-  if (!guestToken) return;
+// Resolves a client-supplied guest token back to the real, currently-valid
+// guest User it belongs to -- verified server-side (never trusted as a bare
+// id), so a malicious caller can't target someone else's guest chat by
+// guessing/passing an arbitrary user id. Returns null for anything
+// missing/expired/tampered/not-actually-a-guest, which callers should treat
+// as "nothing to do here", never as a reason to fail login/registration.
+async function resolveGuestFromToken(guestToken) {
+  if (!guestToken) return null;
   try {
     const decoded = jwt.verify(guestToken, process.env.JWT_SECRET);
     const guest = await User.findById(decoded.id);
-    if (!guest || !guest.isGuest) return;
-    if (guest._id.toString() === realUserId.toString()) return;
-
-    await ChatThread.updateMany({ userId: guest._id }, { userId: realUserId });
-    await ChatMessage.updateMany({ senderId: guest._id }, { senderId: realUserId });
-    await User.findByIdAndDelete(guest._id);
+    return (guest && guest.isGuest) ? guest : null;
   } catch (e) {
-    // Expired/invalid/tampered guest token -- nothing to merge.
+    return null;
   }
+}
+
+// Called only when an account becomes verified for the very first time
+// (completing registration) -- re-homes the guest's chat thread(s) and
+// messages onto the brand new account so their pre-signup conversation with
+// support carries over, then removes the now-redundant guest account.
+async function mergeGuestChatHistoryOnRegister(guestToken, realUserId) {
+  const guest = await resolveGuestFromToken(guestToken);
+  if (!guest || guest._id.toString() === realUserId.toString()) return;
+
+  await ChatThread.updateMany({ userId: guest._id }, { userId: realUserId });
+  await ChatMessage.updateMany({ senderId: guest._id }, { senderId: realUserId });
+  await User.findByIdAndDelete(guest._id);
+}
+
+// Called when logging into an ALREADY-EXISTING account while a guest chat
+// session was active (e.g. someone chatted as a guest, then remembered they
+// already have an account and logged straight in instead of registering) --
+// per product decision, the guest conversation is thrown away rather than
+// merged, so the now-logged-in user only ever sees their own account's real
+// chat history. The guest account itself is deleted either way.
+async function discardGuestChatHistoryOnLogin(guestToken) {
+  const guest = await resolveGuestFromToken(guestToken);
+  if (!guest) return;
+
+  const threads = await ChatThread.find({ userId: guest._id }, '_id').lean();
+  const threadIds = threads.map(t => t._id);
+  if (threadIds.length) await ChatMessage.deleteMany({ threadId: { $in: threadIds } });
+  await ChatThread.deleteMany({ userId: guest._id });
+  await User.findByIdAndDelete(guest._id);
 }
 
 // SMTP/API Connection Test Route — sends a real email via a paid third-party
@@ -208,7 +231,9 @@ router.post('/verify-otp', async (req, res) => {
     // Send welcome email asynchronously in background
     sendWelcomeEmail(user.email, user.name);
 
-    await mergeGuestChatHistory(req.body.guestToken, user._id);
+    // This is the account's first-ever verification -- i.e. registration
+    // completing -- so any guest chat from before signing up carries over.
+    await mergeGuestChatHistoryOnRegister(req.body.guestToken, user._id);
 
     const token = generateToken(user._id, user.tokenVersion);
 
@@ -308,7 +333,10 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    await mergeGuestChatHistory(req.body.guestToken, user._id);
+    // Logging into an account that already existed before this guest chat
+    // session -- per product decision, the guest conversation is discarded
+    // rather than merged, so they only ever see their own account's history.
+    await discardGuestChatHistoryOnLogin(req.body.guestToken);
 
     const token = generateToken(user._id, user.tokenVersion);
 
