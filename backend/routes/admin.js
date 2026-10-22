@@ -33,8 +33,8 @@ router.get('/dashboard', requirePermission('dashboard'), async (req, res) => {
       withdrawalsTodayAgg,
       recentLogs
     ] = await Promise.all([
-      User.countDocuments({ role: 'user' }),
-      User.countDocuments({ role: 'user', lastLogin: { $gte: last24h } }),
+      User.countDocuments({ role: 'user', isGuest: { $ne: true } }),
+      User.countDocuments({ role: 'user', isGuest: { $ne: true }, lastLogin: { $gte: last24h } }),
       PaymentConfirmation.countDocuments({ status: 'pending' }),
       PaymentConfirmation.aggregate([
         { $match: { status: 'pending' } },
@@ -874,10 +874,13 @@ router.post('/credentials/orion-login', requirePermission('gameCredentials'), as
 // ─── Registered Players Management (Admin/Superadmin) ──────────────────────────
 
 // 1. List all players (role: 'user') with search & pagination (NO email, NO avatar)
+// Excludes guest accounts (see POST /support/guest) -- those are temporary,
+// chat-only identities, never real registered players, so they have no
+// business showing up in the Players screen.
 router.get('/players', requirePermission('players'), async (req, res) => {
   try {
     const { search, page = 1, limit = 20 } = req.query;
-    const query = { role: 'user' };
+    const query = { role: 'user', isGuest: { $ne: true } };
 
     if (search) {
       const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -914,7 +917,7 @@ router.get('/players', requirePermission('players'), async (req, res) => {
 // 2. Get single player complete dossier (NO email, NO avatar)
 router.get('/players/:id', requirePermission('players'), async (req, res) => {
   try {
-    const player = await User.findOne({ _id: req.params.id, role: 'user' })
+    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } })
       .select('-password -email -avatar -plainPassword')
       .lean();
 
@@ -960,7 +963,7 @@ router.get('/players/:id', requirePermission('players'), async (req, res) => {
 router.patch('/players/:id', requirePermission('players'), async (req, res) => {
   try {
     const { name, firstName, lastName, age, gender, vipTier, vipPoints, depositBalance, freeplayBalance, status, password } = req.body;
-    const player = await User.findOne({ _id: req.params.id, role: 'user' });
+    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } });
 
     if (!player) {
       return res.status(404).json({ success: false, message: 'Player not found.' });
@@ -1019,7 +1022,7 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
 // 4. Delete player user and their game accounts
 router.delete('/players/:id', requirePermission('deleteUsers'), async (req, res) => {
   try {
-    const player = await User.findOneAndDelete({ _id: req.params.id, role: 'user' });
+    const player = await User.findOneAndDelete({ _id: req.params.id, role: 'user', isGuest: { $ne: true } });
     if (!player) {
       return res.status(404).json({ success: false, message: 'Player not found.' });
     }
@@ -1106,7 +1109,7 @@ router.post('/players/:id/game-accounts', requirePermission('players'), async (r
       });
     }
 
-    const player = await User.findOne({ _id: req.params.id, role: 'user' }, '_id').lean();
+    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } }, '_id').lean();
 
     if (!player) {
       return res.status(404).json({ success: false, message: 'Player not found.' });
