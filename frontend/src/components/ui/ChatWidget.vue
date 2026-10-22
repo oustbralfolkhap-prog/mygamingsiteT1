@@ -309,6 +309,13 @@ async function fetchActiveThread() {
   try {
     const { data } = await api.get('/support/active')
     activeThread.value = data.data
+    // A brand new thread means the welcome message was just created server-side
+    // (not delivered over the socket like a live reply, so it never hits the
+    // new_message handler below) -- flag it unread so a first-time visitor
+    // actually notices there's a message waiting, same as any other reply.
+    if (data.data.isNew && !open.value) {
+      hasUnread.value = true
+    }
   } catch (e) {
     console.error("Failed to load active support thread in widget", e)
   }

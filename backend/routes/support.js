@@ -132,8 +132,10 @@ router.get('/active', protect, async (req, res) => {
       .populate('assignedAgentId', 'name email avatar')
       .lean();
 
+    let isNew = false;
     if (!thread) {
       // If none exists, automatically create a new one!
+      isNew = true;
       thread = await ChatThread.create({
         userId: req.user._id,
         subject: 'VIP Support Chat',
@@ -154,7 +156,11 @@ router.get('/active', protect, async (req, res) => {
         .lean();
     }
 
-    res.json({ success: true, data: thread });
+    // isNew tells the widget "the welcome message was just created, flag it
+    // unread" -- that message is written directly via REST above, not over
+    // the socket's new_message event, so it would otherwise never trigger
+    // the usual unread-badge path a live reply does.
+    res.json({ success: true, data: { ...thread, isNew } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
