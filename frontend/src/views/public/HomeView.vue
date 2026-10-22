@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-background">
     <TopNav />
     <SideNav />
-    <main class="md:ml-64 pt-20 pb-12 px-margin-mobile md:px-margin-desktop">
+    <main class="md:ml-64 pt-[calc(5rem+var(--install-banner-h))] pb-12 px-margin-mobile md:px-margin-desktop">
 
       <!-- Hero Section -->
       <section class="relative h-[420px] md:h-[500px] rounded-3xl overflow-hidden mb-xl group">

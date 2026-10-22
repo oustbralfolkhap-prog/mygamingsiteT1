@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-background">
     <TopNav />
     <SideNav />
-    <main class="md:ml-64 pt-24 pb-xl px-margin-mobile md:px-margin-desktop">
+    <main class="md:ml-64 pt-[calc(6rem+var(--install-banner-h))] pb-xl px-margin-mobile md:px-margin-desktop">
       <div class="mb-xl">
         <h1 class="font-display font-bold text-5xl text-on-surface">Game Library</h1>
         <p class="text-on-surface-variant text-lg mt-1">{{ allGames.length }} premium games — high stakes, instant rewards</p>

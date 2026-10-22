@@ -6,7 +6,7 @@
   <!-- Toggle sliding classes for mobile drawer -->
   <aside 
     :class="ui.isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
-    class="fixed left-0 top-0 h-full w-64 z-50 md:z-40 bg-surface-container shadow-xl flex flex-col p-lg transition-transform duration-300 ease-in-out">
+    class="fixed left-0 top-[var(--install-banner-h)] h-[calc(100%-var(--install-banner-h))] w-64 z-50 md:z-40 bg-surface-container shadow-xl flex flex-col p-lg transition-[top,height,transform] duration-300 ease-in-out">
     
     <!-- Branding -->
     <div class="mb-xl pt-2 flex justify-between items-start">

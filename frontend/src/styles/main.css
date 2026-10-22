@@ -3,6 +3,15 @@
 @tailwind utilities;
 
 @layer base {
+  /* Reserves space below the fixed top nav/sidebar whenever the PWA install
+     banner (components/ui/InstallBanner.vue) is showing -- toggled by adding
+     .has-install-banner on <html>. Referenced via arbitrary-value Tailwind
+     classes (e.g. top-[var(--install-banner-h)]) on TopNav/SideNav and the
+     top-[calc(...)] padding on every page's <main>, so it's pure CSS with no
+     per-component JS wiring needed. */
+  :root { --install-banner-h: 0px; }
+  html.has-install-banner { --install-banner-h: 44px; }
+
   * { box-sizing: border-box; }
   body {
     background-color: #16130b;

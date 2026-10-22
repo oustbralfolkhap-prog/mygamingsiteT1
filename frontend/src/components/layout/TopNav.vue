@@ -1,5 +1,5 @@
 <template>
-  <header class="fixed top-0 w-full md:left-64 md:w-[calc(100%-16rem)] z-40 bg-background/80 backdrop-blur-xl border-b border-outline-variant shadow-md">
+  <header class="fixed top-[var(--install-banner-h)] w-full md:left-64 md:w-[calc(100%-16rem)] z-40 bg-background/80 backdrop-blur-xl border-b border-outline-variant shadow-md transition-[top] duration-300">
       <div class="flex justify-between items-center px-sm py-sm md:px-gutter md:py-md">
       <!-- Logo & Mobile Drawer Trigger -->
       <div class="flex items-center gap-xs sm:gap-sm">

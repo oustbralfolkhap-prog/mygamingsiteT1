@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-background">
     <TopNav />
     <SideNav />
-    <main class="md:ml-64 min-h-screen flex flex-col pt-20">
+    <main class="md:ml-64 min-h-screen flex flex-col pt-[calc(5rem+var(--install-banner-h))]">
       <!-- Hero -->
       <section class="relative w-full h-[60vh] min-h-[420px] overflow-hidden">
         <div class="absolute inset-0 z-0 bg-[#11091c]">
