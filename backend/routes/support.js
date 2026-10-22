@@ -1,9 +1,14 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { protect, requirePermission } = require('../middleware/auth');
+const User = require('../models/User');
 const { ChatThread, ChatMessage, Counter } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const { getIO } = require('../config/socket');
 const router = express.Router();
+
+const WELCOME_MESSAGE = "👋 Welcome to Uptown Slots! Our support team is online and available right now — ask us anything, we're happy to help.";
 
 const CASE_NUMBER_COUNTER_ID = 'chatThreadCaseNumber';
 
@@ -44,6 +49,33 @@ async function seedCaseNumberCounter() {
   );
 }
 
+// ─── Guest Session (public — lets a logged-out visitor use chat) ─────────────
+// Mints a minimal, anonymous User account + JWT so a visitor who hasn't
+// signed up yet can still open the support chat. From this point on they're
+// just an ordinary 'user' as far as every other route/socket auth check is
+// concerned -- no parallel guest system, same single users collection.
+router.post('/guest', async (req, res) => {
+  try {
+    const placeholderEmail = `guest-${crypto.randomBytes(8).toString('hex')}@guest.uptownslots.local`;
+    const guest = await User.create({
+      name: 'Guest',
+      email: placeholderEmail,
+      role: 'user',
+      authProvider: 'email',
+      isGuest: true
+    });
+
+    const token = jwt.sign({ id: guest._id, tokenVersion: guest.tokenVersion }, process.env.JWT_SECRET, {
+      expiresIn: process.env.JWT_EXPIRES_IN || '7d'
+    });
+
+    res.status(201).json({ success: true, data: { token, user: { id: guest._id, name: guest.name, isGuest: true } } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
 // ─── Create Thread ────────────────────────────────────────────────────────────
 router.post('/threads', protect, async (req, res) => {
   try {
@@ -59,7 +91,7 @@ router.post('/threads', protect, async (req, res) => {
       threadId: thread._id,
       senderId: req.user._id,
       senderRole: 'system',
-      message: `Support case ${thread.caseNumber} has been opened. An agent will assist you shortly.`
+      message: WELCOME_MESSAGE
     });
 
     res.status(201).json({ success: true, data: thread });
@@ -78,7 +110,7 @@ router.get('/threads', protect, async (req, res) => {
     const threads = await ChatThread.find(query)
       .sort({ lastMessageAt: -1 })
       .limit(100)
-      .populate('userId', 'name username vipTier')
+      .populate('userId', 'name username vipTier isGuest')
       .populate('assignedAgentId', 'name email avatar')
       .lean();
 
@@ -96,7 +128,7 @@ router.get('/active', protect, async (req, res) => {
     let thread = await ChatThread.findOne({
       userId: req.user._id
     }).sort({ createdAt: -1 })
-      .populate('userId', 'name username vipTier')
+      .populate('userId', 'name username vipTier isGuest')
       .populate('assignedAgentId', 'name email avatar')
       .lean();
 
@@ -113,12 +145,12 @@ router.get('/active', protect, async (req, res) => {
         threadId: thread._id,
         senderId: req.user._id,
         senderRole: 'system',
-        message: `Welcome to Uptown Slots VIP Support. An agent will be with you shortly.`
+        message: WELCOME_MESSAGE
       });
 
       // Fetch again to populate
       thread = await ChatThread.findById(thread._id)
-        .populate('userId', 'name username vipTier')
+        .populate('userId', 'name username vipTier isGuest')
         .lean();
     }
 
@@ -133,7 +165,7 @@ router.get('/active', protect, async (req, res) => {
 router.get('/threads/:id/messages', protect, async (req, res) => {
   try {
     const thread = await ChatThread.findById(req.params.id)
-      .populate('userId', 'name username')
+      .populate('userId', 'name username isGuest')
       .populate('assignedAgentId', 'name email avatar');
 
     if (!thread) return res.status(404).json({ success: false, message: 'Thread not found' });
@@ -239,7 +271,7 @@ router.patch('/threads/:id/assign', protect, requirePermission('chat'), async (r
       req.params.id,
       { assignedAgentId: req.user._id, status: 'assigned' },
       { new: true }
-    ).populate('userId', 'name username');
+    ).populate('userId', 'name username isGuest');
 
     res.json({ success: true, data: thread });
   } catch (error) {

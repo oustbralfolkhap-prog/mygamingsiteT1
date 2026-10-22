@@ -310,7 +310,7 @@ import { ref, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
-import api from '@/composables/useApi'
+import api, { getGuestToken, clearGuestToken } from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import OtpInput from '@/components/ui/OtpInput.vue'
 
@@ -509,9 +509,11 @@ async function verifyOtpCode() {
   try {
     const { data } = await api.post('/auth/verify-otp', {
       email: emailInput.value.trim(),
-      otp: otpInput.value.trim()
+      otp: otpInput.value.trim(),
+      guestToken: getGuestToken()
     })
 
+    clearGuestToken()
     auth.setToken(data.token)
     auth.user = data.user
     ui.success(`Registration complete! Welcome, ${data.user.name}!`)

@@ -2,7 +2,7 @@ const express = require('express');
 const passport = require('passport');
 const jwt = require('jsonwebtoken');
 const { protect, requireRole } = require('../middleware/auth');
-const { AuditLog } = require('../models/index');
+const { AuditLog, ChatThread, ChatMessage } = require('../models/index');
 const User = require('../models/User');
 const { sendOtpEmail, sendWelcomeEmail } = require('../config/mail');
 
@@ -13,6 +13,30 @@ const generateToken = (userId, tokenVersion = 0) => {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d'
   });
 };
+
+// If this browser was chatting as an anonymous guest (see POST
+// /support/guest) before registering/logging in, re-home that guest's chat
+// thread(s) and messages onto the now-real account so their conversation
+// isn't lost, then remove the now-redundant guest account. The guest token
+// is verified server-side (never trusted as a bare id) so a malicious caller
+// can't hijack someone else's chat history by guessing/passing an arbitrary
+// user id. Never throws -- a missing/expired/invalid guest token just means
+// there's nothing to merge, which must never block login/registration.
+async function mergeGuestChatHistory(guestToken, realUserId) {
+  if (!guestToken) return;
+  try {
+    const decoded = jwt.verify(guestToken, process.env.JWT_SECRET);
+    const guest = await User.findById(decoded.id);
+    if (!guest || !guest.isGuest) return;
+    if (guest._id.toString() === realUserId.toString()) return;
+
+    await ChatThread.updateMany({ userId: guest._id }, { userId: realUserId });
+    await ChatMessage.updateMany({ senderId: guest._id }, { senderId: realUserId });
+    await User.findByIdAndDelete(guest._id);
+  } catch (e) {
+    // Expired/invalid/tampered guest token -- nothing to merge.
+  }
+}
 
 // SMTP/API Connection Test Route — sends a real email via a paid third-party
 // API, so it must never be reachable unauthenticated.
@@ -184,6 +208,8 @@ router.post('/verify-otp', async (req, res) => {
     // Send welcome email asynchronously in background
     sendWelcomeEmail(user.email, user.name);
 
+    await mergeGuestChatHistory(req.body.guestToken, user._id);
+
     const token = generateToken(user._id, user.tokenVersion);
 
     await AuditLog.create({
@@ -281,6 +307,8 @@ router.post('/login', async (req, res) => {
         message: 'Please verify your email before logging in. A code was sent.'
       });
     }
+
+    await mergeGuestChatHistory(req.body.guestToken, user._id);
 
     const token = generateToken(user._id, user.tokenVersion);
 

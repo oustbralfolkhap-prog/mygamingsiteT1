@@ -148,7 +148,7 @@
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
-import api from '@/composables/useApi'
+import api, { getGuestToken } from '@/composables/useApi'
 
 const auth             = useAuthStore()
 const ui               = useUiStore()
@@ -173,9 +173,31 @@ let socket = null
 const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
 notificationSound.volume = 0.5
 
-// Initialize widget features based on login state
-onMounted(() => {
-  if (auth.isLoggedIn) {
+// A logged-out visitor can still chat: mint (or reuse) an anonymous guest
+// session so every /support/* call and the socket connection authenticate as
+// that guest account. See useApi.js's request interceptor (falls back to
+// this token when there's no real session) and routes/support.js's
+// POST /guest. If they later register/log in, the backend merges this
+// guest's thread onto their real account (see routes/auth.js) -- the widget
+// itself doesn't need to do anything special for that beyond re-initializing
+// once auth.isLoggedIn flips true.
+async function ensureChatSession() {
+  if (auth.isLoggedIn) return true
+  if (getGuestToken()) return true
+  try {
+    const { data } = await api.post('/support/guest')
+    localStorage.setItem('us_guest_token', data.data.token)
+    return true
+  } catch (e) {
+    console.error('Failed to start guest chat session', e)
+    return false
+  }
+}
+
+// Initialize widget features for whoever is here -- a real session or a
+// freshly-minted guest one.
+onMounted(async () => {
+  if (await ensureChatSession()) {
     initWidget()
   }
 })
@@ -184,15 +206,18 @@ onUnmounted(() => {
   disconnectSocket()
 })
 
-// Monitor authentication state changes
-watch(() => auth.isLoggedIn, (newVal) => {
-  if (newVal) {
+// Monitor authentication state changes (login/logout happening elsewhere in
+// the app while the widget is already mounted).
+watch(() => auth.isLoggedIn, async (newVal) => {
+  disconnectSocket()
+  activeThread.value = null
+  selectedMessages.value = []
+  hasUnread.value = false
+  // Logging in consumes/merges the guest token server-side (see
+  // routes/auth.js) and the login views already clear it locally; logging
+  // out just needs a fresh guest session so chat keeps working.
+  if (await ensureChatSession()) {
     initWidget()
-  } else {
-    disconnectSocket()
-    activeThread.value = null
-    selectedMessages.value = []
-    hasUnread.value = false
   }
 })
 
@@ -239,14 +264,14 @@ function disconnectSocket() {
 
 function connectSocket() {
   disconnectSocket();
-  if (!auth.isLoggedIn) return;
 
-  const socketUrl = import.meta.env.VITE_API_URL 
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
+  const token = localStorage.getItem('us_token') || getGuestToken();
+  if (!token) return;
+
+  const socketUrl = import.meta.env.VITE_API_URL
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
     : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin);
-    
-  const token = localStorage.getItem('us_token');
-  
+
   socket = io(socketUrl, {
     auth: { token }
   });
@@ -279,7 +304,6 @@ async function toggleChat() {
 }
 
 async function fetchActiveThread() {
-  if (!auth.isLoggedIn) return
   try {
     const { data } = await api.get('/support/active')
     activeThread.value = data.data
@@ -295,9 +319,7 @@ function playChime() {
 
 async function loadMessages() {
   if (!activeThread.value) {
-    if (auth.isLoggedIn) {
-      await fetchActiveThread()
-    }
+    await fetchActiveThread()
     return
   }
   const id = activeThread.value._id || activeThread.value.id

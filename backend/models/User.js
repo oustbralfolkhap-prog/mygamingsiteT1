@@ -26,6 +26,11 @@ const userSchema = new mongoose.Schema({
   permissions: { type: [{ type: String, enum: PERMISSION_KEYS }], default: [] },
   status: { type: String, enum: ['active', 'suspended', 'banned'], default: 'active' },
   isNewUser: { type: Boolean, default: true },
+  // A minimal, anonymous account auto-created the first time a logged-out
+  // visitor opens the chat widget (see POST /support/guest) -- has a
+  // generated placeholder email, no password, and can't log in. Set back to
+  // false once an admin or the visitor themselves attaches a real email.
+  isGuest: { type: Boolean, default: false },
 
   // Wallet
   depositBalance: { type: Number, default: 0 },
