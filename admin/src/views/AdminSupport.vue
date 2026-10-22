@@ -264,7 +264,10 @@ const lightboxImage     = ref(null)
 
 let socket = null
 
-const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+// Self-hosted (public/sounds/) -- a previous version pointed at a third-party
+// CDN URL that silently started returning 403s, so the chime never actually
+// played for agents either.
+const notificationSound = new Audio('/sounds/notify.mp3')
 notificationSound.volume = 0.5
 
 const connectSocket = () => {

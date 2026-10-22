@@ -169,8 +169,10 @@ import { io } from 'socket.io-client'
 
 let socket = null
 
-// Pre-create notification sound for reuse
-const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+// Pre-create notification sound for reuse. Self-hosted (public/sounds/) --
+// a previous version pointed at a third-party CDN URL that silently started
+// returning 403s, so the chime never actually played for anyone.
+const notificationSound = new Audio('/sounds/notify.mp3')
 notificationSound.volume = 0.5
 
 // A logged-out visitor can still chat: mint (or reuse) an anonymous guest
