@@ -7,6 +7,13 @@ const { notifyUser } = require('../config/notifications');
 const { getIO } = require('../config/socket');
 const router = express.Router();
 
+// Loose normalization for cross-submission ID-number matching -- strips
+// spaces/dashes and ignores case so "P-987654", "p 987654" and "P987654"
+// are all recognized as the same document number shared across accounts.
+function normalizeIdNumber(idNumber) {
+  return (idNumber || '').trim().toLowerCase().replace(/[\s-]/g, '');
+}
+
 // ─── Player: get my current KYC status + latest submission ───────────────────
 router.get('/status', protect, async (req, res) => {
   try {
@@ -132,6 +139,26 @@ router.get('/admin/submissions', protect, requirePermission('kyc'), async (req, 
       .populate('reviewedBy', 'name')
       .lean();
 
+    // Heads-up flag only -- lets the admin spot a likely duplicate straight
+    // from the list without opening each one. Built from a separate
+    // unfiltered, all-statuses pass over the whole collection (not just
+    // this filtered/capped page), so e.g. viewing the "Pending" tab still
+    // flags a submission whose ID number was already used -- and approved
+    // -- on a different account. The detail view is the authoritative,
+    // full-detail check.
+    const allIdNumbers = await KycSubmission.find().select('idNumber userId').lean();
+    const byNormId = new Map();
+    for (const s of allIdNumbers) {
+      const key = normalizeIdNumber(s.idNumber);
+      if (!key) continue;
+      if (!byNormId.has(key)) byNormId.set(key, new Set());
+      byNormId.get(key).add(s.userId.toString());
+    }
+    for (const s of submissions) {
+      const key = normalizeIdNumber(s.idNumber);
+      s.hasDuplicateId = key ? byNormId.get(key).size > 1 : false;
+    }
+
     res.json({ success: true, data: submissions });
   } catch (error) {
     console.error(error);
@@ -147,7 +174,24 @@ router.get('/admin/submissions/:id', protect, requirePermission('kyc'), async (r
       .populate('reviewedBy', 'name')
       .lean();
     if (!submission) return res.status(404).json({ success: false, message: 'Submission not found.' });
-    res.json({ success: true, data: submission });
+
+    // Full-collection check (not just the capped/filtered list) for any
+    // other account that has ever submitted the same ID number -- e.g. one
+    // player's already-verified ID being reused on a second account. Shown
+    // to the admin so they can decide rather than approving blind.
+    const normTarget = normalizeIdNumber(submission.idNumber);
+    let duplicates = [];
+    if (normTarget) {
+      const others = await KycSubmission.find({ userId: { $ne: submission.userId._id } })
+        .select('userId idNumber status idType createdAt')
+        .populate('userId', 'name username email kycStatus')
+        .lean();
+      duplicates = others
+        .filter(o => normalizeIdNumber(o.idNumber) === normTarget)
+        .map(o => ({ _id: o._id, idNumber: o.idNumber, idType: o.idType, status: o.status, createdAt: o.createdAt, user: o.userId }));
+    }
+
+    res.json({ success: true, data: { ...submission, duplicates } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

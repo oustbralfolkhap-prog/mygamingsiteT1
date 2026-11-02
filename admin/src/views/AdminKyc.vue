@@ -35,7 +35,10 @@
                   <span class="material-symbols-outlined text-primary text-sm">badge</span>
                 </div>
                 <div class="min-w-0">
-                  <p class="font-bold text-on-surface truncate">{{ s.userId?.name || 'Unknown' }}</p>
+                  <p class="font-bold text-on-surface truncate flex items-center gap-1">
+                    {{ s.userId?.name || 'Unknown' }}
+                    <span v-if="s.hasDuplicateId" title="This ID number also appears on another account" class="material-symbols-outlined text-error text-sm shrink-0">report</span>
+                  </p>
                   <p class="text-xs text-on-surface-variant truncate">{{ s.legalFirstName }} {{ s.legalLastName }} · {{ formatDate(s.createdAt) }}</p>
                 </div>
               </div>
@@ -72,6 +75,28 @@
                   <p class="font-bold text-on-surface">{{ selectedSubmission.userId?.name }}</p>
                   <p class="text-xs text-on-surface-variant">@{{ selectedSubmission.userId?.username }} · {{ selectedSubmission.userId?.email }}</p>
                   <span class="badge-vip uppercase">{{ selectedSubmission.userId?.vipTier }}</span>
+                </div>
+              </div>
+
+              <!-- Duplicate ID warning -->
+              <div v-if="selectedSubmission.duplicates?.length" class="p-md rounded-xl border space-y-sm"
+                :class="hasApprovedDuplicate ? 'border-error/40 bg-error/10' : 'border-secondary/40 bg-secondary/10'">
+                <p class="text-xs font-bold uppercase tracking-wider flex items-center gap-xs"
+                  :class="hasApprovedDuplicate ? 'text-error' : 'text-secondary'">
+                  <span class="material-symbols-outlined text-sm">report</span>
+                  {{ hasApprovedDuplicate ? 'ID Already Verified On Another Account' : 'Same ID Number On Another Account' }}
+                </p>
+                <div v-for="d in selectedSubmission.duplicates" :key="d._id" class="text-xs bg-surface-container/60 rounded-lg p-sm flex items-center justify-between gap-sm">
+                  <div class="min-w-0">
+                    <p class="font-bold text-on-surface truncate">{{ d.user?.name || 'Unknown' }} <span class="text-on-surface-variant font-normal">@{{ d.user?.username }}</span></p>
+                    <p class="text-on-surface-variant truncate">{{ d.user?.email }} · {{ formatDate(d.createdAt) }}</p>
+                  </div>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase shrink-0"
+                    :class="{
+                      'bg-on-surface-variant/10 text-on-surface-variant': d.status === 'pending',
+                      'bg-primary/10 text-primary': d.status === 'approved',
+                      'bg-error/10 text-error': d.status === 'rejected',
+                    }">{{ d.status }}</span>
                 </div>
               </div>
 
@@ -182,7 +207,10 @@ const selectedSubmission = ref(null)
 const filter = ref('Pending')
 const rejectionReason = ref('')
 const processing = ref(false)
+const loadingDetail = ref(false)
 let socket = null
+
+const hasApprovedDuplicate = computed(() => selectedSubmission.value?.duplicates?.some(d => d.status === 'approved'))
 
 const stats = computed(() => {
   const pending = submissions.value.filter(s => s.status === 'pending').length
@@ -224,7 +252,11 @@ async function refreshSubmissions() {
   if (selectedSubmission.value) {
     const stillThere = data.data.find(s => s._id === selectedSubmission.value._id)
     if (stillThere) {
-      selectedSubmission.value = stillThere
+      // Re-select through the detail endpoint rather than swapping in the
+      // thinner list row directly -- the list doesn't carry the duplicate-ID
+      // detail, so a plain assignment here would silently drop that warning
+      // off an already-open submission the next time a live refresh fires.
+      selectSubmission(stillThere)
     } else {
       // The submission we had open was superseded (e.g. the player just
       // resubmitted) -- showing it would be exactly the stale/mismatched
@@ -272,9 +304,23 @@ function disconnectSocket() {
   }
 }
 
-function selectSubmission(s) {
+async function selectSubmission(s) {
+  // Show the list row immediately (instant feedback), then replace it with
+  // the full detail -- including the duplicate-ID check, which scans the
+  // whole collection and isn't worth doing for every row in the list.
   selectedSubmission.value = s
   rejectionReason.value = ''
+  loadingDetail.value = true
+  try {
+    const { data } = await api.get(`/kyc/admin/submissions/${s._id}`)
+    // Guard against a stale response landing after the admin already
+    // clicked a different submission.
+    if (selectedSubmission.value?._id === s._id) selectedSubmission.value = data.data
+  } catch (e) {
+    ui.error('Failed to load submission detail')
+  } finally {
+    loadingDetail.value = false
+  }
 }
 
 async function reviewSubmission(status) {
