@@ -448,10 +448,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { useNotificationsStore } from '@/store/notifications'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import chimeLogoUrl from '@/assets/chime.svg'
@@ -459,6 +460,7 @@ import paypalLogoUrl from '@/assets/paypal.svg'
 
 const auth               = useAuthStore()
 const ui                 = useUiStore()
+const notifications      = useNotificationsStore()
 
 const activeTab          = ref('deposit') // 'deposit' or 'withdraw'
 const depositAmount      = ref('')
@@ -559,6 +561,19 @@ async function fetchMyPayments(silent = false) {
     if (!silent) ui.stopLoading()
   }
 }
+
+// The notification socket event (see ChatWidget.vue, which owns the shared
+// connection) already tells us the moment admin approves/rejects a deposit
+// or withdrawal -- react to it immediately instead of waiting for the next
+// 30s poll tick, so the transaction list's status stops showing "pending"
+// the moment it's resolved, not just the balance (which already updates
+// live independently of this page via auth.user mutation).
+watch(() => notifications.items[0], (newest) => {
+  if (!newest) return
+  if (newest.type.startsWith('deposit_') || newest.type.startsWith('withdrawal_')) {
+    fetchMyPayments(true)
+  }
+})
 
 function stopWalletPolling() {
   if (pollingInterval.value) {

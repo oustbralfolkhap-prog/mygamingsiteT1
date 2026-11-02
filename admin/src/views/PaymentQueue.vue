@@ -334,6 +334,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { io } from 'socket.io-client'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -366,42 +367,17 @@ const gatewayForm = ref({
 
 const pollingInterval = ref(null)
 let isPolling = false
+let socket = null
 
-const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+// Self-hosted (public/sounds/) -- the previous CDN URL here started 403ing,
+// so this chime silently never played for anyone either.
+const notificationSound = new Audio('/sounds/notify.mp3')
 notificationSound.volume = 0.5
 
 async function fetchPaymentsSilent() {
   try {
     const { data } = await api.get('/admin/payments')
-    const oldPendingCount = payments.value.filter(p => p.status === 'pending').length
-    
-    const newPaymentsList = data.data.map(p => ({
-      id: p._id || p.id,
-      userId: p.userId?._id,
-      user: p.userId?.name || 'Guest',
-      username: p.userId?.username || 'N/A',
-      vipTier: p.userId?.vipTier || 'Bronze',
-      method: p.method?.replace('_', ' ') || 'Deposit',
-      amount: p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
-      time: new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      status: p.status,
-      priority: p.priority,
-      ticketId: p.ticketId,
-      riskLevel: p.riskLevel || 'Low',
-      kycVerified: p.kycVerified,
-      proofUrl: p.proofUrl,
-      senderTag: p.senderTag,
-      receivingAccount: p.receivingAccountId,
-      internalNotes: p.internalNotes
-    }))
-
-    const newPendingCount = newPaymentsList.filter(p => p.status === 'pending').length
-    
-    if (newPendingCount > oldPendingCount) {
-      notificationSound.play().catch(() => {})
-      ui.success('New pending deposit confirmation received!')
-    }
-
+    const newPaymentsList = data.data.map(mapPayment)
     payments.value = newPaymentsList
 
     if (selectedPayment.value) {
@@ -418,6 +394,9 @@ async function fetchPaymentsSilent() {
 
 const startPolling = () => {
   stopPolling()
+  // Kept as a safety net (e.g. a socket reconnect gap, or a status change
+  // made by a different admin elsewhere) -- the socket listener below is
+  // what makes a brand new submission show up instantly.
   pollingInterval.value = setInterval(async () => {
     if (isPolling || document.hidden) return
     isPolling = true
@@ -441,6 +420,40 @@ const handleVisibility = () => {
   else startPolling()
 }
 
+function connectSocket() {
+  disconnectSocket()
+  const token = localStorage.getItem('us_token')
+  if (!token) return
+
+  const socketUrl = import.meta.env.VITE_API_URL
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
+    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin)
+
+  socket = io(socketUrl, { auth: { token } })
+
+  socket.on('connect', () => {
+    socket.emit('join_admin_lobby')
+  })
+
+  // A player just submitted a new deposit confirmation -- show it instantly
+  // instead of waiting for the next poll tick.
+  socket.on('payment_submitted', (payment) => {
+    const mapped = mapPayment(payment)
+    if (payments.value.some(p => p.id === mapped.id)) return
+    payments.value.unshift(mapped)
+    notificationSound.currentTime = 0
+    notificationSound.play().catch(() => {})
+    ui.success(`New payment received from ${mapped.user} — $${mapped.amount}`)
+  })
+}
+
+function disconnectSocket() {
+  if (socket) {
+    socket.disconnect()
+    socket = null
+  }
+}
+
 onMounted(async () => {
   ui.startLoading('Loading Payments Queue...')
   try {
@@ -449,11 +462,13 @@ onMounted(async () => {
     ui.stopLoading()
   }
   startPolling()
+  connectSocket()
   document.addEventListener('visibilitychange', handleVisibility)
 })
 
 onUnmounted(() => {
   stopPolling()
+  disconnectSocket()
   document.removeEventListener('visibilitychange', handleVisibility)
 })
 
@@ -486,28 +501,32 @@ watch(selectedPayment, (newVal) => {
   }
 })
 
+function mapPayment(p) {
+  return {
+    id: p._id || p.id,
+    userId: p.userId?._id,
+    user: p.userId?.name || 'Guest',
+    username: p.userId?.username || 'N/A',
+    vipTier: p.userId?.vipTier || 'Bronze',
+    method: p.method?.replace('_', ' ') || 'Deposit',
+    amount: p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
+    time: new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    status: p.status,
+    priority: p.priority,
+    ticketId: p.ticketId,
+    riskLevel: p.riskLevel || 'Low',
+    kycVerified: p.kycVerified,
+    proofUrl: p.proofUrl,
+    senderTag: p.senderTag,
+    receivingAccount: p.receivingAccountId,
+    internalNotes: p.internalNotes
+  }
+}
+
 async function fetchPayments() {
   try {
     const { data } = await api.get('/admin/payments')
-    payments.value = data.data.map(p => ({
-      id: p._id || p.id,
-      userId: p.userId?._id,
-      user: p.userId?.name || 'Guest',
-      username: p.userId?.username || 'N/A',
-      vipTier: p.userId?.vipTier || 'Bronze',
-      method: p.method?.replace('_', ' ') || 'Deposit',
-      amount: p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
-      time: new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      status: p.status,
-      priority: p.priority,
-      ticketId: p.ticketId,
-      riskLevel: p.riskLevel || 'Low',
-      kycVerified: p.kycVerified,
-      proofUrl: p.proofUrl,
-      senderTag: p.senderTag,
-      receivingAccount: p.receivingAccountId,
-      internalNotes: p.internalNotes
-    }))
+    payments.value = data.data.map(mapPayment)
   } catch (e) {
     console.error("Failed to fetch payments queue", e)
   }

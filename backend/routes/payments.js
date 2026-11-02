@@ -4,6 +4,7 @@ const { protect } = require('../middleware/auth');
 const { PaymentConfirmation, ReceivingAccount, AuditLog } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const financialLimiter = require('../middleware/financialLimiter');
+const { getIO } = require('../config/socket');
 const router = express.Router();
 
 // Get all active receiving accounts configured by admin for players to select
@@ -48,6 +49,19 @@ router.post('/submit', protect, financialLimiter, async (req, res) => {
       metadata: { amount: confirmation.amount, method, ticketId },
       status: 'success'
     });
+
+    // Live push to any admin currently on the Payments queue -- see
+    // PaymentQueue.vue's socket listener. req.user already carries the
+    // name/username/vipTier fields the queue UI needs, so no extra populate
+    // round trip is needed just to shape this payload.
+    try {
+      getIO().to('admin_lobby').emit('payment_submitted', {
+        ...confirmation.toObject(),
+        userId: { _id: req.user._id, name: req.user.name, username: req.user.username, vipTier: req.user.vipTier }
+      });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
 
     res.status(201).json({ success: true, data: confirmation });
   } catch (error) {

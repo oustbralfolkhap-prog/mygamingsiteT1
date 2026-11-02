@@ -13,6 +13,7 @@ const {
 const { uploadImage } = require('../config/cloudinary');
 const financialLimiter = require('../middleware/financialLimiter');
 const { notifyUser } = require('../config/notifications');
+const { getIO } = require('../config/socket');
 const router = express.Router();
 
 // ─── Player Withdrawal Operations ───
@@ -86,6 +87,17 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
       metadata: { amount: requestedAmount, method, ticketId },
       status: 'success'
     });
+
+    // Live push to any admin currently on the Withdrawals queue -- see
+    // WithdrawalQueue.vue's socket listener.
+    try {
+      getIO().to('admin_lobby').emit('withdrawal_submitted', {
+        ...request.toObject(),
+        userId: { _id: req.user._id, name: req.user.name, username: req.user.username, vipTier: req.user.vipTier }
+      });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
 
     res.status(201).json({ success: true, data: request, currentBalance: user.depositBalance });
   } catch (error) {

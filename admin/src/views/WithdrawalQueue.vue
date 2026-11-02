@@ -451,6 +451,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { io } from 'socket.io-client'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -484,40 +485,37 @@ const payoutForm = ref({
 
 const pollingInterval = ref(null)
 let isPolling = false
+let socket = null
 
-const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+// Self-hosted (public/sounds/) -- the previous CDN URL here started 403ing,
+// so this chime silently never played for anyone either.
+const notificationSound = new Audio('/sounds/notify.mp3')
 notificationSound.volume = 0.5
+
+function mapWithdrawal(w) {
+  return {
+    id: w._id || w.id,
+    userId: w.userId?._id,
+    user: w.userId?.name || 'Guest',
+    username: w.userId?.username || 'N/A',
+    vipTier: w.userId?.vipTier || 'Bronze',
+    method: w.method,
+    amount: w.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
+    time: new Date(w.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    status: w.status,
+    ticketId: w.ticketId,
+    receiverTag: w.receiverTag,
+    receiverName: w.receiverName,
+    receiverQrUrl: w.receiverQrUrl,
+    adminNotes: w.adminNotes,
+    proofUrl: w.proofUrl
+  }
+}
 
 async function fetchWithdrawalsSilent() {
   try {
     const { data } = await api.get('/withdrawals/admin/requests')
-    const oldPendingCount = requests.value.filter(w => w.status === 'pending').length
-    
-    const newList = data.data.map(w => ({
-      id: w._id || w.id,
-      userId: w.userId?._id,
-      user: w.userId?.name || 'Guest',
-      username: w.userId?.username || 'N/A',
-      vipTier: w.userId?.vipTier || 'Bronze',
-      method: w.method,
-      amount: w.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
-      time: new Date(w.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      status: w.status,
-      ticketId: w.ticketId,
-      receiverTag: w.receiverTag,
-      receiverName: w.receiverName,
-      receiverQrUrl: w.receiverQrUrl,
-      adminNotes: w.adminNotes,
-      proofUrl: w.proofUrl
-    }))
-
-    const newPendingCount = newList.filter(w => w.status === 'pending').length
-    
-    if (newPendingCount > oldPendingCount) {
-      notificationSound.play().catch(() => {})
-      ui.success('New pending P2P withdrawal request received!')
-    }
-
+    const newList = data.data.map(mapWithdrawal)
     requests.value = newList
 
     if (selectedRequest.value) {
@@ -536,23 +534,7 @@ async function fetchWithdrawalsSilent() {
 async function fetchWithdrawals() {
   try {
     const { data } = await api.get('/withdrawals/admin/requests')
-    requests.value = data.data.map(w => ({
-      id: w._id || w.id,
-      userId: w.userId?._id,
-      user: w.userId?.name || 'Guest',
-      username: w.userId?.username || 'N/A',
-      vipTier: w.userId?.vipTier || 'Bronze',
-      method: w.method,
-      amount: w.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
-      time: new Date(w.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      status: w.status,
-      ticketId: w.ticketId,
-      receiverTag: w.receiverTag,
-      receiverName: w.receiverName,
-      receiverQrUrl: w.receiverQrUrl,
-      adminNotes: w.adminNotes,
-      proofUrl: w.proofUrl
-    }))
+    requests.value = data.data.map(mapWithdrawal)
   } catch (e) {
     console.error("Failed to fetch withdrawals queue", e)
   }
@@ -573,6 +555,9 @@ async function fetchPlayerDossier(userId) {
 
 const startPolling = () => {
   stopPolling()
+  // Kept as a safety net (e.g. a socket reconnect gap, or a status change
+  // made by a different admin elsewhere) -- the socket listener below is
+  // what makes a brand new request show up instantly.
   pollingInterval.value = setInterval(async () => {
     if (isPolling || document.hidden) return
     isPolling = true
@@ -596,6 +581,40 @@ const handleVisibility = () => {
   else startPolling()
 }
 
+function connectSocket() {
+  disconnectSocket()
+  const token = localStorage.getItem('us_token')
+  if (!token) return
+
+  const socketUrl = import.meta.env.VITE_API_URL
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
+    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin)
+
+  socket = io(socketUrl, { auth: { token } })
+
+  socket.on('connect', () => {
+    socket.emit('join_admin_lobby')
+  })
+
+  // A player just submitted a new withdrawal request -- show it instantly
+  // instead of waiting for the next poll tick.
+  socket.on('withdrawal_submitted', (request) => {
+    const mapped = mapWithdrawal(request)
+    if (requests.value.some(w => w.id === mapped.id)) return
+    requests.value.unshift(mapped)
+    notificationSound.currentTime = 0
+    notificationSound.play().catch(() => {})
+    ui.success(`New withdrawal request from ${mapped.user} — $${mapped.amount}`)
+  })
+}
+
+function disconnectSocket() {
+  if (socket) {
+    socket.disconnect()
+    socket = null
+  }
+}
+
 onMounted(async () => {
   ui.startLoading('Loading Withdrawal Queue...')
   try {
@@ -604,11 +623,13 @@ onMounted(async () => {
     ui.stopLoading()
   }
   startPolling()
+  connectSocket()
   document.addEventListener('visibilitychange', handleVisibility)
 })
 
 onUnmounted(() => {
   stopPolling()
+  disconnectSocket()
   document.removeEventListener('visibilitychange', handleVisibility)
 })
 
