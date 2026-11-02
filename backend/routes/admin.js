@@ -6,7 +6,7 @@ const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSe
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
 const { decrypt } = require('../config/encryption');
-const { notifyUser } = require('../config/notifications');
+const { notifyUser, pushBalanceUpdate } = require('../config/notifications');
 const router = express.Router();
 
 // Every admin route requires auth; which specific routes a given staff
@@ -1073,6 +1073,93 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
     delete responseObj.avatar;
 
     res.json({ success: true, data: responseObj });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// 3b. Add or subtract a specific amount from a player's deposit or freeplay
+// balance (as opposed to PATCH /players/:id above, which overwrites the
+// whole balance with a new absolute number). Adding notifies the player
+// live; subtracting updates their balance live too but deliberately stays
+// silent -- no notification, by design.
+router.post('/players/:id/balance-adjustment', requirePermission('players'), async (req, res) => {
+  try {
+    const { walletType, direction, amount, reason } = req.body;
+
+    if (!['deposit', 'freeplay'].includes(walletType)) {
+      return res.status(400).json({ success: false, message: 'Invalid wallet type.' });
+    }
+    if (!['add', 'subtract'].includes(direction)) {
+      return res.status(400).json({ success: false, message: 'Invalid direction.' });
+    }
+    const amt = Number(amount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid positive amount.' });
+    }
+
+    const balanceField = walletType === 'deposit' ? 'depositBalance' : 'freeplayBalance';
+    const delta = direction === 'add' ? amt : -amt;
+
+    let player;
+    if (direction === 'subtract') {
+      // Atomically ensure sufficient balance so a concurrent request can't
+      // push this negative.
+      player = await User.findOneAndUpdate(
+        { _id: req.params.id, role: 'user', isGuest: { $ne: true }, [balanceField]: { $gte: amt } },
+        { $inc: { [balanceField]: delta } },
+        { new: true }
+      );
+      if (!player) {
+        const existing = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } }, balanceField).lean();
+        if (!existing) return res.status(404).json({ success: false, message: 'Player not found.' });
+        return res.status(400).json({
+          success: false,
+          message: `Insufficient ${walletType} balance -- player only has $${(existing[balanceField] || 0).toFixed(2)}.`
+        });
+      }
+    } else {
+      player = await User.findOneAndUpdate(
+        { _id: req.params.id, role: 'user', isGuest: { $ne: true } },
+        { $inc: { [balanceField]: delta } },
+        { new: true }
+      );
+      if (!player) return res.status(404).json({ success: false, message: 'Player not found.' });
+    }
+
+    await ScoreTransaction.create({
+      userId: player._id,
+      amount: amt,
+      type: direction === 'add' ? 'admin_credit' : 'admin_debit',
+      notes: reason?.trim() || `Manual ${direction === 'add' ? 'credit' : 'debit'} by ${req.user.name}`,
+      status: 'completed',
+      processedBy: req.user._id
+    });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: direction === 'add' ? 'ADMIN_CREDIT_BALANCE' : 'ADMIN_DEBIT_BALANCE',
+      entityType: 'User',
+      entityId: player._id,
+      metadata: { walletType, amount: amt, reason: reason || '' },
+      status: 'success'
+    });
+
+    if (direction === 'add') {
+      await notifyUser(player._id, {
+        type: 'balance_credited',
+        tone: 'success',
+        title: 'Balance Credited',
+        message: `You've received a $${amt.toFixed(2)} ${walletType === 'deposit' ? 'deposit' : 'freeplay'} balance credit${reason ? ': ' + reason.trim() : ' from support'}.`,
+        amount: amt
+      });
+    } else {
+      await pushBalanceUpdate(player._id);
+    }
+
+    res.json({ success: true, data: { depositBalance: player.depositBalance, freeplayBalance: player.freeplayBalance } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

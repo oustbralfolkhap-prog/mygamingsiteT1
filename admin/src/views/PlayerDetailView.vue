@@ -48,11 +48,19 @@
 
           <!-- Quick Balances -->
           <div class="flex gap-4 w-full md:w-auto">
-            <div class="bg-surface-container-high/40 border border-outline-variant/20 rounded-xl p-3 flex-1 md:w-36 text-center shadow-inner">
+            <div class="bg-surface-container-high/40 border border-outline-variant/20 rounded-xl p-3 flex-1 md:w-36 text-center shadow-inner relative">
+              <button @click="openBalanceAdjustModal('deposit')" title="Add/Subtract Cash Balance"
+                class="absolute top-1.5 right-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-sm">exposure</span>
+              </button>
               <span class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider block">Cash Balance</span>
               <span class="text-xl font-bold text-primary font-mono block mt-1">${{ fmtMoney(dossier.player.depositBalance) }}</span>
             </div>
-            <div class="bg-surface-container-high/40 border border-outline-variant/20 rounded-xl p-3 flex-1 md:w-36 text-center shadow-inner">
+            <div class="bg-surface-container-high/40 border border-outline-variant/20 rounded-xl p-3 flex-1 md:w-36 text-center shadow-inner relative">
+              <button @click="openBalanceAdjustModal('freeplay')" title="Add/Subtract Promo Balance"
+                class="absolute top-1.5 right-1.5 text-on-surface-variant hover:text-secondary transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-sm">exposure</span>
+              </button>
               <span class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider block">Promo Balance</span>
               <span class="text-xl font-bold text-secondary font-mono block mt-1">${{ fmtMoney(dossier.player.freeplayBalance) }}</span>
             </div>
@@ -491,6 +499,75 @@
       </Transition>
     </Teleport>
 
+    <!-- Adjust Balance Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showBalanceAdjustModal" @click.self="showBalanceAdjustModal = false" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-md p-md">
+          <div class="bg-surface w-full max-w-sm rounded-2xl border border-outline-variant/30 overflow-hidden shadow-2xl">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-lg text-primary flex items-center gap-sm">
+                <span class="material-symbols-outlined">exposure</span>
+                <span>Adjust {{ balanceAdjustForm.walletType === 'deposit' ? 'Cash' : 'Promo' }} Balance</span>
+              </h3>
+              <button @click="showBalanceAdjustModal = false" class="cursor-pointer">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <form @submit.prevent="submitBalanceAdjustment" class="p-lg space-y-md">
+              <p class="text-xs text-on-surface-variant">
+                Current balance: <span class="font-mono font-bold text-on-surface">${{ fmtMoney(balanceAdjustForm.walletType === 'deposit' ? dossier.player.depositBalance : dossier.player.freeplayBalance) }}</span>
+              </p>
+
+              <div class="flex gap-sm">
+                <button type="button" @click="balanceAdjustForm.direction = 'add'"
+                  :class="balanceAdjustForm.direction === 'add' ? 'bg-primary text-on-primary shadow-gold-sm' : 'bg-surface-container border border-outline-variant text-on-surface-variant'"
+                  class="flex-1 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-xs">
+                  <span class="material-symbols-outlined text-sm">add</span> Add
+                </button>
+                <button type="button" @click="balanceAdjustForm.direction = 'subtract'"
+                  :class="balanceAdjustForm.direction === 'subtract' ? 'bg-error text-white shadow-md' : 'bg-surface-container border border-outline-variant text-on-surface-variant'"
+                  class="flex-1 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-xs">
+                  <span class="material-symbols-outlined text-sm">remove</span> Subtract
+                </button>
+              </div>
+
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Amount ($)</label>
+                <input v-model.number="balanceAdjustForm.amount" type="number" step="0.01" min="0.01" required
+                  class="input-field-dark font-mono font-bold" />
+              </div>
+
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Reason (optional)</label>
+                <input v-model="balanceAdjustForm.reason" placeholder="e.g. Compensation for downtime" class="input-field-dark text-xs" />
+              </div>
+
+              <p class="text-[10px] text-on-surface-variant leading-relaxed">
+                <template v-if="balanceAdjustForm.direction === 'add'">
+                  The player will get a notification letting them know their balance was credited.
+                </template>
+                <template v-else>
+                  The player will <strong class="text-on-surface">not</strong> be notified -- their balance just updates silently.
+                </template>
+              </p>
+
+              <div class="flex gap-md pt-md">
+                <button type="button" @click="showBalanceAdjustModal = false" class="flex-1 bg-surface-container border border-outline-variant text-on-surface font-bold py-2 rounded-xl transition-all cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" :disabled="savingBalanceAdjustment || !balanceAdjustForm.amount"
+                  class="flex-1 font-bold py-2 rounded-xl transition-all flex items-center justify-center gap-sm cursor-pointer disabled:opacity-50"
+                  :class="balanceAdjustForm.direction === 'add' ? 'bg-primary text-on-primary shadow-gold-sm' : 'bg-error text-white shadow-md'">
+                  <span v-if="savingBalanceAdjustment" class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
+                  <span>{{ balanceAdjustForm.direction === 'add' ? 'Add Funds' : 'Subtract Funds' }}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
     <!-- Custom Theme Confirmation Modal -->
     <Teleport to="body">
       <Transition name="fade">
@@ -640,6 +717,42 @@ const editGameForm = ref({
   status: 'active',
   notes: ''
 })
+
+// Adjust Balance (add/subtract) State
+const showBalanceAdjustModal = ref(false)
+const savingBalanceAdjustment = ref(false)
+const balanceAdjustForm = ref({
+  walletType: 'deposit',
+  direction: 'add',
+  amount: null,
+  reason: ''
+})
+
+function openBalanceAdjustModal(walletType) {
+  balanceAdjustForm.value = { walletType, direction: 'add', amount: null, reason: '' }
+  showBalanceAdjustModal.value = true
+}
+
+async function submitBalanceAdjustment() {
+  if (!balanceAdjustForm.value.amount || balanceAdjustForm.value.amount <= 0) return
+  savingBalanceAdjustment.value = true
+  try {
+    const userId = dossier.value.player._id
+    const { data } = await api.post(`/admin/players/${userId}/balance-adjustment`, balanceAdjustForm.value)
+    dossier.value.player.depositBalance = data.data.depositBalance
+    dossier.value.player.freeplayBalance = data.data.freeplayBalance
+    showBalanceAdjustModal.value = false
+    ui.success(
+      balanceAdjustForm.value.direction === 'add'
+        ? `$${balanceAdjustForm.value.amount.toFixed(2)} added to player's balance.`
+        : `$${balanceAdjustForm.value.amount.toFixed(2)} subtracted from player's balance.`
+    )
+  } catch (error) {
+    ui.error(error.response?.data?.message || 'Failed to adjust balance.')
+  } finally {
+    savingBalanceAdjustment.value = false
+  }
+}
 
 // --- REAL-TIME WALLET METRICS COMPUTED ---
 const walletMetrics = computed(() => {

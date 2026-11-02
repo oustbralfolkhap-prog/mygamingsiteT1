@@ -16,7 +16,7 @@ const scoreTransactionSchema = new mongoose.Schema({
   gameAccountId: { type: mongoose.Schema.Types.ObjectId, ref: 'GameAccount' },
   gameName: { type: String },
   amount: { type: Number, required: true },
-  type: { type: String, enum: ['deposit', 'withdrawal', 'win', 'loss', 'bonus', 'spin_reward'], required: true },
+  type: { type: String, enum: ['deposit', 'withdrawal', 'win', 'loss', 'bonus', 'spin_reward', 'admin_credit', 'admin_debit'], required: true },
   reference: { type: String },
   status: { type: String, enum: ['pending', 'completed', 'failed', 'reversed'], default: 'completed' },
   notes: { type: String },
@@ -177,7 +177,7 @@ const notificationSchema = new mongoose.Schema({
       'game_account_created', 'game_account_updated',
       'account_suspended', 'account_banned', 'account_reactivated',
       'vip_tier_upgraded', 'vip_tier_downgraded',
-      'chat_reply'
+      'chat_reply', 'balance_credited'
     ],
     required: true
   },
