@@ -48,6 +48,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'withdrawals' }
   },
   {
+    path: '/kyc',
+    name: 'AdminKyc',
+    component: () => import('@/views/AdminKyc.vue'),
+    meta: { requiresAuth: true, requiresPermission: 'kyc' }
+  },
+  {
     path: '/support',
     name: 'AdminSupport',
     component: () => import('@/views/AdminSupport.vue'),

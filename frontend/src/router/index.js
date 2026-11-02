@@ -114,15 +114,25 @@ const routes = [
       description: 'Connect immediately with our dedicated operations support team. Open help tickets and chat in real-time.'
     } 
   },
-  { 
-    path: '/wallet',    
-    name: 'Wallet',        
-    component: () => import('@/views/user/WalletView.vue'),       
-    meta: { 
+  {
+    path: '/wallet',
+    name: 'Wallet',
+    component: () => import('@/views/user/WalletView.vue'),
+    meta: {
       requiresAuth: true,
       title: 'Secure Cash & Token Wallet — Uptown Slots',
       description: 'Add or withdraw funds. Securely complete cryptocurrency or card deposits and review historical ledgers.'
-    } 
+    }
+  },
+  {
+    path: '/kyc',
+    name: 'Kyc',
+    component: () => import('@/views/user/KycView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Identity Verification — Uptown Slots',
+      description: 'Verify your identity to unlock withdrawals.'
+    }
   },
 
   // ── Fallback ──────────────────────────────────────────────────────────────────

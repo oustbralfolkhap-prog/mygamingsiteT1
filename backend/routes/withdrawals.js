@@ -43,6 +43,16 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
+    // Deposits are never gated by KYC; withdrawals require it, since this is
+    // the point funds actually leave the platform.
+    if (req.user.kycStatus !== 'approved') {
+      return res.status(403).json({
+        success: false,
+        kycRequired: true,
+        message: 'Please complete identity verification before requesting a withdrawal.'
+      });
+    }
+
     // Atomically check-and-deduct in a single conditional update so two
     // concurrent requests can't both read the same starting balance and both
     // pass the check — findOneAndUpdate only matches (and decrements) if the

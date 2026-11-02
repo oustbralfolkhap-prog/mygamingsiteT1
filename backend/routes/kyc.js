@@ -1,0 +1,201 @@
+const express = require('express');
+const { protect, requirePermission } = require('../middleware/auth');
+const User = require('../models/User');
+const { KycSubmission, AuditLog } = require('../models/index');
+const { uploadImage } = require('../config/cloudinary');
+const { notifyUser } = require('../config/notifications');
+const router = express.Router();
+
+// ─── Player: get my current KYC status + latest submission ───────────────────
+router.get('/status', protect, async (req, res) => {
+  try {
+    const submission = await KycSubmission.findOne({ userId: req.user._id })
+      .sort({ createdAt: -1 })
+      .select('-idNumber')
+      .lean();
+    res.json({ success: true, data: { kycStatus: req.user.kycStatus, submission } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Player: submit (or resubmit after rejection) ─────────────────────────────
+router.post('/submit', protect, async (req, res) => {
+  try {
+    if (req.user.kycStatus === 'pending') {
+      return res.status(400).json({ success: false, message: 'Your verification is already under review.' });
+    }
+    if (req.user.kycStatus === 'approved') {
+      return res.status(400).json({ success: false, message: 'Your identity has already been verified.' });
+    }
+
+    const {
+      legalFirstName, legalLastName, dateOfBirth,
+      street, city, state, zip, country,
+      idType, idNumber, idFrontUrl, idBackUrl
+    } = req.body;
+
+    const missing = [];
+    if (!legalFirstName?.trim()) missing.push('legal first name');
+    if (!legalLastName?.trim()) missing.push('legal last name');
+    if (!dateOfBirth) missing.push('date of birth');
+    if (!street?.trim()) missing.push('street address');
+    if (!city?.trim()) missing.push('city');
+    if (!state?.trim()) missing.push('state');
+    if (!zip?.trim()) missing.push('ZIP code');
+    if (!['drivers_license', 'state_id', 'passport'].includes(idType)) missing.push('ID type');
+    if (!idNumber?.trim()) missing.push('ID number');
+    if (!idFrontUrl) missing.push('front of ID photo');
+    if (missing.length) {
+      return res.status(400).json({ success: false, message: `Please provide: ${missing.join(', ')}.` });
+    }
+
+    const dob = new Date(dateOfBirth);
+    const age = (Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+    if (isNaN(dob.getTime()) || age < 18) {
+      return res.status(400).json({ success: false, message: 'You must be at least 18 years old to verify your identity.' });
+    }
+
+    const uploadedFrontUrl = await uploadImage(idFrontUrl, 'kyc', true);
+    const uploadedBackUrl = idBackUrl ? await uploadImage(idBackUrl, 'kyc', true) : undefined;
+
+    const submission = await KycSubmission.create({
+      userId: req.user._id,
+      legalFirstName: legalFirstName.trim(),
+      legalLastName: legalLastName.trim(),
+      dateOfBirth: dob,
+      address: {
+        street: street.trim(),
+        city: city.trim(),
+        state: state.trim(),
+        zip: zip.trim(),
+        country: (country || 'United States').trim()
+      },
+      idType,
+      idNumber: idNumber.trim(),
+      idFrontUrl: uploadedFrontUrl,
+      idBackUrl: uploadedBackUrl,
+      status: 'pending'
+    });
+
+    await User.findByIdAndUpdate(req.user._id, { kycStatus: 'pending' });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'KYC_SUBMITTED',
+      entityType: 'KycSubmission',
+      entityId: submission._id,
+      status: 'success'
+    });
+
+    res.status(201).json({ success: true, message: 'Verification submitted. We’ll review it shortly.' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Admin: list submissions ───────────────────────────────────────────────────
+router.get('/admin/submissions', protect, requirePermission('kyc'), async (req, res) => {
+  try {
+    const { status } = req.query;
+    const query = {};
+    if (status && ['pending', 'approved', 'rejected'].includes(status)) query.status = status;
+
+    const submissions = await KycSubmission.find(query)
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .populate('userId', 'name username vipTier')
+      .populate('reviewedBy', 'name')
+      .lean();
+
+    res.json({ success: true, data: submissions });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Admin: single submission detail (includes ID number + image URLs) ────────
+router.get('/admin/submissions/:id', protect, requirePermission('kyc'), async (req, res) => {
+  try {
+    const submission = await KycSubmission.findById(req.params.id)
+      .populate('userId', 'name username email vipTier kycStatus')
+      .populate('reviewedBy', 'name')
+      .lean();
+    if (!submission) return res.status(404).json({ success: false, message: 'Submission not found.' });
+    res.json({ success: true, data: submission });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Admin: approve/reject ──────────────────────────────────────────────────────
+router.patch('/admin/submissions/:id', protect, requirePermission('kyc'), async (req, res) => {
+  try {
+    const { status, rejectionReason } = req.body;
+    if (!['approved', 'rejected'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status.' });
+    }
+    if (status === 'rejected' && !rejectionReason?.trim()) {
+      return res.status(400).json({ success: false, message: 'A rejection reason is required.' });
+    }
+
+    // Atomically claim the pending->status transition so a duplicate/replayed
+    // or concurrent review can't both pass and both notify the player twice.
+    const submission = await KycSubmission.findOneAndUpdate(
+      { _id: req.params.id, status: 'pending' },
+      {
+        status,
+        rejectionReason: status === 'rejected' ? rejectionReason.trim() : undefined,
+        reviewedBy: req.user._id,
+        reviewedAt: new Date()
+      },
+      { new: true }
+    );
+    if (!submission) {
+      const existing = await KycSubmission.findById(req.params.id).select('status').lean();
+      if (!existing) return res.status(404).json({ success: false, message: 'Submission not found.' });
+      return res.status(400).json({ success: false, message: 'This submission has already been reviewed.' });
+    }
+
+    await User.findByIdAndUpdate(submission.userId, { kycStatus: status });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: `KYC_${status.toUpperCase()}`,
+      entityType: 'KycSubmission',
+      entityId: submission._id,
+      metadata: { userId: submission.userId, rejectionReason: rejectionReason || '' },
+      status: 'success'
+    });
+
+    if (status === 'approved') {
+      await notifyUser(submission.userId, {
+        type: 'kyc_approved',
+        tone: 'success',
+        title: 'Identity Verified',
+        message: 'Your identity has been verified! You can now request withdrawals.'
+      });
+    } else {
+      await notifyUser(submission.userId, {
+        type: 'kyc_rejected',
+        tone: 'error',
+        title: 'Verification Rejected',
+        message: `Your identity verification was rejected. Reason: ${rejectionReason.trim()}. Please resubmit with corrected information.`
+      });
+    }
+
+    await submission.populate('reviewedBy', 'name');
+    res.json({ success: true, data: submission });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+module.exports = router;

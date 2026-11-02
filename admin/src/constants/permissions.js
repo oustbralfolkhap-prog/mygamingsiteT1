@@ -9,6 +9,7 @@ export const PERMISSIONS = [
   { key: 'chat',            label: 'Live Chat',        icon: 'headset_mic',    description: 'View and respond to support chat threads; assign/close/reopen them.' },
   { key: 'payments',        label: 'Payments',         icon: 'payments',       description: 'Review and approve/reject deposit payment confirmations; manage receiving accounts.' },
   { key: 'withdrawals',     label: 'Withdrawals',      icon: 'account_balance_wallet', description: 'Review and approve/reject withdrawal requests; manage payout methods.' },
+  { key: 'kyc',             label: 'KYC Verification', icon: 'badge',          description: 'Review and approve/reject player identity verification submissions.' },
   { key: 'gameCredentials', label: 'Game Credentials', icon: 'key',            description: 'View and edit vendor game panel login credentials (sensitive).' },
   { key: 'spinPrizes',      label: 'Spin Prizes',      icon: 'casino',         description: 'Configure the daily spin wheel\'s prize segments and odds.' },
   { key: 'auditLogs',       label: 'Audit Logs',       icon: 'history',        description: 'View the full staff action audit trail.' },

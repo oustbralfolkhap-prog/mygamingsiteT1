@@ -1,0 +1,245 @@
+<template>
+  <AppLayout>
+    <div class="mb-xl">
+      <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">KYC Verification</h1>
+      <p class="text-on-surface-variant text-base md:text-lg mt-1">Review player identity verification submissions.</p>
+    </div>
+
+    <!-- Stats Bar -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-lg mb-xl">
+      <div v-for="s in stats" :key="s.label" class="glass p-lg rounded-xl">
+        <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-xs">{{ s.label }}</p>
+        <h3 class="font-display font-semibold text-2xl" :class="s.color">{{ s.value }}</h3>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-lg">
+      <div class="xl:col-span-7">
+        <div class="glass rounded-xl overflow-hidden bg-[#1e192d]/40">
+          <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low flex justify-between items-center">
+            <h3 class="font-display font-semibold text-xl text-on-surface">Submissions</h3>
+            <div class="flex gap-sm">
+              <button v-for="f in ['All', 'Pending', 'Approved', 'Rejected']" :key="f"
+                @click="filter = f"
+                :class="filter === f ? 'bg-primary text-on-primary' : 'glass text-on-surface-variant'"
+                class="px-md py-xs rounded-full text-xs font-bold uppercase transition-all">{{ f }}</button>
+            </div>
+          </div>
+          <div class="divide-y divide-outline-variant/20 max-h-[70vh] overflow-y-auto">
+            <div v-for="s in filteredSubmissions" :key="s._id"
+              @click="selectSubmission(s)"
+              class="p-md flex items-center justify-between gap-sm cursor-pointer transition-all border-b border-outline-variant/10 min-w-0"
+              :class="selectedSubmission?._id === s._id ? 'bg-primary/5 border-l-2 border-primary' : 'hover:bg-surface-variant/20'">
+              <div class="flex items-center gap-md min-w-0">
+                <div class="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center flex-shrink-0">
+                  <span class="material-symbols-outlined text-primary text-sm">badge</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="font-bold text-on-surface truncate">{{ s.userId?.name || 'Unknown' }}</p>
+                  <p class="text-xs text-on-surface-variant truncate">{{ s.legalFirstName }} {{ s.legalLastName }} · {{ formatDate(s.createdAt) }}</p>
+                </div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded-full font-bold uppercase inline-block flex-shrink-0"
+                :class="{
+                  'bg-on-surface-variant/10 text-on-surface-variant': s.status === 'pending',
+                  'bg-primary/10 text-primary': s.status === 'approved',
+                  'bg-error/10 text-error': s.status === 'rejected',
+                }">{{ s.status }}</span>
+            </div>
+            <div v-if="filteredSubmissions.length === 0" class="p-xl text-center">
+              <span class="material-symbols-outlined text-on-surface-variant text-5xl block mb-sm">badge</span>
+              <p class="text-on-surface-variant text-sm">No submissions match this filter</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detail Panel -->
+      <div class="xl:col-span-5">
+        <div class="glass rounded-xl overflow-hidden sticky top-24 bg-[#1e192d]/40">
+          <template v-if="selectedSubmission">
+            <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low flex justify-between">
+              <h3 class="font-display font-semibold text-xl text-on-surface">Verification Detail</h3>
+              <span class="text-xs text-on-surface-variant font-mono">{{ selectedSubmission._id.slice(-8) }}</span>
+            </div>
+            <div class="p-lg space-y-lg max-h-[75vh] overflow-y-auto" style="scrollbar-width: thin;">
+              <!-- User Card -->
+              <div class="flex items-center gap-md p-md bg-surface-container rounded-xl border border-outline-variant/30">
+                <div class="w-12 h-12 rounded-full bg-secondary-container flex items-center justify-center">
+                  <span class="material-symbols-outlined text-on-secondary-container">person</span>
+                </div>
+                <div>
+                  <p class="font-bold text-on-surface">{{ selectedSubmission.userId?.name }}</p>
+                  <p class="text-xs text-on-surface-variant">@{{ selectedSubmission.userId?.username }} · {{ selectedSubmission.userId?.email }}</p>
+                  <span class="badge-vip uppercase">{{ selectedSubmission.userId?.vipTier }}</span>
+                </div>
+              </div>
+
+              <!-- Submitted Info -->
+              <div class="grid grid-cols-2 gap-md text-xs">
+                <div>
+                  <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Legal Name</p>
+                  <p class="text-on-surface font-semibold mt-0.5">{{ selectedSubmission.legalFirstName }} {{ selectedSubmission.legalLastName }}</p>
+                </div>
+                <div>
+                  <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Date of Birth</p>
+                  <p class="text-on-surface font-semibold mt-0.5">{{ formatDate(selectedSubmission.dateOfBirth) }}</p>
+                </div>
+                <div class="col-span-2">
+                  <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Address</p>
+                  <p class="text-on-surface font-semibold mt-0.5">{{ selectedSubmission.address?.street }}, {{ selectedSubmission.address?.city }}, {{ selectedSubmission.address?.state }} {{ selectedSubmission.address?.zip }}, {{ selectedSubmission.address?.country }}</p>
+                </div>
+                <div>
+                  <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">ID Type</p>
+                  <p class="text-on-surface font-semibold mt-0.5 capitalize">{{ selectedSubmission.idType?.replace('_', ' ') }}</p>
+                </div>
+                <div>
+                  <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">ID Number</p>
+                  <p class="text-on-surface font-semibold mt-0.5 font-mono">{{ selectedSubmission.idNumber }}</p>
+                </div>
+              </div>
+
+              <!-- ID Images -->
+              <div class="grid grid-cols-2 gap-md">
+                <div>
+                  <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px] mb-xs">Front of ID</p>
+                  <img :src="selectedSubmission.idFrontUrl" class="w-full h-32 object-cover rounded-xl border border-outline-variant/30 cursor-pointer hover:opacity-90"
+                    @click="openLightbox(selectedSubmission.idFrontUrl)" />
+                </div>
+                <div v-if="selectedSubmission.idBackUrl">
+                  <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px] mb-xs">Back of ID</p>
+                  <img :src="selectedSubmission.idBackUrl" class="w-full h-32 object-cover rounded-xl border border-outline-variant/30 cursor-pointer hover:opacity-90"
+                    @click="openLightbox(selectedSubmission.idBackUrl)" />
+                </div>
+              </div>
+
+              <div v-if="selectedSubmission.status === 'rejected'" class="p-md bg-error/5 border border-error/20 rounded-xl">
+                <p class="text-[10px] text-error uppercase tracking-wider font-bold">Rejection Reason</p>
+                <p class="text-xs text-on-surface mt-1">{{ selectedSubmission.rejectionReason }}</p>
+              </div>
+
+              <!-- Review Actions -->
+              <div v-if="selectedSubmission.status === 'pending'" class="space-y-md pt-md border-t border-outline-variant/20">
+                <textarea v-model="rejectionReason" placeholder="Reason for rejection (required if rejecting)..."
+                  class="input-field-dark text-xs w-full" rows="2"></textarea>
+                <div class="flex gap-md">
+                  <button @click="reviewSubmission('rejected')" :disabled="processing"
+                    class="flex-1 bg-error text-white font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-sm cursor-pointer disabled:opacity-50">
+                    <span class="material-symbols-outlined text-sm">close</span> Reject
+                  </button>
+                  <button @click="reviewSubmission('approved')" :disabled="processing"
+                    class="flex-1 bg-primary text-on-primary font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-sm cursor-pointer shadow-gold-sm disabled:opacity-50">
+                    <span class="material-symbols-outlined text-sm">check</span> Approve
+                  </button>
+                </div>
+              </div>
+              <div v-else class="pt-md border-t border-outline-variant/20 text-xs text-on-surface-variant">
+                Reviewed by {{ selectedSubmission.reviewedBy?.name || 'N/A' }} on {{ formatDate(selectedSubmission.reviewedAt) }}
+              </div>
+            </div>
+          </template>
+          <div v-else class="p-xl text-center">
+            <span class="material-symbols-outlined text-on-surface-variant text-6xl block mb-md">badge</span>
+            <p class="text-on-surface-variant">Select a submission to review</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lightbox -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="lightboxImage" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-lg" @click="lightboxImage = null">
+          <button class="absolute top-6 right-6 text-white/80 hover:text-white transition-colors cursor-pointer bg-white/10 hover:bg-white/20 p-2 rounded-full flex items-center justify-center">
+            <span class="material-symbols-outlined text-lg">close</span>
+          </button>
+          <img :src="lightboxImage" class="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl border border-white/10" />
+        </div>
+      </Transition>
+    </Teleport>
+  </AppLayout>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import api from '@/composables/useApi'
+import { useUiStore } from '@/store/ui'
+
+const ui = useUiStore()
+
+const submissions = ref([])
+const selectedSubmission = ref(null)
+const filter = ref('Pending')
+const rejectionReason = ref('')
+const processing = ref(false)
+
+const stats = computed(() => {
+  const pending = submissions.value.filter(s => s.status === 'pending').length
+  const approved = submissions.value.filter(s => s.status === 'approved').length
+  const rejected = submissions.value.filter(s => s.status === 'rejected').length
+  return [
+    { label: 'Pending Review', value: pending, color: 'text-secondary' },
+    { label: 'Approved', value: approved, color: 'text-primary' },
+    { label: 'Rejected', value: rejected, color: 'text-error' },
+    { label: 'Total', value: submissions.value.length, color: 'text-on-surface' }
+  ]
+})
+
+const filteredSubmissions = computed(() => {
+  if (filter.value === 'All') return submissions.value
+  return submissions.value.filter(s => s.status === filter.value.toLowerCase())
+})
+
+async function fetchSubmissions() {
+  ui.startLoading('Loading KYC submissions...')
+  try {
+    const { data } = await api.get('/kyc/admin/submissions')
+    submissions.value = data.data
+  } catch (e) {
+    ui.error('Failed to load KYC submissions')
+  } finally {
+    ui.stopLoading()
+  }
+}
+
+onMounted(fetchSubmissions)
+
+function selectSubmission(s) {
+  selectedSubmission.value = s
+  rejectionReason.value = ''
+}
+
+async function reviewSubmission(status) {
+  if (!selectedSubmission.value) return
+  if (status === 'rejected' && !rejectionReason.value.trim()) {
+    ui.warning('Please explain why this submission is being rejected.')
+    return
+  }
+  processing.value = true
+  try {
+    const { data } = await api.patch(`/kyc/admin/submissions/${selectedSubmission.value._id}`, {
+      status,
+      rejectionReason: rejectionReason.value
+    })
+    const idx = submissions.value.findIndex(s => s._id === data.data._id)
+    if (idx !== -1) submissions.value[idx] = { ...submissions.value[idx], ...data.data }
+    selectedSubmission.value = { ...selectedSubmission.value, ...data.data }
+    ui.success(`Submission ${status}.`)
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to review submission')
+  } finally {
+    processing.value = false
+  }
+}
+
+function openLightbox(img) {
+  lightboxImage.value = img
+}
+const lightboxImage = ref(null)
+
+function formatDate(d) {
+  if (!d) return ''
+  return new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+}
+</script>

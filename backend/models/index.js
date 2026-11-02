@@ -177,7 +177,8 @@ const notificationSchema = new mongoose.Schema({
       'game_account_created', 'game_account_updated',
       'account_suspended', 'account_banned', 'account_reactivated',
       'vip_tier_upgraded', 'vip_tier_downgraded',
-      'chat_reply', 'balance_credited'
+      'chat_reply', 'balance_credited',
+      'kyc_approved', 'kyc_rejected'
     ],
     required: true
   },
@@ -200,6 +201,34 @@ const savedReplySchema = new mongoose.Schema({
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });
 
+// ─── KYC Submission ────────────────────────────────────────────────────────────
+// A player's identity verification submission. Deposits are never gated by
+// this; withdrawals require User.kycStatus === 'approved' (see
+// routes/withdrawals.js). ID document images are uploaded via Cloudinary's
+// "authenticated"/signed delivery (sensitive=true), same treatment as
+// payment proofs -- never a permanent public URL for a government ID photo.
+const kycSubmissionSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  legalFirstName: { type: String, required: true },
+  legalLastName: { type: String, required: true },
+  dateOfBirth: { type: Date, required: true },
+  address: {
+    street: { type: String, required: true },
+    city: { type: String, required: true },
+    state: { type: String, required: true },
+    zip: { type: String, required: true },
+    country: { type: String, required: true, default: 'United States' }
+  },
+  idType: { type: String, enum: ['drivers_license', 'state_id', 'passport'], required: true },
+  idNumber: { type: String, required: true },
+  idFrontUrl: { type: String, required: true },
+  idBackUrl: { type: String },
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  rejectionReason: { type: String },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: { type: Date }
+}, { timestamps: true });
+
 // ─── Indexes ──────────────────────────────────────────────────────────────────
 spinRewardSchema.index({ userId: 1, spinDate: -1 });
 scoreTransactionSchema.index({ userId: 1, createdAt: -1 });
@@ -213,6 +242,8 @@ withdrawalRequestSchema.index({ userId: 1, createdAt: -1 });
 withdrawalRequestSchema.index({ status: 1, createdAt: -1 });
 auditLogSchema.index({ createdAt: -1 });
 notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
+kycSubmissionSchema.index({ userId: 1, createdAt: -1 });
+kycSubmissionSchema.index({ status: 1, createdAt: -1 });
 
 module.exports = {
   SpinReward: mongoose.model('SpinReward', spinRewardSchema),
@@ -228,5 +259,6 @@ module.exports = {
   WithdrawalRequest: mongoose.model('WithdrawalRequest', withdrawalRequestSchema),
   Counter: mongoose.model('Counter', counterSchema),
   Notification: mongoose.model('Notification', notificationSchema),
-  SavedReply: mongoose.model('SavedReply', savedReplySchema)
+  SavedReply: mongoose.model('SavedReply', savedReplySchema),
+  KycSubmission: mongoose.model('KycSubmission', kycSubmissionSchema)
 };

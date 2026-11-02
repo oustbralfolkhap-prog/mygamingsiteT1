@@ -113,8 +113,27 @@
 
         <!-- Tab 2: WITHDRAW FUNDS -->
         <div v-else class="space-y-lg animate-fade-in">
+          <!-- KYC Gate -->
+          <div v-if="auth.user?.kycStatus !== 'approved'" class="text-center p-xl glass rounded-2xl border border-secondary/20">
+            <span class="material-symbols-outlined text-secondary text-5xl mb-sm block">badge</span>
+            <p class="text-on-surface font-bold">Identity Verification Required</p>
+            <p class="text-xs text-on-surface-variant mt-xs max-w-sm mx-auto">
+              <template v-if="auth.user?.kycStatus === 'pending'">
+                Your verification is under review. You'll be able to withdraw once it's approved.
+              </template>
+              <template v-else>
+                Please verify your identity before requesting a withdrawal. Deposits and gameplay are unaffected.
+              </template>
+            </p>
+            <router-link v-if="auth.user?.kycStatus !== 'pending'" to="/kyc"
+              class="inline-flex items-center gap-xs mt-md btn-primary px-lg py-sm rounded-xl text-xs font-bold uppercase tracking-wider">
+              <span class="material-symbols-outlined text-sm">verified_user</span>
+              Verify My Identity
+            </router-link>
+          </div>
+
           <!-- Withdrawal Methods Grid -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-lg mb-md">
+          <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-lg mb-md">
             <!-- Dynamic Payout Card -->
             <div v-for="method in activePayoutMethods" :key="method._id || method.id"
               @click="openWithdrawModal(method.type)"
