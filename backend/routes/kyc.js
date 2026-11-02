@@ -4,6 +4,7 @@ const User = require('../models/User');
 const { KycSubmission, AuditLog } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const { notifyUser } = require('../config/notifications');
+const { getIO } = require('../config/socket');
 const router = express.Router();
 
 // ─── Player: get my current KYC status + latest submission ───────────────────
@@ -95,6 +96,20 @@ router.post('/submit', protect, async (req, res) => {
       entityId: submission._id,
       status: 'success'
     });
+
+    // Live push to any admin currently on the KYC review page -- see
+    // AdminKyc.vue's socket listener. Without this, a player who resubmits
+    // after a rejection creates a brand new KycSubmission document that an
+    // already-open admin page has no way of knowing about, leaving it
+    // showing the superseded (rejected) one until a manual refresh.
+    try {
+      getIO().to('admin_lobby').emit('kyc_submitted', {
+        ...submission.toObject(),
+        userId: { _id: req.user._id, name: req.user.name, username: req.user.username, vipTier: req.user.vipTier }
+      });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
 
     res.status(201).json({ success: true, message: 'Verification submitted. We’ll review it shortly.' });
   } catch (error) {

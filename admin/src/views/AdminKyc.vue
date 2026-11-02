@@ -169,7 +169,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { io } from 'socket.io-client'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -181,6 +182,7 @@ const selectedSubmission = ref(null)
 const filter = ref('Pending')
 const rejectionReason = ref('')
 const processing = ref(false)
+let socket = null
 
 const stats = computed(() => {
   const pending = submissions.value.filter(s => s.status === 'pending').length
@@ -202,8 +204,7 @@ const filteredSubmissions = computed(() => {
 async function fetchSubmissions() {
   ui.startLoading('Loading KYC submissions...')
   try {
-    const { data } = await api.get('/kyc/admin/submissions')
-    submissions.value = data.data
+    await refreshSubmissions()
   } catch (e) {
     ui.error('Failed to load KYC submissions')
   } finally {
@@ -211,7 +212,65 @@ async function fetchSubmissions() {
   }
 }
 
-onMounted(fetchSubmissions)
+// Re-pulls the full list from the server -- used both on initial load and
+// whenever a live 'kyc_submitted' push comes in. A full refetch (rather than
+// patching the array in place) is what actually fixes the stale-view bug: a
+// resubmission after a rejection creates a brand new KycSubmission document,
+// so the admin's open page needs the server's current list, not a merge of
+// what it already had.
+async function refreshSubmissions() {
+  const { data } = await api.get('/kyc/admin/submissions')
+  submissions.value = data.data
+  if (selectedSubmission.value) {
+    const stillThere = data.data.find(s => s._id === selectedSubmission.value._id)
+    if (stillThere) {
+      selectedSubmission.value = stillThere
+    } else {
+      // The submission we had open was superseded (e.g. the player just
+      // resubmitted) -- showing it would be exactly the stale/mismatched
+      // view this refresh exists to prevent, so clear the selection instead.
+      selectedSubmission.value = null
+    }
+  }
+}
+
+onMounted(() => {
+  fetchSubmissions()
+  connectSocket()
+})
+
+onUnmounted(disconnectSocket)
+
+function connectSocket() {
+  disconnectSocket()
+  const token = localStorage.getItem('us_token')
+  if (!token) return
+
+  const socketUrl = import.meta.env.VITE_API_URL
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
+    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin)
+
+  socket = io(socketUrl, { auth: { token } })
+
+  socket.on('connect', () => {
+    socket.emit('join_admin_lobby')
+  })
+
+  // A player just submitted (or resubmitted after a rejection) -- refresh
+  // the list live instead of leaving this page showing stale data until a
+  // manual reload.
+  socket.on('kyc_submitted', (submission) => {
+    ui.info(`New KYC submission from ${submission.userId?.name || 'a player'}`)
+    refreshSubmissions().catch(() => ui.error('Failed to refresh KYC submissions'))
+  })
+}
+
+function disconnectSocket() {
+  if (socket) {
+    socket.disconnect()
+    socket = null
+  }
+}
 
 function selectSubmission(s) {
   selectedSubmission.value = s

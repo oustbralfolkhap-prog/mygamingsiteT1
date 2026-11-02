@@ -50,13 +50,13 @@
           <NotificationBell />
 
           <!-- Avatar (Clickable to redirect to profile page) -->
-          <router-link to="/profile" class="relative group cursor-pointer active:scale-95 transition-transform flex-shrink-0" title="Edit Profile">
+          <router-link to="/profile" class="relative group cursor-pointer active:scale-95 transition-transform flex-shrink-0" title="View Profile">
             <img :src="auth.user?.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown'"
               :alt="auth.user?.name"
               class="w-7 h-7 sm:w-9 sm:h-9 rounded-full border-2 border-primary object-cover group-hover:border-secondary transition-all" />
-            <div class="absolute -bottom-1 -right-1 bg-primary text-on-primary w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full flex items-center justify-center border border-background shadow-md">
-              <span class="material-symbols-outlined text-[8px] sm:text-[10px] font-bold">edit</span>
-            </div>
+            <span v-if="auth.user?.kycStatus === 'approved'" title="Identity Verified"
+              class="material-symbols-outlined absolute -bottom-0.5 -right-0.5 text-green-400 bg-background rounded-full text-[12px] sm:text-sm leading-none"
+              style="font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;">verified</span>
           </router-link>
         </template>
 
