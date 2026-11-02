@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { protect, requirePermission } = require('../middleware/auth');
 const User = require('../models/User');
-const { ChatThread, ChatMessage, Counter } = require('../models/index');
+const { ChatThread, ChatMessage, Counter, SavedReply } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const { getIO } = require('../config/socket');
 const { notifyUser } = require('../config/notifications');
@@ -327,6 +327,70 @@ router.patch('/threads/:id/open', protect, requirePermission('chat'), async (req
     );
 
     res.json({ success: true, data: thread });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Saved Replies (canned chat responses) ────────────────────────────────────
+// Shared team-wide across every agent -- see AdminSupport.vue's /shortcut
+// dropdown in the message composer.
+router.get('/saved-replies', protect, requirePermission('chat'), async (req, res) => {
+  try {
+    const replies = await SavedReply.find().sort({ shortcut: 1 }).lean();
+    res.json({ success: true, data: replies });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+router.post('/saved-replies', protect, requirePermission('chat'), async (req, res) => {
+  try {
+    const shortcut = (req.body.shortcut || '').trim().toLowerCase().replace(/^\/+/, '');
+    const message = (req.body.message || '').trim();
+    if (!shortcut || !message) {
+      return res.status(400).json({ success: false, message: 'Both a shortcut and a message are required.' });
+    }
+
+    const existing = await SavedReply.findOne({ shortcut }, '_id').lean();
+    if (existing) {
+      return res.status(400).json({ success: false, message: `A saved reply for "/${shortcut}" already exists.` });
+    }
+
+    const reply = await SavedReply.create({ shortcut, message, createdBy: req.user._id });
+    res.status(201).json({ success: true, data: reply });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+router.patch('/saved-replies/:id', protect, requirePermission('chat'), async (req, res) => {
+  try {
+    const updateFields = {};
+    if (req.body.shortcut !== undefined) updateFields.shortcut = req.body.shortcut.trim().toLowerCase().replace(/^\/+/, '');
+    if (req.body.message !== undefined) updateFields.message = req.body.message.trim();
+
+    const reply = await SavedReply.findByIdAndUpdate(req.params.id, updateFields, { new: true, runValidators: true });
+    if (!reply) return res.status(404).json({ success: false, message: 'Saved reply not found.' });
+
+    res.json({ success: true, data: reply });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(400).json({ success: false, message: 'That shortcut is already in use.' });
+    }
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+router.delete('/saved-replies/:id', protect, requirePermission('chat'), async (req, res) => {
+  try {
+    const reply = await SavedReply.findByIdAndDelete(req.params.id);
+    if (!reply) return res.status(404).json({ success: false, message: 'Saved reply not found.' });
+    res.json({ success: true, message: 'Saved reply deleted.' });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

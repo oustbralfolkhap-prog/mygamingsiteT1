@@ -190,6 +190,16 @@ const notificationSchema = new mongoose.Schema({
   isRead: { type: Boolean, default: false }
 }, { timestamps: true });
 
+// ─── Saved Reply (canned chat response) ───────────────────────────────────────
+// Shared team-wide across every agent (not per-staff-member) -- typed as
+// /shortcut in the message box to insert `message` in full. See
+// AdminSupport.vue's slash-command dropdown.
+const savedReplySchema = new mongoose.Schema({
+  shortcut: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  message: { type: String, required: true },
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
 // ─── Indexes ──────────────────────────────────────────────────────────────────
 spinRewardSchema.index({ userId: 1, spinDate: -1 });
 scoreTransactionSchema.index({ userId: 1, createdAt: -1 });
@@ -217,5 +227,6 @@ module.exports = {
   PayoutMethod: mongoose.model('PayoutMethod', payoutMethodSchema),
   WithdrawalRequest: mongoose.model('WithdrawalRequest', withdrawalRequestSchema),
   Counter: mongoose.model('Counter', counterSchema),
-  Notification: mongoose.model('Notification', notificationSchema)
+  Notification: mongoose.model('Notification', notificationSchema),
+  SavedReply: mongoose.model('SavedReply', savedReplySchema)
 };

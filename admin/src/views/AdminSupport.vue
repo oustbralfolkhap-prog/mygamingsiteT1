@@ -1,6 +1,6 @@
 <template>
-  <AppLayout :show-side="false">
-    <div class="flex h-[calc(100vh-90px)] overflow-hidden rounded-2xl glass border border-outline-variant">
+  <div class="h-screen w-screen overflow-hidden bg-background">
+    <div class="flex h-full">
       <!-- Thread List -->
       <div :class="selectedThread ? 'hidden md:flex' : 'flex'" class="w-full md:w-80 flex-shrink-0 border-r border-outline-variant flex flex-col bg-surface-container">
         <div class="p-lg border-b border-outline-variant">
@@ -158,19 +158,40 @@
           </div>
 
           <!-- Input Area -->
-          <div class="p-md sm:p-lg border-t border-outline-variant bg-surface-container">
+          <div class="relative p-md sm:p-lg border-t border-outline-variant bg-surface-container">
+            <!-- Saved Reply slash-command dropdown -->
+            <div v-if="slashMatches.length > 0"
+              class="absolute left-md right-md sm:left-lg sm:right-lg bottom-full mb-xs glass-purple rounded-xl border border-outline-variant/30 shadow-2xl overflow-hidden max-h-56 overflow-y-auto z-10">
+              <button v-for="(reply, idx) in slashMatches" :key="reply._id || reply.id"
+                @click="applySavedReply(reply)"
+                @mouseenter="slashActiveIndex = idx"
+                class="w-full text-left px-md py-sm flex items-start gap-sm transition-colors cursor-pointer"
+                :class="idx === slashActiveIndex ? 'bg-primary/10' : 'hover:bg-surface-variant/10'">
+                <span class="font-mono font-bold text-xs text-primary shrink-0 mt-0.5">/{{ reply.shortcut }}</span>
+                <span class="text-xs text-on-surface-variant truncate">{{ reply.message }}</span>
+              </button>
+            </div>
+
+            <p v-if="messageInput === '/'" class="text-[10px] text-on-surface-variant mb-xs px-xs">
+              No saved replies yet — add one with the bookmark icon below.
+            </p>
+
             <div class="flex items-end gap-sm sm:gap-md">
               <div class="flex-1 bg-surface-container-low rounded-2xl border border-outline-variant focus-within:border-primary transition-all p-sm sm:p-md min-w-0">
-                <textarea v-model="messageInput" @keydown.enter.exact.prevent="sendMessage"
-                  placeholder="Type your reply... (Enter to send)"
+                <textarea v-model="messageInput" ref="messageTextarea"
+                  @keydown="onComposerKeydown"
+                  placeholder="Type your reply... (Enter to send, / for saved replies)"
                   class="w-full bg-transparent border-none outline-none text-sm text-on-surface resize-none max-h-32 min-h-[2rem] placeholder:text-on-surface-variant"
                   rows="1"></textarea>
                 <div class="flex justify-between items-center mt-xs pt-xs sm:mt-sm sm:pt-sm border-t border-outline-variant/30">
                   <div class="flex gap-sm">
-                    <button @click="triggerFileInput" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center">
+                    <button @click="triggerFileInput" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center" title="Attach image">
                       <span class="material-symbols-outlined text-lg">attach_file</span>
                     </button>
                     <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
+                    <button @click="showSavedRepliesModal = true" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center" title="Saved replies">
+                      <span class="material-symbols-outlined text-lg">bookmark</span>
+                    </button>
                   </div>
                   <span class="text-xs text-on-surface-variant">{{ messageInput.length }}/500</span>
                 </div>
@@ -232,12 +253,57 @@
         <img :src="lightboxImage" class="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl border border-white/10 animate-scale-in" />
       </div>
     </Transition>
-  </AppLayout>
+
+    <!-- Manage Saved Replies Modal -->
+    <Transition name="fade">
+      <div v-if="showSavedRepliesModal" @click.self="showSavedRepliesModal = false"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-lg">
+        <div class="glass-purple w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl border border-outline-variant/30 max-h-[85vh] flex flex-col">
+          <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+            <h3 class="font-display font-semibold text-lg text-on-surface">Saved Replies</h3>
+            <button @click="showSavedRepliesModal = false" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
+              <span class="material-symbols-outlined text-lg">close</span>
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-lg space-y-sm">
+            <div v-if="savedReplies.length === 0" class="text-center py-lg">
+              <span class="material-symbols-outlined text-on-surface-variant text-4xl block mb-xs">bookmark_border</span>
+              <p class="text-xs text-on-surface-variant">No saved replies yet. Add one below.</p>
+            </div>
+            <div v-for="reply in savedReplies" :key="reply._id || reply.id"
+              class="flex items-start justify-between gap-sm p-md rounded-xl bg-surface-container-low border border-outline-variant/20">
+              <div class="min-w-0">
+                <p class="font-mono font-bold text-xs text-primary">/{{ reply.shortcut }}</p>
+                <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">{{ reply.message }}</p>
+              </div>
+              <button @click="deleteSavedReply(reply)" class="text-on-surface-variant hover:text-error transition-colors cursor-pointer shrink-0" title="Delete">
+                <span class="material-symbols-outlined text-base">delete</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-lg border-t border-outline-variant bg-surface-container space-y-sm">
+            <div class="flex gap-sm">
+              <span class="flex items-center px-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface-variant font-mono text-sm">/</span>
+              <input v-model="newReplyShortcut" placeholder="shortcut"
+                class="w-28 bg-surface-container-low border border-outline-variant rounded-lg px-sm py-sm text-sm text-on-surface focus:border-primary outline-none font-mono" />
+              <input v-model="newReplyMessage" placeholder="Full reply message..." @keydown.enter="addSavedReply"
+                class="flex-1 min-w-0 bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm text-sm text-on-surface focus:border-primary outline-none" />
+            </div>
+            <button @click="addSavedReply" :disabled="savingReply || !newReplyShortcut.trim() || !newReplyMessage.trim()"
+              class="w-full btn-primary py-sm text-xs font-bold uppercase tracking-wider disabled:opacity-50 cursor-pointer">
+              {{ savingReply ? 'Saving...' : 'Add Saved Reply' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
-import AppLayout from '@/components/layout/AppLayout.vue'
+import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
 import { useAuthStore } from '@/store/auth'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -261,6 +327,15 @@ const messagesLoading = ref(false)
 const fileInput         = ref(null)
 const attachmentPreview = ref(null)
 const lightboxImage     = ref(null)
+
+// Saved replies (canned responses) -- typed as /shortcut in the composer
+const savedReplies         = ref([])
+const messageTextarea      = ref(null)
+const slashActiveIndex     = ref(0)
+const showSavedRepliesModal = ref(false)
+const newReplyShortcut     = ref('')
+const newReplyMessage      = ref('')
+const savingReply          = ref(false)
 
 let socket = null
 
@@ -347,6 +422,7 @@ onMounted(async () => {
   } finally {
     ui.stopLoading()
   }
+  fetchSavedReplies()
 })
 
 onUnmounted(() => {
@@ -509,6 +585,90 @@ async function sendMessage() {
   }
 }
 
+// ─── Saved Replies (/shortcut) ─────────────────────────────────────────────
+const slashMatches = computed(() => {
+  if (!messageInput.value.startsWith('/')) return []
+  const query = messageInput.value.slice(1).toLowerCase()
+  return savedReplies.value.filter(r => r.shortcut.toLowerCase().includes(query))
+})
+
+watch(slashMatches, () => { slashActiveIndex.value = 0 })
+
+function onComposerKeydown(e) {
+  if (slashMatches.value.length > 0) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      slashActiveIndex.value = (slashActiveIndex.value + 1) % slashMatches.value.length
+      return
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      slashActiveIndex.value = (slashActiveIndex.value - 1 + slashMatches.value.length) % slashMatches.value.length
+      return
+    }
+    if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault()
+      applySavedReply(slashMatches.value[slashActiveIndex.value])
+      return
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      messageInput.value = ''
+      return
+    }
+  }
+
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    sendMessage()
+  }
+}
+
+async function applySavedReply(reply) {
+  messageInput.value = reply.message
+  await nextTick()
+  messageTextarea.value?.focus()
+}
+
+async function fetchSavedReplies() {
+  try {
+    const { data } = await api.get('/support/saved-replies')
+    savedReplies.value = data.data
+  } catch (e) {
+    console.error('Failed to load saved replies', e)
+  }
+}
+
+async function addSavedReply() {
+  if (!newReplyShortcut.value.trim() || !newReplyMessage.value.trim()) return
+  savingReply.value = true
+  try {
+    const { data } = await api.post('/support/saved-replies', {
+      shortcut: newReplyShortcut.value.trim(),
+      message: newReplyMessage.value.trim()
+    })
+    savedReplies.value.push(data.data)
+    savedReplies.value.sort((a, b) => a.shortcut.localeCompare(b.shortcut))
+    newReplyShortcut.value = ''
+    newReplyMessage.value = ''
+    ui.success('Saved reply added')
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to add saved reply')
+  } finally {
+    savingReply.value = false
+  }
+}
+
+async function deleteSavedReply(reply) {
+  const id = reply._id || reply.id
+  try {
+    await api.delete(`/support/saved-replies/${id}`)
+    savedReplies.value = savedReplies.value.filter(r => (r._id || r.id) !== id)
+  } catch (e) {
+    ui.error('Failed to delete saved reply')
+  }
+}
+
 function isStaffSender(msg) {
   return ['staff', 'superadmin'].includes(msg.senderRole || msg.senderId?.role)
 }
@@ -528,14 +688,14 @@ function formatTime(date) {
 </script>
 
 <style scoped>
-.glass {
-  background: rgba(42, 32, 61, 0.6);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+.glass-purple {
+  background: rgba(22, 19, 31, 0.97);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(199, 170, 255, 0.15);
+}
 
 .animate-scale-in {
   animation: scaleIn 0.3s ease-out;
