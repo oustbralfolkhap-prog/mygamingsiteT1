@@ -80,16 +80,37 @@
   <link rel="preload" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Inter:wght@400;500;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Inter:wght@400;500;700&display=swap"></noscript>
   <!-- Material Symbols is a *ligature* icon font -- literal text like
-       "person" or "close" gets converted to an icon glyph. Deferring this
-       one (like the text fonts above) makes every icon on the page flash as
-       raw fallback-font text until the stylesheet swaps in, which reads as
-       broken rather than a normal font-loading flash. Loaded as a normal
-       blocking stylesheet instead, with display=block so even the brief
-       font *file* download (after the CSS itself is applied) hides the
-       ligature text rather than flashing it. -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&display=block">
+       "person" or "close" gets converted to an icon glyph. Self-hosted
+       (public/fonts/) rather than loaded from fonts.googleapis.com: that
+       CDN is routinely blocked by ad blockers, privacy extensions, and
+       corporate/school networks, which left every icon on the site stuck
+       showing raw ligature text ("home", "person", ...) instead of icons
+       for anyone it was blocked for -- not a flash, a permanent break,
+       since there's nothing to retry if the browser never fetches it.
+       display=block still hides the ligature text during the brief local
+       font-file load, but now that load can't fail from a third party. -->
   <style>
+    @font-face {
+      font-family: 'Material Symbols Outlined';
+      font-style: normal;
+      font-weight: 100 700;
+      font-display: block;
+      src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
+    }
     .material-symbols-outlined {
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 24px;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      display: inline-block;
+      white-space: nowrap;
+      word-wrap: normal;
+      direction: ltr;
+      -webkit-font-feature-settings: 'liga';
+      -webkit-font-smoothing: antialiased;
       font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
     }
   </style>
