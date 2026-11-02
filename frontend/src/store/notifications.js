@@ -3,18 +3,13 @@ import { ref } from 'vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
 
-// Self-hosted (public/sounds/) -- see the chat widget's own notification
-// sound for why: a previous version of that one pointed at a third-party CDN
-// that silently started 403ing, so the sound never actually played.
-const successSound = new Audio('/sounds/success.mp3')
-successSound.volume = 0.5
-const failureSound = new Audio('/sounds/failure.mp3')
-failureSound.volume = 0.5
-// Reuses the chat widget's own neutral chime for generic ("info"-tone)
-// notifications -- game account updates, etc. -- that aren't a clear
-// success/failure.
-const infoSound = new Audio('/sounds/notify.mp3')
-infoSound.volume = 0.5
+// One classic bell "ding" for every non-chat notification (success, error,
+// and info tones alike) -- chat has its own distinct sound (see
+// components/ui/ChatWidget.vue) since that's a different kind of event. Self
+// -hosted (public/sounds/) so playback never depends on a third-party CDN
+// staying up.
+const bellSound = new Audio('/sounds/bell.mp3')
+bellSound.volume = 0.5
 
 export const useNotificationsStore = defineStore('notifications', () => {
   const items = ref([])
@@ -59,17 +54,13 @@ export const useNotificationsStore = defineStore('notifications', () => {
     const ui = useUiStore()
     if (notification.tone === 'success') {
       ui.success(notification.message, 6000)
-      successSound.currentTime = 0
-      successSound.play().catch(() => {})
     } else if (notification.tone === 'error') {
       ui.error(notification.message, 6000)
-      failureSound.currentTime = 0
-      failureSound.play().catch(() => {})
     } else {
       ui.info(notification.message, 6000)
-      infoSound.currentTime = 0
-      infoSound.play().catch(() => {})
     }
+    bellSound.currentTime = 0
+    bellSound.play().catch(() => {})
   }
 
   return { items, unreadCount, loaded, fetchNotifications, markAllRead, handleIncoming }

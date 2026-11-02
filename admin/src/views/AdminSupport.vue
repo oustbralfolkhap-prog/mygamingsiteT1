@@ -267,7 +267,7 @@ let socket = null
 // Self-hosted (public/sounds/) -- a previous version pointed at a third-party
 // CDN URL that silently started returning 403s, so the chime never actually
 // played for agents either.
-const notificationSound = new Audio('/sounds/notify.mp3')
+const notificationSound = new Audio('/sounds/chat.mp3')
 notificationSound.volume = 0.5
 
 const connectSocket = () => {

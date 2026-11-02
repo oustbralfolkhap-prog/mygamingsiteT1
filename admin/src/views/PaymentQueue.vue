@@ -371,7 +371,7 @@ let socket = null
 
 // Self-hosted (public/sounds/) -- the previous CDN URL here started 403ing,
 // so this chime silently never played for anyone either.
-const notificationSound = new Audio('/sounds/notify.mp3')
+const notificationSound = new Audio('/sounds/bell.mp3')
 notificationSound.volume = 0.5
 
 async function fetchPaymentsSilent() {
