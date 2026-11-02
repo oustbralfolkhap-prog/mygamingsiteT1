@@ -15,16 +15,6 @@
             <span class="text-[9px] font-bold text-secondary uppercase tracking-wider mt-0.5">Slots</span>
           </div>
         </router-link>
-        <!-- Desktop Nav -->
-        <nav class="hidden md:flex gap-lg">
-          <router-link v-for="link in navLinks" :key="link.to" :to="link.to"
-            class="font-body text-sm transition-colors duration-200 cursor-pointer"
-            :class="$route.path === link.to
-              ? 'text-primary font-bold border-b-2 border-primary pb-0.5'
-              : 'text-on-surface-variant hover:text-primary'">
-            {{ link.label }}
-          </router-link>
-        </nav>
       </div>
 
       <!-- Right Side -->
@@ -63,12 +53,6 @@ import { useUiStore } from '@/store/ui'
 
 const auth = useAuthStore()
 const ui   = useUiStore()
-
-const navLinks = [
-  { to: '/',             label: 'Dashboard' },
-  { to: '/credentials', label: 'API Credentials' },
-  { to: '/support',     label: 'Live Support' },
-]
 </script>
 
 <script>

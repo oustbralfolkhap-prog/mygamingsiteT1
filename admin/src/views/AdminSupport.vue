@@ -303,24 +303,27 @@ const connectSocket = () => {
         thread.unreadCount = activity.unreadCount;
         if (activity.message.senderRole === 'user') {
           playChime();
+          notifyNewMessage(activity.message);
         }
       }
-      
+
       threads.value.sort((a, b) => new Date(b.lastMessageAt || b.createdAt) - new Date(a.lastMessageAt || a.createdAt));
     } else {
       await fetchThreads();
       if (activity.message.senderRole === 'user') {
         playChime();
+        notifyNewMessage(activity.message);
       }
     }
   });
-  
+
   socket.on('new_message', (msg) => {
     const exists = currentMessages.value.some(m => (m._id || m.id) === (msg._id || msg.id));
     if (!exists) {
       currentMessages.value.push(msg);
       if (msg.senderRole === 'user') {
         playChime();
+        notifyNewMessage(msg);
       }
       nextTick(() => {
         if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
@@ -352,6 +355,13 @@ onUnmounted(() => {
 
 function playChime() {
   notificationSound.play().catch(e => console.log('Audio autoplay blocked or failed', e))
+}
+
+function notifyNewMessage(message) {
+  const senderName = message.senderId?.name || 'Guest User'
+  const preview = (message.message || '').trim() || 'Sent an image'
+  const truncated = preview.length > 80 ? preview.slice(0, 80) + '…' : preview
+  ui.info(`${senderName}: ${truncated}`, 5000)
 }
 
 async function fetchThreads() {

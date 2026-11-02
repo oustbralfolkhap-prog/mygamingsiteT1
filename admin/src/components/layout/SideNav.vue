@@ -28,6 +28,7 @@
     <!-- Nav Items -->
     <nav class="flex-1 flex flex-col gap-1">
       <router-link v-for="item in visibleAdminItems" :key="item.to" :to="item.to"
+        :target="item.to === '/support' ? '_blank' : undefined"
         @click="ui.closeSidebar()"
         :class="isActive(item.to) ? 'sidebar-item-active' : 'sidebar-item'">
         <span class="material-symbols-outlined text-xl">{{ item.icon }}</span>
