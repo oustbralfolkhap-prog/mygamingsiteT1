@@ -12,6 +12,7 @@ const {
 } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const financialLimiter = require('../middleware/financialLimiter');
+const { notifyUser } = require('../config/notifications');
 const router = express.Router();
 
 // ─── Player Withdrawal Operations ───
@@ -342,9 +343,23 @@ router.patch('/admin/requests/:id', async (req, res) => {
         : proofUrl;
       request.proofUrl = uploadedProofUrl;
       await request.save();
+
+      await notifyUser(request.userId, {
+        type: 'withdrawal_approved',
+        title: 'Withdrawal Approved',
+        message: `Your withdrawal of $${request.amount.toFixed(2)} has been approved and sent.`,
+        amount: request.amount
+      });
     } else if (status === 'rejected') {
       // Refund the locked amount back to the player's cash balance atomically
       await User.findByIdAndUpdate(request.userId, { $inc: { depositBalance: request.amount } });
+
+      await notifyUser(request.userId, {
+        type: 'withdrawal_rejected',
+        title: 'Withdrawal Rejected',
+        message: `Your withdrawal of $${request.amount.toFixed(2)} was rejected and refunded to your balance.${adminNotes ? ' Reason: ' + adminNotes : ''}`,
+        amount: request.amount
+      });
     }
 
     // Save Audit log

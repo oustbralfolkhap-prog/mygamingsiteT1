@@ -6,6 +6,7 @@ const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSe
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
 const { decrypt } = require('../config/encryption');
+const { notifyUser } = require('../config/notifications');
 const router = express.Router();
 
 // Every admin route requires auth; which specific routes a given staff
@@ -535,6 +536,20 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
         status: 'completed',
         notes: isFreeplay ? 'P2P Deposit below $5 credited as Freeplay' : 'Chime/PayPal P2P Deposit',
         processedBy: req.user._id
+      });
+
+      await notifyUser(payment.userId._id, {
+        type: 'deposit_approved',
+        title: 'Deposit Approved',
+        message: `Your deposit of $${payment.amount.toFixed(2)} has been approved and added to your ${isFreeplay ? 'freeplay' : 'deposit'} balance.`,
+        amount: payment.amount
+      });
+    } else if (status === 'rejected') {
+      await notifyUser(payment.userId._id, {
+        type: 'deposit_rejected',
+        title: 'Deposit Rejected',
+        message: `Your deposit of $${payment.amount.toFixed(2)} was rejected.${internalNotes ? ' Reason: ' + internalNotes : ''}`,
+        amount: payment.amount
       });
     }
 

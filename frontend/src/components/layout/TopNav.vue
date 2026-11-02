@@ -46,6 +46,9 @@
             DEPOSIT
           </router-link>
 
+          <!-- Notifications -->
+          <NotificationBell />
+
           <!-- Avatar (Clickable to redirect to profile page) -->
           <router-link to="/profile" class="relative group cursor-pointer active:scale-95 transition-transform flex-shrink-0" title="Edit Profile">
             <img :src="auth.user?.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown'"
@@ -186,6 +189,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
+import NotificationBell from '@/components/ui/NotificationBell.vue'
 
 const auth = useAuthStore()
 const ui = useUiStore()

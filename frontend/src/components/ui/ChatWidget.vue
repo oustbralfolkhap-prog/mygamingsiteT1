@@ -148,6 +148,7 @@
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { useNotificationsStore } from '@/store/notifications'
 import api, { getGuestToken } from '@/composables/useApi'
 
 const auth             = useAuthStore()
@@ -297,6 +298,23 @@ function connectSocket() {
       nextTick(() => {
         if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight;
       });
+    }
+  });
+
+  // This is the one socket connection every page keeps open (guest or
+  // logged in), so it also doubles as the delivery channel for account
+  // notifications (deposit/withdrawal approved/rejected, etc.) and live
+  // balance updates -- see routes/admin.js, routes/withdrawals.js and
+  // config/notifications.js on the backend. A guest will simply never
+  // receive these (nothing server-side ever emits them to a guest's room).
+  socket.on('notification', (notification) => {
+    useNotificationsStore().handleIncoming(notification);
+  });
+
+  socket.on('balance_update', (balances) => {
+    if (auth.user) {
+      auth.user.depositBalance = balances.depositBalance;
+      auth.user.freeplayBalance = balances.freeplayBalance;
     }
   });
 }

@@ -72,6 +72,13 @@ function initSocket(server) {
   ioInstance.on('connection', (socket) => {
     debugLog(`[SOCKET CONNECTED] Socket ID: ${socket.id}, User: ${socket.user.email} (${socket.user.role})`);
 
+    // Every authenticated connection auto-joins a room named after its own
+    // user id -- lets the server push account-level events (deposit/
+    // withdrawal notifications, live balance updates) straight to this user
+    // via io.to(userId).emit(...) without needing to track socket ids, and
+    // without the client having to explicitly subscribe to anything.
+    socket.join(socket.user._id.toString());
+
     // Handle joining a support thread room — verify the socket's user actually
     // owns this thread (or is staff) before letting them listen in, otherwise
     // any logged-in user could eavesdrop on any other user's private chat by

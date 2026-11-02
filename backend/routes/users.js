@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const { protect } = require('../middleware/auth');
 const financialLimiter = require('../middleware/financialLimiter');
 const User = require('../models/User');
-const { ScoreTransaction, AuditLog } = require('../models/index');
+const { ScoreTransaction, AuditLog, Notification } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const router = express.Router();
 
@@ -183,6 +183,38 @@ router.get('/transactions', protect, async (req, res) => {
       .lean();
     const total = await ScoreTransaction.countDocuments({ userId: req.user._id });
     res.json({ success: true, data: transactions, pagination: { page, limit, total } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Notifications (deposit/withdrawal approved/rejected, etc.) ───────────────
+// Live delivery happens over the socket (see config/notifications.js); this is
+// what backs the notification bell's dropdown and lets the unread count
+// survive a page reload or a period the user wasn't connected.
+router.get('/notifications', protect, async (req, res) => {
+  try {
+    const { page = 1, limit = 20 } = req.query;
+    const [notifications, unreadCount] = await Promise.all([
+      Notification.find({ userId: req.user._id })
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .lean(),
+      Notification.countDocuments({ userId: req.user._id, isRead: false })
+    ]);
+    res.json({ success: true, data: notifications, unreadCount });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+router.post('/notifications/read-all', protect, async (req, res) => {
+  try {
+    await Notification.updateMany({ userId: req.user._id, isRead: false }, { isRead: true });
+    res.json({ success: true });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

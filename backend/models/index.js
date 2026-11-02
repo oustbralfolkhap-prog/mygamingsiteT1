@@ -161,6 +161,21 @@ const counterSchema = new mongoose.Schema({
   seq: { type: Number, default: 0 }
 });
 
+// ─── Notification ─────────────────────────────────────────────────────────────
+// Persisted record of an account event worth surfacing to the player (deposit/
+// withdrawal approved or rejected, etc.) -- backs both the notification bell's
+// history and the unread count. Delivered live via a socket event (see
+// config/notifications.js) when the player is connected; this record is what
+// lets them still see it later if they weren't.
+const notificationSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  type: { type: String, enum: ['deposit_approved', 'deposit_rejected', 'withdrawal_approved', 'withdrawal_rejected'], required: true },
+  title: { type: String, required: true },
+  message: { type: String, required: true },
+  amount: { type: Number },
+  isRead: { type: Boolean, default: false }
+}, { timestamps: true });
+
 // ─── Indexes ──────────────────────────────────────────────────────────────────
 spinRewardSchema.index({ userId: 1, spinDate: -1 });
 scoreTransactionSchema.index({ userId: 1, createdAt: -1 });
@@ -173,6 +188,7 @@ paymentConfirmationSchema.index({ status: 1, createdAt: -1 });
 withdrawalRequestSchema.index({ userId: 1, createdAt: -1 });
 withdrawalRequestSchema.index({ status: 1, createdAt: -1 });
 auditLogSchema.index({ createdAt: -1 });
+notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
 
 module.exports = {
   SpinReward: mongoose.model('SpinReward', spinRewardSchema),
@@ -186,5 +202,6 @@ module.exports = {
   WheelSegment: mongoose.model('WheelSegment', wheelSegmentSchema),
   PayoutMethod: mongoose.model('PayoutMethod', payoutMethodSchema),
   WithdrawalRequest: mongoose.model('WithdrawalRequest', withdrawalRequestSchema),
-  Counter: mongoose.model('Counter', counterSchema)
+  Counter: mongoose.model('Counter', counterSchema),
+  Notification: mongoose.model('Notification', notificationSchema)
 };
