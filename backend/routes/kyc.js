@@ -31,8 +31,8 @@ router.post('/submit', protect, async (req, res) => {
     }
 
     const {
-      legalFirstName, legalLastName, dateOfBirth,
-      street, city, state, zip, country,
+      legalFirstName, legalMiddleName, legalLastName, dateOfBirth, nationality, gender,
+      street, apartmentUnit, city, state, zip, country,
       idType, idNumber, idFrontUrl, idBackUrl
     } = req.body;
 
@@ -40,11 +40,13 @@ router.post('/submit', protect, async (req, res) => {
     if (!legalFirstName?.trim()) missing.push('legal first name');
     if (!legalLastName?.trim()) missing.push('legal last name');
     if (!dateOfBirth) missing.push('date of birth');
+    if (!nationality?.trim()) missing.push('nationality');
     if (!street?.trim()) missing.push('street address');
     if (!city?.trim()) missing.push('city');
     if (!state?.trim()) missing.push('state');
     if (!zip?.trim()) missing.push('ZIP code');
-    if (!['drivers_license', 'state_id', 'passport'].includes(idType)) missing.push('ID type');
+    if (!country?.trim()) missing.push('country');
+    if (!['passport', 'national_id', 'drivers_license'].includes(idType)) missing.push('ID type');
     if (!idNumber?.trim()) missing.push('ID number');
     if (!idFrontUrl) missing.push('front of ID photo');
     if (missing.length) {
@@ -63,10 +65,14 @@ router.post('/submit', protect, async (req, res) => {
     const submission = await KycSubmission.create({
       userId: req.user._id,
       legalFirstName: legalFirstName.trim(),
+      legalMiddleName: legalMiddleName?.trim() || undefined,
       legalLastName: legalLastName.trim(),
       dateOfBirth: dob,
+      nationality: nationality.trim(),
+      gender: ['male', 'female', 'other'].includes(gender) ? gender : '',
       address: {
         street: street.trim(),
+        apartmentUnit: apartmentUnit?.trim() || undefined,
         city: city.trim(),
         state: state.trim(),
         zip: zip.trim(),

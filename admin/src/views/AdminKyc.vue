@@ -79,19 +79,27 @@
               <div class="grid grid-cols-2 gap-md text-xs">
                 <div>
                   <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Legal Name</p>
-                  <p class="text-on-surface font-semibold mt-0.5">{{ selectedSubmission.legalFirstName }} {{ selectedSubmission.legalLastName }}</p>
+                  <p class="text-on-surface font-semibold mt-0.5">{{ selectedSubmission.legalFirstName }} {{ selectedSubmission.legalMiddleName }} {{ selectedSubmission.legalLastName }}</p>
                 </div>
                 <div>
                   <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Date of Birth</p>
                   <p class="text-on-surface font-semibold mt-0.5">{{ formatDate(selectedSubmission.dateOfBirth) }}</p>
                 </div>
+                <div>
+                  <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Nationality</p>
+                  <p class="text-on-surface font-semibold mt-0.5">{{ selectedSubmission.nationality || '—' }}</p>
+                </div>
+                <div>
+                  <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Gender</p>
+                  <p class="text-on-surface font-semibold mt-0.5 capitalize">{{ selectedSubmission.gender || 'Not specified' }}</p>
+                </div>
                 <div class="col-span-2">
                   <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Address</p>
-                  <p class="text-on-surface font-semibold mt-0.5">{{ selectedSubmission.address?.street }}, {{ selectedSubmission.address?.city }}, {{ selectedSubmission.address?.state }} {{ selectedSubmission.address?.zip }}, {{ selectedSubmission.address?.country }}</p>
+                  <p class="text-on-surface font-semibold mt-0.5">{{ selectedSubmission.address?.street }}{{ selectedSubmission.address?.apartmentUnit ? ', ' + selectedSubmission.address.apartmentUnit : '' }}, {{ selectedSubmission.address?.city }}, {{ selectedSubmission.address?.state }} {{ selectedSubmission.address?.zip }}, {{ selectedSubmission.address?.country }}</p>
                 </div>
                 <div>
                   <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">ID Type</p>
-                  <p class="text-on-surface font-semibold mt-0.5 capitalize">{{ selectedSubmission.idType?.replace('_', ' ') }}</p>
+                  <p class="text-on-surface font-semibold mt-0.5">{{ formatIdType(selectedSubmission.idType) }}</p>
                 </div>
                 <div>
                   <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">ID Number</p>
@@ -241,5 +249,10 @@ const lightboxImage = ref(null)
 function formatDate(d) {
   if (!d) return ''
   return new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+const ID_TYPE_LABELS = { passport: 'Passport', national_id: 'National ID', drivers_license: "Driver's License" }
+function formatIdType(type) {
+  return ID_TYPE_LABELS[type] || type
 }
 </script>

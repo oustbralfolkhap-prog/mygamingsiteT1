@@ -210,16 +210,20 @@ const savedReplySchema = new mongoose.Schema({
 const kycSubmissionSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   legalFirstName: { type: String, required: true },
+  legalMiddleName: { type: String },
   legalLastName: { type: String, required: true },
   dateOfBirth: { type: Date, required: true },
+  nationality: { type: String, required: true },
+  gender: { type: String, enum: ['male', 'female', 'other', ''], default: '' },
   address: {
     street: { type: String, required: true },
+    apartmentUnit: { type: String },
     city: { type: String, required: true },
     state: { type: String, required: true },
     zip: { type: String, required: true },
     country: { type: String, required: true, default: 'United States' }
   },
-  idType: { type: String, enum: ['drivers_license', 'state_id', 'passport'], required: true },
+  idType: { type: String, enum: ['passport', 'national_id', 'drivers_license'], required: true },
   idNumber: { type: String, required: true },
   idFrontUrl: { type: String, required: true },
   idBackUrl: { type: String },
