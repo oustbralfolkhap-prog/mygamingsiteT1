@@ -540,6 +540,7 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
 
       await notifyUser(payment.userId._id, {
         type: 'deposit_approved',
+        tone: 'success',
         title: 'Deposit Approved',
         message: `Your deposit of $${payment.amount.toFixed(2)} has been approved and added to your ${isFreeplay ? 'freeplay' : 'deposit'} balance.`,
         amount: payment.amount
@@ -547,6 +548,7 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
     } else if (status === 'rejected') {
       await notifyUser(payment.userId._id, {
         type: 'deposit_rejected',
+        tone: 'error',
         title: 'Deposit Rejected',
         message: `Your deposit of $${payment.amount.toFixed(2)} was rejected.${internalNotes ? ' Reason: ' + internalNotes : ''}`,
         amount: payment.amount
@@ -975,6 +977,8 @@ router.get('/players/:id', requirePermission('players'), async (req, res) => {
 });
 
 // 3. Update player details & wallet balances (NO email, NO avatar editing)
+const VIP_TIER_ORDER = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'black_diamond'];
+
 router.patch('/players/:id', requirePermission('players'), async (req, res) => {
   try {
     const { name, firstName, lastName, age, gender, vipTier, vipPoints, depositBalance, freeplayBalance, status, password } = req.body;
@@ -984,10 +988,13 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
       return res.status(404).json({ success: false, message: 'Player not found.' });
     }
 
+    const previousVipTier = player.vipTier;
+    const previousStatus = player.status;
+
     if (name !== undefined) player.name = name;
     if (firstName !== undefined) player.firstName = firstName;
     if (lastName !== undefined) player.lastName = lastName;
-    
+
     if (age !== undefined && age !== null && age !== '') {
       const parsedAge = parseInt(age);
       if (isNaN(parsedAge) || parsedAge < 18 || parsedAge >= 100) {
@@ -1011,6 +1018,44 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
     }
 
     await player.save();
+
+    // VIP tier change notification -- direction (upgrade/downgrade) decided
+    // by position in the tier ladder, not just "it changed".
+    if (vipTier !== undefined && vipTier !== previousVipTier) {
+      const isUpgrade = VIP_TIER_ORDER.indexOf(vipTier) > VIP_TIER_ORDER.indexOf(previousVipTier);
+      const tierLabel = vipTier.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
+      await notifyUser(player._id, {
+        type: isUpgrade ? 'vip_tier_upgraded' : 'vip_tier_downgraded',
+        tone: isUpgrade ? 'success' : 'error',
+        title: isUpgrade ? 'VIP Tier Upgraded!' : 'VIP Tier Changed',
+        message: isUpgrade
+          ? `Congratulations! You've been upgraded to ${tierLabel} tier.`
+          : `Your VIP tier has been changed to ${tierLabel}.`
+      });
+    }
+
+    // Account status change notification (suspended/banned/reactivated).
+    if (status !== undefined && status !== previousStatus) {
+      if (status === 'suspended') {
+        await notifyUser(player._id, {
+          type: 'account_suspended', tone: 'error',
+          title: 'Account Suspended',
+          message: 'Your account has been suspended. Contact support if you believe this is a mistake.'
+        });
+      } else if (status === 'banned') {
+        await notifyUser(player._id, {
+          type: 'account_banned', tone: 'error',
+          title: 'Account Banned',
+          message: 'Your account has been banned. Contact support for more information.'
+        });
+      } else if (status === 'active' && (previousStatus === 'suspended' || previousStatus === 'banned')) {
+        await notifyUser(player._id, {
+          type: 'account_reactivated', tone: 'success',
+          title: 'Account Reactivated',
+          message: 'Your account has been reactivated. Welcome back!'
+        });
+      }
+    }
 
     await AuditLog.create({
       actorId: req.user._id,
@@ -1084,6 +1129,8 @@ router.patch('/players/:id/game-accounts/:accountId', requirePermission('players
       }
     }
 
+    const credentialsChanged = username !== undefined || password !== undefined;
+
     if (username !== undefined) account.username = username;
     if (password !== undefined) account.password = password;
     if (balance !== undefined) account.balance = Number(balance);
@@ -1101,6 +1148,18 @@ router.patch('/players/:id/game-accounts/:accountId', requirePermission('players
       metadata: { gameName: account.gameName, username: account.username },
       status: 'success'
     });
+
+    // Only worth a notification when the actual login details changed -- a
+    // balance sync or an internal note edit isn't something the player needs
+    // to be pinged about.
+    if (credentialsChanged) {
+      await notifyUser(account.userId, {
+        type: 'game_account_updated',
+        tone: 'info',
+        title: 'Game Account Updated',
+        message: `Your login details for ${account.gameDisplayName} have been updated.`
+      });
+    }
 
     res.json({ success: true, data: { ...account.toObject(), password: decrypt(account.password) } });
   } catch (error) {
@@ -1152,6 +1211,13 @@ router.post('/players/:id/game-accounts', requirePermission('players'), async (r
       entityId: account._id,
       metadata: { gameName, username },
       status: 'success'
+    });
+
+    await notifyUser(player._id, {
+      type: 'game_account_created',
+      tone: 'success',
+      title: 'New Game Account Ready',
+      message: `Your ${gameDisplayName} account is ready to play.`
     });
 
     res.status(201).json({ success: true, data: { ...account.toObject(), password: decrypt(account.password) } });

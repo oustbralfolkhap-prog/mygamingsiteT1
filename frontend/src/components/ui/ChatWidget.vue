@@ -311,10 +311,12 @@ function connectSocket() {
     useNotificationsStore().handleIncoming(notification);
   });
 
-  socket.on('balance_update', (balances) => {
+  socket.on('balance_update', (snapshot) => {
     if (auth.user) {
-      auth.user.depositBalance = balances.depositBalance;
-      auth.user.freeplayBalance = balances.freeplayBalance;
+      auth.user.depositBalance = snapshot.depositBalance;
+      auth.user.freeplayBalance = snapshot.freeplayBalance;
+      if (snapshot.vipTier !== undefined) auth.user.vipTier = snapshot.vipTier;
+      if (snapshot.status !== undefined) auth.user.status = snapshot.status;
     }
   });
 }

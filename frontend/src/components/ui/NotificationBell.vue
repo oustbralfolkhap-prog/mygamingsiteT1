@@ -28,8 +28,8 @@
             class="px-lg py-md border-b border-outline-variant/15 flex gap-sm"
             :class="!n.isRead ? 'bg-primary/5' : ''">
             <span class="material-symbols-outlined text-lg shrink-0 mt-0.5"
-              :class="n.type.endsWith('_approved') ? 'text-green-400' : 'text-error'">
-              {{ n.type.endsWith('_approved') ? 'check_circle' : 'cancel' }}
+              :class="toneClass(n.tone)">
+              {{ toneIcon(n.tone) }}
             </span>
             <div class="min-w-0">
               <p class="font-bold text-xs text-on-surface">{{ n.title }}</p>
@@ -57,6 +57,18 @@ onMounted(() => {
 function toggle() {
   open.value = !open.value
   if (open.value) notifications.markAllRead()
+}
+
+function toneClass(tone) {
+  if (tone === 'success') return 'text-green-400'
+  if (tone === 'error') return 'text-error'
+  return 'text-secondary'
+}
+
+function toneIcon(tone) {
+  if (tone === 'success') return 'check_circle'
+  if (tone === 'error') return 'cancel'
+  return 'info'
 }
 
 function formatTime(date) {

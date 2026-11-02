@@ -346,6 +346,7 @@ router.patch('/admin/requests/:id', async (req, res) => {
 
       await notifyUser(request.userId, {
         type: 'withdrawal_approved',
+        tone: 'success',
         title: 'Withdrawal Approved',
         message: `Your withdrawal of $${request.amount.toFixed(2)} has been approved and sent.`,
         amount: request.amount
@@ -356,6 +357,7 @@ router.patch('/admin/requests/:id', async (req, res) => {
 
       await notifyUser(request.userId, {
         type: 'withdrawal_rejected',
+        tone: 'error',
         title: 'Withdrawal Rejected',
         message: `Your withdrawal of $${request.amount.toFixed(2)} was rejected and refunded to your balance.${adminNotes ? ' Reason: ' + adminNotes : ''}`,
         amount: request.amount

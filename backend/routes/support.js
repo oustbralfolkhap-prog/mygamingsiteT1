@@ -6,6 +6,7 @@ const User = require('../models/User');
 const { ChatThread, ChatMessage, Counter } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const { getIO } = require('../config/socket');
+const { notifyUser } = require('../config/notifications');
 const router = express.Router();
 
 const WELCOME_MESSAGE = "👋 Welcome to Uptown Slots! Our support team is online and available right now — ask us anything, we're happy to help.";
@@ -261,6 +262,20 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
       });
     } catch (socketErr) {
       console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
+
+    // Also logged into the unified notification bell for discoverability --
+    // deliberately NOT surfaced as a banner/sound there too (see
+    // store/notifications.js on the frontend): the chat widget already shows
+    // this live in the open conversation and has its own badge/chime, so a
+    // second popup for the same message would just be noise.
+    if (isStaffSender) {
+      await notifyUser(thread.userId, {
+        type: 'chat_reply',
+        tone: 'info',
+        title: 'New Support Message',
+        message: message && message.trim() ? message.trim().slice(0, 140) : 'Support sent you an image.'
+      });
     }
 
     res.status(201).json({ success: true, data: populated });

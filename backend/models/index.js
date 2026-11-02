@@ -169,7 +169,21 @@ const counterSchema = new mongoose.Schema({
 // lets them still see it later if they weren't.
 const notificationSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  type: { type: String, enum: ['deposit_approved', 'deposit_rejected', 'withdrawal_approved', 'withdrawal_rejected'], required: true },
+  type: {
+    type: String,
+    enum: [
+      'deposit_approved', 'deposit_rejected',
+      'withdrawal_approved', 'withdrawal_rejected',
+      'game_account_created', 'game_account_updated',
+      'account_suspended', 'account_banned', 'account_reactivated',
+      'vip_tier_upgraded', 'vip_tier_downgraded',
+      'chat_reply'
+    ],
+    required: true
+  },
+  // Decided server-side at creation time (not inferred from `type` on the
+  // frontend) -- drives the banner color/icon and which sound plays.
+  tone: { type: String, enum: ['success', 'error', 'info'], default: 'info' },
   title: { type: String, required: true },
   message: { type: String, required: true },
   amount: { type: Number },
