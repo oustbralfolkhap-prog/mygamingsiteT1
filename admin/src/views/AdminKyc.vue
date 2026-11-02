@@ -129,7 +129,7 @@
               <!-- Review Actions -->
               <div v-if="selectedSubmission.status === 'pending'" class="space-y-md pt-md border-t border-outline-variant/20">
                 <textarea v-model="rejectionReason" placeholder="Reason for rejection (required if rejecting)..."
-                  class="input-field-dark text-xs w-full" rows="2"></textarea>
+                  class="input-field text-xs w-full bg-[#110e07]" rows="2"></textarea>
                 <div class="flex gap-md">
                   <button @click="reviewSubmission('rejected')" :disabled="processing"
                     class="flex-1 bg-error text-white font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-sm cursor-pointer disabled:opacity-50">

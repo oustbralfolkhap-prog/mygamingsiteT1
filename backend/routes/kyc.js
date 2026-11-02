@@ -192,7 +192,7 @@ router.patch('/admin/submissions/:id', protect, requirePermission('kyc'), async 
         type: 'kyc_rejected',
         tone: 'error',
         title: 'Verification Rejected',
-        message: `Your identity verification was rejected. Reason: ${rejectionReason.trim()}. Please resubmit with corrected information.`
+        message: `Your identity verification was rejected. Reason: ${rejectionReason.trim().replace(/\.+$/, '')}. Please resubmit with corrected information.`
       });
     }
 

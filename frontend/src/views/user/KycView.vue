@@ -3,13 +3,9 @@
     <div class="max-w-3xl mx-auto">
       <!-- Header -->
       <header class="text-center mb-xl">
-        <span class="inline-flex items-center gap-xs border border-primary/30 bg-primary/10 text-primary rounded-full px-md py-1.5 text-[11px] font-bold uppercase tracking-widest">
-          <span class="material-symbols-outlined text-sm">verified_user</span>
-          Premium Experience &middot; Exclusive VIP
-        </span>
-        <h1 class="font-display font-bold text-4xl md:text-5xl text-gradient-gold mt-md">KYC Verification</h1>
+        <h1 class="font-display font-bold text-4xl md:text-5xl text-gradient-gold">KYC Verification</h1>
         <p class="text-on-surface-variant text-sm md:text-base mt-sm max-w-xl mx-auto">
-          Complete your elite identity verification to unlock unlimited VIP limits, instant withdrawals, and high-roller rewards.
+          Complete your identity verification to unlock full access.
         </p>
       </header>
 
@@ -60,7 +56,9 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">First Name <span class="text-primary">*</span></label>
-                <input v-model="form.legalFirstName" placeholder="Enter first name" class="input-field" />
+                <input v-model="form.legalFirstName" @input="errors.legalFirstName = ''" :ref="el => fieldRefs.legalFirstName = el"
+                  placeholder="Enter first name" class="input-field" :class="errors.legalFirstName ? '!border-error' : ''" />
+                <p v-if="errors.legalFirstName" class="text-error text-xs mt-1">{{ errors.legalFirstName }}</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Middle Name <span class="normal-case font-normal">(optional)</span></label>
@@ -68,24 +66,34 @@
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Last Name <span class="text-primary">*</span></label>
-                <input v-model="form.legalLastName" placeholder="Enter last name" class="input-field" />
+                <input v-model="form.legalLastName" @input="errors.legalLastName = ''" :ref="el => fieldRefs.legalLastName = el"
+                  placeholder="Enter last name" class="input-field" :class="errors.legalLastName ? '!border-error' : ''" />
+                <p v-if="errors.legalLastName" class="text-error text-xs mt-1">{{ errors.legalLastName }}</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Date of Birth <span class="text-primary">*</span></label>
-                <input v-model="form.dateOfBirth" type="date" class="input-field" />
+                <input v-model="form.dateOfBirth" @input="errors.dateOfBirth = ''" :ref="el => fieldRefs.dateOfBirth = el"
+                  type="date" class="input-field" :class="errors.dateOfBirth ? '!border-error' : ''" />
+                <p v-if="errors.dateOfBirth" class="text-error text-xs mt-1">{{ errors.dateOfBirth }}</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Nationality <span class="text-primary">*</span></label>
-                <select v-model="form.nationality" class="input-field bg-[#110e07]">
-                  <option value="" disabled>Select nationality</option>
-                  <option v-for="c in countries" :key="c" :value="c">{{ c }}</option>
-                </select>
+                <div class="relative">
+                  <select v-model="form.nationality" @change="errors.nationality = ''"
+                    :ref="el => fieldRefs.nationality = el"
+                    class="input-field bg-[#110e07] appearance-none pr-10" :class="errors.nationality ? '!border-error' : ''">
+                    <option value="" disabled>Select nationality</option>
+                    <option v-for="c in countries" :key="c" :value="c">{{ c }}</option>
+                  </select>
+                  <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-lg">expand_more</span>
+                </div>
+                <p v-if="errors.nationality" class="text-error text-xs mt-1">{{ errors.nationality }}</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Gender <span class="normal-case font-normal">(optional)</span></label>
                 <div class="grid grid-cols-3 gap-xs">
                   <button type="button" v-for="g in ['male', 'female', 'other']" :key="g" @click="form.gender = form.gender === g ? '' : g"
-                    class="py-2.5 rounded-lg text-xs font-bold uppercase tracking-wide border transition-all capitalize"
+                    class="p-md rounded-lg text-xs font-bold uppercase tracking-wide border transition-all capitalize"
                     :class="form.gender === g ? 'gold-gradient text-on-primary border-transparent' : 'border-outline-variant text-on-surface-variant hover:border-primary/40'">{{ g }}</button>
                 </div>
               </div>
@@ -103,26 +111,39 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Country <span class="text-primary">*</span></label>
-                <select v-model="form.country" class="input-field bg-[#110e07]">
-                  <option value="" disabled>Select country of residence</option>
-                  <option v-for="c in countries" :key="c" :value="c">{{ c }}</option>
-                </select>
+                <div class="relative">
+                  <select v-model="form.country" @change="errors.country = ''" :ref="el => fieldRefs.country = el"
+                    class="input-field bg-[#110e07] appearance-none pr-10" :class="errors.country ? '!border-error' : ''">
+                    <option value="" disabled>Select country of residence</option>
+                    <option v-for="c in countries" :key="c" :value="c">{{ c }}</option>
+                  </select>
+                  <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-lg">expand_more</span>
+                </div>
+                <p v-if="errors.country" class="text-error text-xs mt-1">{{ errors.country }}</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">State / Province <span class="text-primary">*</span></label>
-                <input v-model="form.state" placeholder="Enter state or province" class="input-field" />
+                <input v-model="form.state" @input="errors.state = ''" :ref="el => fieldRefs.state = el"
+                  placeholder="Enter state or province" class="input-field" :class="errors.state ? '!border-error' : ''" />
+                <p v-if="errors.state" class="text-error text-xs mt-1">{{ errors.state }}</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">City <span class="text-primary">*</span></label>
-                <input v-model="form.city" placeholder="Enter city" class="input-field" />
+                <input v-model="form.city" @input="errors.city = ''" :ref="el => fieldRefs.city = el"
+                  placeholder="Enter city" class="input-field" :class="errors.city ? '!border-error' : ''" />
+                <p v-if="errors.city" class="text-error text-xs mt-1">{{ errors.city }}</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Zip Code <span class="text-primary">*</span></label>
-                <input v-model="form.zip" placeholder="Enter ZIP code" class="input-field" />
+                <input v-model="form.zip" @input="errors.zip = ''" :ref="el => fieldRefs.zip = el"
+                  placeholder="Enter ZIP code" class="input-field" :class="errors.zip ? '!border-error' : ''" />
+                <p v-if="errors.zip" class="text-error text-xs mt-1">{{ errors.zip }}</p>
               </div>
               <div class="space-y-xs sm:col-span-2">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Street Address <span class="text-primary">*</span></label>
-                <input v-model="form.street" placeholder="Enter full street address, building & house number" class="input-field" />
+                <input v-model="form.street" @input="errors.street = ''" :ref="el => fieldRefs.street = el"
+                  placeholder="Enter full street address, building & house number" class="input-field" :class="errors.street ? '!border-error' : ''" />
+                <p v-if="errors.street" class="text-error text-xs mt-1">{{ errors.street }}</p>
               </div>
               <div class="space-y-xs sm:col-span-2">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Apartment / Suite / Unit <span class="normal-case font-normal">(optional)</span></label>
@@ -160,16 +181,18 @@
 
             <div class="space-y-xs">
               <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">ID Number <span class="text-primary">*</span></label>
-              <input v-model="form.idNumber" placeholder="Enter the ID / document number" class="input-field" />
+              <input v-model="form.idNumber" @input="errors.idNumber = ''" :ref="el => fieldRefs.idNumber = el"
+                placeholder="Enter the ID / document number" class="input-field" :class="errors.idNumber ? '!border-error' : ''" />
+              <p v-if="errors.idNumber" class="text-error text-xs mt-1">{{ errors.idNumber }}</p>
             </div>
 
             <div class="space-y-xs">
               <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Front of ID <span class="text-primary">*</span></label>
-              <div @click="triggerFileInput('front')"
+              <div @click="triggerFileInput('front')" :ref="el => fieldRefs.idFrontUrl = el"
                 @dragover.prevent="dragOver.front = true" @dragleave.prevent="dragOver.front = false"
                 @drop.prevent="handleDrop($event, 'idFrontUrl', 'front')"
                 class="cursor-pointer border-2 border-dashed rounded-xl p-lg text-center transition-colors relative overflow-hidden"
-                :class="form.idFrontUrl ? 'border-primary/50' : dragOver.front ? 'border-primary bg-primary/5' : 'border-outline-variant hover:border-primary/40'">
+                :class="form.idFrontUrl ? 'border-primary/50' : errors.idFrontUrl ? '!border-error' : dragOver.front ? 'border-primary bg-primary/5' : 'border-outline-variant hover:border-primary/40'">
                 <img v-if="form.idFrontUrl" :src="form.idFrontUrl" class="w-full h-36 object-contain rounded-lg mx-auto" />
                 <template v-else>
                   <span class="material-symbols-outlined text-3xl text-on-surface-variant block mb-xs">cloud_upload</span>
@@ -177,6 +200,7 @@
                   <p class="text-[10px] text-on-surface-variant mt-1">Supports high-resolution PNG, JPG, or PDF (Max 8MB)</p>
                 </template>
               </div>
+              <p v-if="errors.idFrontUrl" class="text-error text-xs mt-1">{{ errors.idFrontUrl }}</p>
               <input type="file" ref="frontFileInput" class="hidden" accept="image/*" @change="e => handleFileInputChange(e, 'idFrontUrl')" />
             </div>
 
@@ -195,8 +219,7 @@
           </div>
 
           <!-- Actions -->
-          <div class="flex flex-col-reverse sm:flex-row justify-between items-center gap-md pt-md">
-            <button type="button" @click="saveDraft" class="btn-ghost w-full sm:w-auto">Save Draft</button>
+          <div class="flex justify-end pt-md">
             <button type="button" @click="continueToReview"
               class="btn-primary w-full sm:w-auto flex items-center justify-center gap-sm">
               Continue to Review &amp; Submit
@@ -333,19 +356,19 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { useNotificationsStore } from '@/store/notifications'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { COUNTRIES } from '@/constants/countries'
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const notifications = useNotificationsStore()
 const countries = COUNTRIES
-
-const DRAFT_KEY = 'uptownslots_kyc_draft'
 
 const loading = ref(true)
 const submitting = ref(false)
@@ -356,6 +379,8 @@ const uiStep = ref('form') // 'form' | 'review'
 const frontFileInput = ref(null)
 const backFileInput = ref(null)
 const dragOver = ref({ front: false, back: false })
+const errors = ref({})
+const fieldRefs = ref({})
 
 const docTypes = [
   { value: 'passport', label: 'Passport', sub: 'Photo page clearly visible', icon: 'flight' },
@@ -417,7 +442,7 @@ const statusTitle = computed(() => ({
 const statusMessage = computed(() => {
   if (kycStatus.value === 'rejected') {
     return submission.value?.rejectionReason
-      ? `Reason: ${submission.value.rejectionReason}. Please review and resubmit below.`
+      ? `Reason: ${submission.value.rejectionReason.trim().replace(/\.+$/, '')}. Please review and resubmit below.`
       : 'Please review and resubmit your information below.'
   }
   return {
@@ -430,8 +455,15 @@ async function fetchStatus() {
   loading.value = true
   try {
     const { data } = await api.get('/kyc/status')
+    const previousStatus = kycStatus.value
     kycStatus.value = data.data.kycStatus
     submission.value = data.data.submission
+    // If a live update (or a fresh load) finds us rejected, make sure the
+    // resubmission form is what's showing -- not a stale review/summary
+    // view left over from before the rejection came in.
+    if (kycStatus.value === 'rejected' && previousStatus !== 'rejected') {
+      uiStep.value = 'form'
+    }
   } catch (e) {
     console.error('Failed to load KYC status', e)
   } finally {
@@ -439,26 +471,19 @@ async function fetchStatus() {
   }
 }
 
-onMounted(() => {
-  fetchStatus().then(() => {
-    if (kycStatus.value === 'not_submitted') loadDraft()
-  })
+onMounted(fetchStatus)
+
+// The notifications store already receives kyc_approved/kyc_rejected pushes
+// over the live socket connection -- react immediately instead of making
+// the player refresh the page to see the new status (and, if rejected, to
+// be able to resubmit at all).
+watch(() => notifications.items[0], (newest) => {
+  if (!newest) return
+  if (newest.type === 'kyc_approved' || newest.type === 'kyc_rejected') {
+    fetchStatus()
+    auth.fetchMe()
+  }
 })
-
-function loadDraft() {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY)
-    if (!raw) return
-    const draft = JSON.parse(raw)
-    form.value = { ...form.value, ...draft }
-  } catch (e) { /* ignore corrupt draft */ }
-}
-
-function saveDraft() {
-  const { idFrontUrl, idBackUrl, ...rest } = form.value
-  localStorage.setItem(DRAFT_KEY, JSON.stringify(rest))
-  ui.info('Draft saved on this device.')
-}
 
 function triggerFileInput(which) {
   if (which === 'front') frontFileInput.value?.click()
@@ -471,7 +496,10 @@ function processFile(file, field) {
     return
   }
   const reader = new FileReader()
-  reader.onload = (e) => { form.value[field] = e.target.result }
+  reader.onload = (e) => {
+    form.value[field] = e.target.result
+    if (errors.value[field]) errors.value[field] = ''
+  }
   reader.readAsDataURL(file)
 }
 
@@ -495,27 +523,36 @@ function formatIdType(type) {
   return docTypes.find(d => d.value === type)?.label || type
 }
 
+// Order matters: this is the order fields are scrolled to when more than
+// one is invalid, so it should follow the form's visual top-to-bottom flow.
+const FIELD_ORDER = ['legalFirstName', 'legalLastName', 'dateOfBirth', 'nationality', 'country', 'state', 'city', 'zip', 'street', 'idNumber', 'idFrontUrl']
+
 function continueToReview() {
-  const missing = []
-  if (!form.value.legalFirstName.trim()) missing.push('First Name')
-  if (!form.value.legalLastName.trim()) missing.push('Last Name')
-  if (!form.value.dateOfBirth) missing.push('Date of Birth')
-  if (!form.value.nationality) missing.push('Nationality')
-  if (!form.value.street.trim()) missing.push('Street Address')
-  if (!form.value.city.trim()) missing.push('City')
-  if (!form.value.state.trim()) missing.push('State / Province')
-  if (!form.value.zip.trim()) missing.push('Zip Code')
-  if (!form.value.country) missing.push('Country')
-  if (!form.value.idNumber.trim()) missing.push('ID Number')
-  if (!form.value.idFrontUrl) missing.push('Front of ID photo')
-  if (missing.length) {
-    ui.warning(`Please complete: ${missing.join(', ')}.`)
-    return
+  const next = {}
+  if (!form.value.legalFirstName.trim()) next.legalFirstName = 'First name is required.'
+  if (!form.value.legalLastName.trim()) next.legalLastName = 'Last name is required.'
+  if (!form.value.dateOfBirth) {
+    next.dateOfBirth = 'Date of birth is required.'
+  } else {
+    const dob = new Date(form.value.dateOfBirth)
+    const age = (Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
+    if (isNaN(dob.getTime()) || age < 18) next.dateOfBirth = 'You must be at least 18 years old to verify your identity.'
   }
-  const dob = new Date(form.value.dateOfBirth)
-  const age = (Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
-  if (isNaN(dob.getTime()) || age < 18) {
-    ui.warning('You must be at least 18 years old to verify your identity.')
+  if (!form.value.nationality) next.nationality = 'Please select your nationality.'
+  if (!form.value.country) next.country = 'Please select your country of residence.'
+  if (!form.value.state.trim()) next.state = 'State / province is required.'
+  if (!form.value.city.trim()) next.city = 'City is required.'
+  if (!form.value.zip.trim()) next.zip = 'ZIP code is required.'
+  if (!form.value.street.trim()) next.street = 'Street address is required.'
+  if (!form.value.idNumber.trim()) next.idNumber = 'ID number is required.'
+  if (!form.value.idFrontUrl) next.idFrontUrl = 'Please upload the front of your ID.'
+
+  errors.value = next
+  const firstInvalid = FIELD_ORDER.find(key => next[key])
+  if (firstInvalid) {
+    const el = fieldRefs.value[firstInvalid]
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el?.focus?.()
     return
   }
   uiStep.value = 'review'
@@ -527,7 +564,7 @@ async function submitKyc() {
   try {
     await api.post('/kyc/submit', form.value)
     ui.success('Verification submitted! We\'ll review it shortly.')
-    localStorage.removeItem(DRAFT_KEY)
+    errors.value = {}
     uiStep.value = 'form'
     await fetchStatus()
     await auth.fetchMe()
