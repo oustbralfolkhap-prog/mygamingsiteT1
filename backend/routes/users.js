@@ -176,12 +176,17 @@ router.post('/convert-freeplay', protect, financialLimiter, async (req, res) => 
 router.get('/transactions', protect, async (req, res) => {
   try {
     const { page = 1, limit = 20 } = req.query;
-    const transactions = await ScoreTransaction.find({ userId: req.user._id })
+    // A manual admin debit is deliberately silent to the player (no
+    // notification is sent for one either -- see config/notifications.js's
+    // callers in the balance-adjustment route) so it must not leak out via
+    // their activity history either, or the silence is pointless.
+    const query = { userId: req.user._id, type: { $ne: 'admin_debit' } };
+    const transactions = await ScoreTransaction.find(query)
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
       .lean();
-    const total = await ScoreTransaction.countDocuments({ userId: req.user._id });
+    const total = await ScoreTransaction.countDocuments(query);
     res.json({ success: true, data: transactions, pagination: { page, limit, total } });
   } catch (error) {
     console.error(error);
