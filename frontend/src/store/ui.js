@@ -47,6 +47,21 @@ export const useUiStore = defineStore('ui', () => {
     isSidebarOpen.value = false
   }
 
+  // Referral bonus modal -- opened from either the TopNav button (desktop)
+  // or the SideNav link (mobile, where the TopNav button is hidden), but the
+  // modal itself lives in TopNav.vue since that's always mounted via
+  // AppLayout, same as the existing profile-edit modal.
+  const showReferralModal = ref(false)
+
+  function openReferralModal() {
+    closeSidebar()
+    showReferralModal.value = true
+  }
+
+  function closeReferralModal() {
+    showReferralModal.value = false
+  }
+
   function info(msg, duration = 4000)    { return showSnackbar(msg, 'info', duration) }
 
   return {
@@ -64,5 +79,8 @@ export const useUiStore = defineStore('ui', () => {
     info,
     toggleSidebar,
     closeSidebar,
+    showReferralModal,
+    openReferralModal,
+    closeReferralModal,
   }
 })

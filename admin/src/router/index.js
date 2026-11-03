@@ -54,6 +54,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'kyc' }
   },
   {
+    path: '/bonuses',
+    name: 'AdminBonuses',
+    component: () => import('@/views/AdminBonuses.vue'),
+    meta: { requiresAuth: true, requiresPermission: 'bonuses' }
+  },
+  {
     path: '/support',
     name: 'AdminSupport',
     component: () => import('@/views/AdminSupport.vue'),

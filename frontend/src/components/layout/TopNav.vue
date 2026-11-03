@@ -46,6 +46,13 @@
             DEPOSIT
           </router-link>
 
+          <!-- Referral Bonus Button -->
+          <button @click="ui.openReferralModal()"
+            class="hidden sm:flex items-center gap-xs bg-secondary-container text-on-secondary-container px-md py-2 rounded-lg font-bold text-xs uppercase active:scale-95 transition-transform cursor-pointer hover:brightness-110">
+            <span class="material-symbols-outlined text-sm">group_add</span>
+            Referral Bonus
+          </button>
+
           <!-- Notifications -->
           <NotificationBell />
 
@@ -181,10 +188,85 @@
       </div>
     </Transition>
   </Teleport>
+
+  <!-- Referral Bonus Modal -->
+  <Teleport to="body">
+    <Transition name="fade">
+      <div v-if="ui.showReferralModal" @click.self="ui.closeReferralModal()"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-md">
+        <div class="glass-gold w-full max-w-md rounded-2xl overflow-hidden shadow-gold border border-primary/20 text-on-surface">
+          <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+            <h3 class="font-display font-semibold text-xl text-primary flex items-center gap-sm">
+              <span class="material-symbols-outlined">group_add</span>
+              Referral Bonus
+            </h3>
+            <button @click="ui.closeReferralModal()" class="cursor-pointer">
+              <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+            </button>
+          </div>
+
+          <div class="p-lg space-y-lg">
+            <div v-if="referralLoading" class="flex flex-col items-center justify-center py-xl">
+              <span class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
+            </div>
+
+            <template v-else>
+              <!-- Rules -->
+              <div class="bg-surface-container rounded-xl p-md space-y-xs border border-outline-variant/30">
+                <p class="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-sm">info</span>
+                  How It Works
+                </p>
+                <ul class="text-xs text-on-surface-variant leading-relaxed space-y-1 list-disc list-inside">
+                  <li>Share your referral link with a friend.</li>
+                  <li>They sign up using your link.</li>
+                  <li>When their <strong class="text-on-surface">first deposit</strong> is approved, you earn
+                    <strong class="text-primary">{{ referralData.referralBonusPercent }}%</strong> of that deposit amount, credited straight to your wallet.</li>
+                </ul>
+                <p v-if="!referralData.referralBonusEnabled" class="text-[10px] text-error font-bold pt-xs">
+                  Referral bonuses are temporarily paused by the house -- your link still works, but bonus payouts are on hold.
+                </p>
+              </div>
+
+              <!-- Referral Link -->
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Your Referral Link</label>
+                <div class="flex gap-sm">
+                  <input :value="referralLink" readonly
+                    class="flex-1 min-w-0 bg-[#0F0A1A] border border-outline-variant rounded-lg p-md text-on-surface text-xs font-mono outline-none" />
+                  <button @click="copyReferralLink"
+                    class="shrink-0 btn-primary px-md rounded-lg font-bold text-xs uppercase flex items-center gap-xs active:scale-95 transition-all">
+                    <span class="material-symbols-outlined text-sm">{{ copied ? 'check' : 'content_copy' }}</span>
+                    {{ copied ? 'Copied' : 'Copy' }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Stats -->
+              <div class="grid grid-cols-3 gap-sm text-center">
+                <div class="bg-surface-container rounded-lg p-sm">
+                  <p class="font-display font-bold text-lg text-on-surface">{{ referralData.totalReferred }}</p>
+                  <p class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold">Referred</p>
+                </div>
+                <div class="bg-surface-container rounded-lg p-sm">
+                  <p class="font-display font-bold text-lg text-primary">{{ referralData.totalCompleted }}</p>
+                  <p class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold">Completed</p>
+                </div>
+                <div class="bg-surface-container rounded-lg p-sm">
+                  <p class="font-display font-bold text-lg text-primary">${{ referralData.totalEarned.toFixed(2) }}</p>
+                  <p class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold">Earned</p>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
@@ -199,6 +281,20 @@ const showProfileModal = ref(false)
 const saving = ref(false)
 const avatarFileInput = ref(null)
 const showSecurityFields = ref(false)
+
+const referralLoading = ref(false)
+const copied = ref(false)
+const referralData = ref({
+  referralCode: '',
+  referralBonusEnabled: true,
+  referralBonusPercent: 0,
+  totalReferred: 0,
+  totalCompleted: 0,
+  totalEarned: 0
+})
+const referralLink = computed(() => referralData.value.referralCode
+  ? `${window.location.origin}/register?ref=${referralData.value.referralCode}`
+  : '')
 
 const profileForm = ref({
   name: '',
@@ -264,6 +360,35 @@ function openProfileModal() {
   profileForm.value.confirmPassword = ''
   showSecurityFields.value = false
   showProfileModal.value = true
+}
+
+// Fetches fresh every time the modal opens (rather than once on mount)
+// since it's reached from two places -- this button and the mobile SideNav
+// link -- both just flip ui.showReferralModal rather than calling a local
+// function directly.
+watch(() => ui.showReferralModal, async (open) => {
+  if (!open) return
+  copied.value = false
+  referralLoading.value = true
+  try {
+    const { data } = await api.get('/bonuses/my-referral')
+    referralData.value = data.data
+  } catch (e) {
+    ui.error('Failed to load your referral info')
+    ui.closeReferralModal()
+  } finally {
+    referralLoading.value = false
+  }
+})
+
+async function copyReferralLink() {
+  try {
+    await navigator.clipboard.writeText(referralLink.value)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 2000)
+  } catch (e) {
+    ui.error('Failed to copy link -- please copy it manually.')
+  }
 }
 
 async function saveProfile() {

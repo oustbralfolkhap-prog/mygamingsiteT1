@@ -42,6 +42,16 @@ const userSchema = new mongoose.Schema({
   depositBalance: { type: Number, default: 0 },
   freeplayBalance: { type: Number, default: 0 },
 
+  // Bonuses/Referrals -- see models/index.js's BonusSettings (admin-configured
+  // percentages) and Referral (one doc per referred signup). referralCode is
+  // this user's own shareable code; referredBy is set at registration if they
+  // signed up through someone else's link. hasReceivedDepositBonus guards the
+  // first-deposit bonus so it can only ever be paid once per account, even if
+  // the admin later changes the bonus settings.
+  referralCode: { type: String, unique: true, sparse: true },
+  referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  hasReceivedDepositBonus: { type: Boolean, default: false },
+
   // VIP
   vipTier: { type: String, enum: ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'black_diamond'], default: 'bronze' },
   vipPoints: { type: Number, default: 0 },

@@ -16,7 +16,7 @@ const scoreTransactionSchema = new mongoose.Schema({
   gameAccountId: { type: mongoose.Schema.Types.ObjectId, ref: 'GameAccount' },
   gameName: { type: String },
   amount: { type: Number, required: true },
-  type: { type: String, enum: ['deposit', 'withdrawal', 'win', 'loss', 'bonus', 'spin_reward', 'admin_credit', 'admin_debit'], required: true },
+  type: { type: String, enum: ['deposit', 'withdrawal', 'win', 'loss', 'bonus', 'spin_reward', 'admin_credit', 'admin_debit', 'deposit_bonus', 'referral_bonus'], required: true },
   reference: { type: String },
   status: { type: String, enum: ['pending', 'completed', 'failed', 'reversed'], default: 'completed' },
   notes: { type: String },
@@ -178,7 +178,8 @@ const notificationSchema = new mongoose.Schema({
       'account_suspended', 'account_banned', 'account_reactivated',
       'vip_tier_upgraded', 'vip_tier_downgraded',
       'chat_reply', 'balance_credited',
-      'kyc_approved', 'kyc_rejected'
+      'kyc_approved', 'kyc_rejected',
+      'deposit_bonus', 'referral_bonus'
     ],
     required: true
   },
@@ -233,6 +234,44 @@ const kycSubmissionSchema = new mongoose.Schema({
   reviewedAt: { type: Date }
 }, { timestamps: true });
 
+// ─── Bonus Settings (singleton) ────────────────────────────────────────────────
+// A single config document (fixed _id) the admin edits to control the two
+// global bonus rules. Both are expressed as "percent of the deposit amount"
+// to match how the admin described them: a 100% deposit bonus on a $10
+// deposit credits $10 more; a 100% referral bonus pays the referrer $10 when
+// their friend's $10 deposit is approved. Kept deliberately flat for now --
+// per-payment-method or tiered rates are a later iteration, not built here.
+const bonusSettingsSchema = new mongoose.Schema({
+  _id: { type: String, default: 'singleton' },
+  depositBonusEnabled: { type: Boolean, default: true },
+  depositBonusPercent: { type: Number, default: 100, min: 0 },
+  referralBonusEnabled: { type: Boolean, default: true },
+  referralBonusPercent: { type: Number, default: 100, min: 0 },
+  updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
+bonusSettingsSchema.statics.getSettings = async function () {
+  let settings = await this.findById('singleton');
+  if (!settings) settings = await this.create({ _id: 'singleton' });
+  return settings;
+};
+
+// ─── Referral ───────────────────────────────────────────────────────────────
+// One document per referred signup (created at registration time, see
+// routes/auth.js). Stays 'pending' until the referred user's first deposit
+// is approved (routes/admin.js's PATCH /payments/:id), at which point the
+// referral bonus -- if enabled -- is paid to the referrer and this flips to
+// 'completed'. A referred user who never deposits simply stays 'pending'
+// forever, which is also how this doubles as an admin-facing referral list.
+const referralSchema = new mongoose.Schema({
+  referrerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  referredUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+  referralCode: { type: String, required: true },
+  status: { type: String, enum: ['pending', 'completed'], default: 'pending' },
+  bonusAmount: { type: Number },
+  completedAt: { type: Date }
+}, { timestamps: true });
+
 // ─── Indexes ──────────────────────────────────────────────────────────────────
 spinRewardSchema.index({ userId: 1, spinDate: -1 });
 scoreTransactionSchema.index({ userId: 1, createdAt: -1 });
@@ -248,6 +287,8 @@ auditLogSchema.index({ createdAt: -1 });
 notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
 kycSubmissionSchema.index({ userId: 1, createdAt: -1 });
 kycSubmissionSchema.index({ status: 1, createdAt: -1 });
+referralSchema.index({ referrerId: 1, createdAt: -1 });
+referralSchema.index({ status: 1, createdAt: -1 });
 
 module.exports = {
   SpinReward: mongoose.model('SpinReward', spinRewardSchema),
@@ -264,5 +305,7 @@ module.exports = {
   Counter: mongoose.model('Counter', counterSchema),
   Notification: mongoose.model('Notification', notificationSchema),
   SavedReply: mongoose.model('SavedReply', savedReplySchema),
-  KycSubmission: mongoose.model('KycSubmission', kycSubmissionSchema)
+  KycSubmission: mongoose.model('KycSubmission', kycSubmissionSchema),
+  BonusSettings: mongoose.model('BonusSettings', bonusSettingsSchema),
+  Referral: mongoose.model('Referral', referralSchema)
 };

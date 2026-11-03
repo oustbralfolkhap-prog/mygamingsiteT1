@@ -470,7 +470,8 @@ async function registerEmail() {
       username: usernameInput.value.trim(),
       email: emailInput.value.trim(),
       password: passwordInput.value,
-      confirmPassword: confirmPasswordInput.value
+      confirmPassword: confirmPasswordInput.value,
+      referralCode: route.query.ref
     })
 
     ui.success('Verification OTP code sent to your email!')

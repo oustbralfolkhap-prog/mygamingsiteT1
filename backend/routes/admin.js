@@ -2,7 +2,7 @@ const express = require('express');
 const { protect, requirePermission } = require('../middleware/auth');
 const { PERMISSION_KEYS } = require('../config/permissions');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral } = require('../models/index');
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
 const { decrypt } = require('../config/encryption');
@@ -545,6 +545,76 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
         message: `Your deposit of $${payment.amount.toFixed(2)} has been approved and added to your ${isFreeplay ? 'freeplay' : 'deposit'} balance.`,
         amount: payment.amount
       });
+
+      // ─── First-time deposit bonus + referral bonus ─────────────────────────
+      // Both are keyed off this being the depositor's very first approved
+      // deposit -- read before either flag below is touched by this same
+      // request, so the check can't be skewed by what we're about to do.
+      const depositorBefore = await User.findById(payment.userId._id).select('hasReceivedDepositBonus referredBy').lean();
+      if (!depositorBefore.hasReceivedDepositBonus) {
+        const bonusSettings = await BonusSettings.getSettings();
+        const roundMoney = (n) => Math.round(n * 100) / 100;
+
+        if (bonusSettings.depositBonusEnabled && bonusSettings.depositBonusPercent > 0) {
+          const depositBonusAmount = roundMoney(payment.amount * bonusSettings.depositBonusPercent / 100);
+          await User.findByIdAndUpdate(payment.userId._id, { $inc: { depositBalance: depositBonusAmount } });
+          await ScoreTransaction.create({
+            userId: payment.userId._id,
+            amount: depositBonusAmount,
+            type: 'deposit_bonus',
+            reference: payment.ticketId,
+            status: 'completed',
+            notes: `First-time deposit bonus (${bonusSettings.depositBonusPercent}% of $${payment.amount.toFixed(2)})`,
+            processedBy: req.user._id
+          });
+          await notifyUser(payment.userId._id, {
+            type: 'deposit_bonus',
+            tone: 'success',
+            title: 'Deposit Bonus Credited!',
+            message: `You earned a $${depositBonusAmount.toFixed(2)} first-deposit bonus (${bonusSettings.depositBonusPercent}% match)!`,
+            amount: depositBonusAmount
+          });
+        }
+
+        // Marks eligibility as consumed regardless of whether a bonus was
+        // actually enabled/paid just now, so turning the bonus on later
+        // never retroactively pays out against a deposit that already
+        // happened.
+        await User.findByIdAndUpdate(payment.userId._id, { hasReceivedDepositBonus: true });
+
+        if (depositorBefore.referredBy) {
+          // Atomically claim this referral's pending->completed transition,
+          // same guard pattern as the payment approval itself above, so a
+          // retried/duplicate request can't pay the referrer twice.
+          const referral = await Referral.findOneAndUpdate(
+            { referredUserId: payment.userId._id, status: 'pending' },
+            { status: 'completed', completedAt: new Date() },
+            { new: true }
+          );
+          if (referral && bonusSettings.referralBonusEnabled && bonusSettings.referralBonusPercent > 0) {
+            const referralBonusAmount = roundMoney(payment.amount * bonusSettings.referralBonusPercent / 100);
+            await User.findByIdAndUpdate(referral.referrerId, { $inc: { depositBalance: referralBonusAmount } });
+            referral.bonusAmount = referralBonusAmount;
+            await referral.save();
+            await ScoreTransaction.create({
+              userId: referral.referrerId,
+              amount: referralBonusAmount,
+              type: 'referral_bonus',
+              reference: payment.ticketId,
+              status: 'completed',
+              notes: `Referral bonus (${bonusSettings.referralBonusPercent}%) for ${payment.userId.name}'s first deposit`,
+              processedBy: req.user._id
+            });
+            await notifyUser(referral.referrerId, {
+              type: 'referral_bonus',
+              tone: 'success',
+              title: 'Referral Bonus Earned!',
+              message: `Your referral ${payment.userId.name} just made their first deposit -- you earned $${referralBonusAmount.toFixed(2)}!`,
+              amount: referralBonusAmount
+            });
+          }
+        }
+      }
     } else if (status === 'rejected') {
       await notifyUser(payment.userId._id, {
         type: 'deposit_rejected',

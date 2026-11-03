@@ -33,6 +33,14 @@
         <span class="uppercase tracking-wider text-xs font-bold">{{ item.label }}</span>
       </router-link>
 
+      <!-- Referral Bonus (opens the modal in TopNav.vue -- the desktop
+           topbar button is hidden below the sm breakpoint, so this is the
+           only way to reach it on mobile) -->
+      <button v-if="auth.isLoggedIn" @click="ui.openReferralModal()" class="sidebar-item w-full text-left cursor-pointer">
+        <span class="material-symbols-outlined text-xl">group_add</span>
+        <span class="uppercase tracking-wider text-xs font-bold">Referral Bonus</span>
+      </button>
+
       <!-- Admin Portal External Link -->
       <a v-if="auth.isStaff" :href="adminUrl" target="_blank"
         @click="ui.closeSidebar()"
