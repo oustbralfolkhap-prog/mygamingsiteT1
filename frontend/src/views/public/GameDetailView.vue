@@ -68,10 +68,8 @@
 
       <!-- Content Grid -->
       <section class="px-margin-mobile md:px-margin-desktop py-xl max-w-7xl mx-auto w-full">
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-xl">
-          <!-- Left -->
-          <div class="lg:col-span-2 space-y-lg">
-            
+        <div class="space-y-lg">
+
             <!-- Premium Active Game Session Credentials & Balance Card -->
             <div v-if="myAccount" class="bg-surface-container-low rounded-2xl border border-primary/20 shadow-xl relative overflow-hidden glass p-lg space-y-lg transition-all hover:border-primary/40 duration-300">
               <!-- Top Header -->
@@ -215,7 +213,7 @@
                 </div>
 
                 <!-- Descriptive Helper text -->
-                <div class="flex justify-between text-[11px] text-on-surface-variant font-medium">
+                <div class="flex justify-between text-sm text-on-surface-variant font-medium">
                   <span v-if="myAccount.activeWalletSource === 'deposit'">
                     Target (3x Deposit): <strong class="text-white">${{ currentWithdrawTarget.toFixed(2) }}</strong>
                   </span>
@@ -230,11 +228,11 @@
 
               <!-- Redemption Rules Quick Guide -->
               <div class="bg-surface-container-highest/20 rounded-xl p-md border border-outline-variant/15 space-y-sm text-left">
-                <p class="text-[10px] font-bold tracking-widest text-[#ffba75] uppercase flex items-center gap-xs">
-                  <span class="material-symbols-outlined text-xs">info</span>
+                <p class="text-xs font-bold tracking-widest text-[#ffba75] uppercase flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-sm">info</span>
                   REDEMPTION RULES & TARGETS
                 </p>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-sm text-[11px] text-on-surface-variant leading-relaxed">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-sm text-sm text-on-surface-variant leading-relaxed">
                   <!-- Deposit Rule -->
                   <div class="bg-[#171324]/40 p-sm rounded-lg border border-outline-variant/10">
                     <span class="font-bold text-blue-400">💵 CASH DEPOSIT RULE:</span>
@@ -353,18 +351,34 @@
                 </div>
               </div>
             </div>
-          </div>
+        </div>
+      </section>
 
-          <!-- Right: Actions -->
-          <div class="space-y-lg">
-            <div class="bg-surface-container p-lg rounded-xl glass sticky top-24">
-              <div class="p-md bg-[#251b38] rounded-lg border border-secondary/20">
-                <p class="text-sm text-on-surface-variant text-center leading-relaxed">
-                  You have <strong>infinite spins</strong> available. Head over to the Spin Wheel to win prizes!
-                </p>
-              </div>
+      <!-- Related Games -->
+      <section v-if="relatedGames.length > 0" class="px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
+        <h3 class="font-display font-semibold text-2xl text-on-surface mb-lg">Related Games</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-lg">
+          <router-link v-for="rg in relatedGames" :key="rg.id" :to="`/games/${rg.id}`"
+            class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40">
+
+            <div v-if="getGameCover(rg.id)" class="aspect-[143/209] w-full overflow-hidden flex items-center justify-center bg-[#171324] relative p-1.5">
+              <img :src="getGameCover(rg.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
+              <img :src="getGameCover(rg.id)" loading="lazy" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
             </div>
-          </div>
+            <div v-else class="aspect-[143/209] w-full flex flex-col items-center justify-center p-md relative"
+              style="background: linear-gradient(135deg, #1a0a2e 0%, #2d1144 100%)">
+              <span class="material-symbols-outlined text-primary text-5xl mb-sm">sports_esports</span>
+            </div>
+
+            <div class="p-md flex-grow flex flex-col justify-between">
+              <p class="font-display font-semibold text-sm text-on-surface leading-snug">{{ rg.displayName }}</p>
+              <p class="text-xs text-primary font-bold uppercase tracking-wider mt-3 flex items-center gap-1 group-hover:text-white transition-colors">
+                PLAY NOW
+                <span class="material-symbols-outlined text-xs group-hover:translate-x-1 transition-transform duration-300">arrow_forward</span>
+              </p>
+            </div>
+          </router-link>
         </div>
       </section>
     </main>
@@ -687,6 +701,7 @@ import SideNav   from '@/components/layout/SideNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { useGamesStore } from '@/store/games'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 
@@ -707,6 +722,7 @@ const route  = useRoute()
 const router = useRouter()
 const auth   = useAuthStore()
 const ui     = useUiStore()
+const gamesStore = useGamesStore()
 
 const game              = ref(null)
 const myAccount         = ref(null)
@@ -729,6 +745,19 @@ const regMode           = ref('auto')
 const usernameError     = ref('')
 const creatingAccount   = ref(false)
 const newAcc = ref({ username: '', nickname: '', password: '' })
+
+// Prefers other games in the same category; backfills with the rest of the
+// catalog if there aren't enough (e.g. a category with only one or two
+// games) so the section never looks sparse.
+const relatedGames = computed(() => {
+  if (!game.value) return []
+  const others = gamesStore.games.filter(g => g.id !== game.value.id)
+  const sameCategory = others.filter(g => g.category === game.value.category)
+  const pool = sameCategory.length >= 4
+    ? sameCategory
+    : [...sameCategory, ...others.filter(g => g.category !== game.value.category)]
+  return pool.slice(0, 6)
+})
 
 // Computed properties for add score visibility / active source
 const canAddScoreButton = computed(() => {
@@ -796,6 +825,7 @@ const withdrawProgressPercent = computed(() => {
 
 onMounted(async () => {
   const { id } = route.params
+  gamesStore.fetchGames()
   ui.startLoading('Loading Game Details...')
   try {
     if (auth.isLoggedIn) {
