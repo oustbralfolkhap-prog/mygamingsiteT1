@@ -447,7 +447,7 @@ const statusMessage = computed(() => {
   }
   return {
     pending: 'Your submission is being reviewed. This usually takes under 24 hours.',
-    approved: 'Your identity is verified. You can now request withdrawals.'
+    approved: 'Your identity is verified.'
   }[kycStatus.value]
 })
 

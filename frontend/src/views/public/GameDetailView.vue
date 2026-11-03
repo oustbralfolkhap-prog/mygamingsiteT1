@@ -275,37 +275,6 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
-              <div class="bg-surface-container-low p-lg rounded-xl glass">
-                <h3 class="font-display font-semibold text-xl text-primary mb-md flex items-center gap-2">
-                  <span class="material-symbols-outlined">info</span> About {{ game?.displayName }}
-                </h3>
-                <p class="text-on-surface-variant leading-relaxed">
-                  Experience the most immersive gaming experience. Target legendary creatures to unlock massive multipliers
-                  and exclusive bonus rounds. High-stakes skill meets breathtaking visuals.
-                </p>
-              </div>
-              <div class="bg-surface-container-low p-lg rounded-xl glass">
-                <h3 class="font-display font-semibold text-xl text-primary mb-md flex items-center gap-2">
-                  <span class="material-symbols-outlined">military_tech</span> Game Features
-                </h3>
-                <ul class="space-y-sm text-on-surface-variant">
-                  <li class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-secondary text-sm">check_circle</span> Multi-player Battle Mode
-                  </li>
-                  <li class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-secondary text-sm">check_circle</span> 5000x Maximum Multiplier
-                  </li>
-                  <li class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-secondary text-sm">check_circle</span> Daily Jackpots & Drops
-                  </li>
-                  <li class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-secondary text-sm">check_circle</span> Customizable Cannons
-                  </li>
-                </ul>
-              </div>
-            </div>
-
             <!-- Tabs: Reviews / Account Info / Transactions -->
             <div class="bg-surface-container-low rounded-xl overflow-hidden glass">
               <div class="flex border-b border-outline-variant px-md sm:px-lg overflow-x-auto select-none no-scrollbar">
@@ -389,17 +358,7 @@
           <!-- Right: Actions -->
           <div class="space-y-lg">
             <div class="bg-surface-container p-lg rounded-xl glass sticky top-24">
-              <div class="space-y-md">
-                <button class="w-full bg-surface-container-highest text-white py-3 rounded-lg border border-outline-variant
-                               hover:border-primary transition-all flex items-center justify-center gap-2 cursor-pointer">
-                  <span class="material-symbols-outlined">favorite</span> Add to Favorites
-                </button>
-                <button class="w-full bg-surface-container-highest text-white py-3 rounded-lg border border-outline-variant
-                               hover:border-secondary transition-all flex items-center justify-center gap-2 cursor-pointer">
-                  <span class="material-symbols-outlined">share</span> Share Game
-                </button>
-              </div>
-              <div class="mt-xl p-md bg-[#251b38] rounded-lg border border-secondary/20">
+              <div class="p-md bg-[#251b38] rounded-lg border border-secondary/20">
                 <p class="text-sm text-on-surface-variant text-center leading-relaxed">
                   You have <strong>infinite spins</strong> available. Head over to the Spin Wheel to win prizes!
                 </p>
