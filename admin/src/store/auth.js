@@ -28,9 +28,14 @@ export const useAuthStore = defineStore('auth', () => {
       const { data } = await api.get('/auth/me')
       user.value = data.user
     } catch (e) {
-      token.value = null
-      user.value  = null
-      localStorage.removeItem('us_token')
+      // Only a confirmed 401 (the server rejecting this token outright)
+      // should end the session -- a network blip, a timeout, or a
+      // transient 5xx must not silently log the admin out.
+      if (e.response?.status === 401) {
+        token.value = null
+        user.value  = null
+        localStorage.removeItem('us_token')
+      }
     } finally {
       loading.value = false
     }
