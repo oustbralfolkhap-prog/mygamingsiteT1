@@ -165,8 +165,8 @@
       </div>
 
       <!-- Transaction History -->
-      <div class="lg:col-span-5 glass rounded-2xl overflow-hidden flex flex-col">
-        <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center">
+      <div class="lg:col-span-5 glass rounded-2xl overflow-hidden flex flex-col h-full">
+        <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center shrink-0">
           <h3 class="font-display font-semibold text-xl text-on-surface">Transaction History</h3>
           <div class="flex gap-xs">
             <button v-for="f in txFilters" :key="f"
@@ -175,7 +175,7 @@
               class="px-md py-xs rounded-full text-xs font-bold uppercase transition-all">{{ f }}</button>
           </div>
         </div>
-        <div class="flex-1 overflow-y-auto max-h-[500px]" style="scrollbar-width: thin;">
+        <div class="flex-1 overflow-y-auto min-h-[300px]" style="scrollbar-width: thin;">
           <div v-if="unifiedTransactions.length === 0" class="p-xl text-center">
             <span class="material-symbols-outlined text-on-surface-variant text-5xl block mb-sm">receipt_long</span>
             <p class="text-on-surface-variant">No transactions yet</p>

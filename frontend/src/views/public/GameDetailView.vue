@@ -278,11 +278,11 @@
 
           <!-- Right: Transaction History -->
           <div v-if="auth.isLoggedIn" class="space-y-lg">
-            <div class="bg-surface-container-low rounded-xl overflow-hidden glass sticky top-24">
-              <div class="px-md sm:px-lg py-md sm:py-lg border-b border-outline-variant">
+            <div class="bg-surface-container-low rounded-xl overflow-hidden glass sticky top-24 h-full flex flex-col">
+              <div class="px-md sm:px-lg py-md sm:py-lg border-b border-outline-variant shrink-0">
                 <h3 class="text-xs font-bold uppercase tracking-widest text-on-surface">TX History</h3>
               </div>
-              <div class="p-lg max-h-[70vh] overflow-y-auto">
+              <div class="p-lg flex-1 overflow-y-auto">
                 <div v-if="myTransactions.length > 0" class="space-y-sm">
                   <div v-for="tx in myTransactions" :key="tx._id"
                     class="p-md rounded-lg border border-outline-variant/15 bg-surface-container/30 hover:bg-surface-container/50 transition-colors">
