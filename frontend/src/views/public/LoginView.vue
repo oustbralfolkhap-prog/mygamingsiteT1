@@ -403,12 +403,10 @@ function loginGoogle() {
     redirectPath = `/auth/callback?redirect=${encodeURIComponent(route.query.redirect)}`
   }
 
-  // A referral link always lands on /register, but someone can still end up
-  // here first (e.g. via the "Sign in" link) before using Google -- which,
-  // for an account that's never signed in before, creates it on the fly
-  // just like clicking Google on the register page would. Carry the code
-  // forward so that still counts as a referred signup.
-  auth.loginWithGoogle(redirectPath, route.query.ref)
+  // Referrals are a registration-only concern -- the login page never
+  // passes a referral code through, even if one is present in the URL, so
+  // an existing account logging back in can never trigger a referral bonus.
+  auth.loginWithGoogle(redirectPath)
 }
 
 async function handleSubmit() {
