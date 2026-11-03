@@ -273,41 +273,12 @@
               </div>
             </div>
 
-            <!-- Tabs: Reviews / Account Info / Transactions -->
-            <div class="bg-surface-container-low rounded-xl overflow-hidden glass">
-              <div class="flex border-b border-outline-variant px-md sm:px-lg overflow-x-auto select-none no-scrollbar">
-                <button @click="activeTab = 'account'"
-                  class="py-md px-sm sm:py-lg sm:px-md text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0 flex-shrink-0"
-                  :class="activeTab === 'account' ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant hover:text-on-surface'">
-                  ACCOUNT INFO
-                </button>
-                <button @click="activeTab = 'transactions'"
-                  v-if="auth.isLoggedIn"
-                  class="py-md px-sm sm:py-lg sm:px-md text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer bg-transparent border-0 flex-shrink-0"
-                  :class="activeTab === 'transactions' ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant hover:text-on-surface'">
-                  TX HISTORY
-                </button>
+            <!-- Transaction History -->
+            <div v-if="auth.isLoggedIn" class="bg-surface-container-low rounded-xl overflow-hidden glass">
+              <div class="px-md sm:px-lg py-md sm:py-lg border-b border-outline-variant">
+                <h3 class="text-xs font-bold uppercase tracking-widest text-on-surface">TX History</h3>
               </div>
-              <div v-if="activeTab === 'account'" class="p-lg">
-                <div v-if="myAccount" class="p-lg bg-surface-container/50 rounded-lg border border-outline-variant/30">
-                  <h4 class="font-display font-semibold text-xl text-white mb-md">Your Account Credentials</h4>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-sm sm:gap-md">
-                    <div class="p-md bg-background rounded-lg border border-outline-variant">
-                      <p class="text-xs text-on-surface-variant mb-1">USERNAME</p>
-                      <p class="font-bold text-white select-all">{{ myAccount.username }}</p>
-                    </div>
-                    <div class="p-md bg-background rounded-lg border border-outline-variant">
-                      <p class="text-xs text-on-surface-variant mb-1">PASSWORD (PLAIN TEXT)</p>
-                      <p class="font-bold text-primary select-all">{{ myAccount.password }}</p>
-                    </div>
-                  </div>
-                </div>
-                <div v-else class="text-center py-lg">
-                  <p class="text-on-surface-variant mb-md">No account for this game yet.</p>
-                  <button @click="handleCreateAccountClick" class="btn-primary text-sm cursor-pointer border-0">Create Account</button>
-                </div>
-              </div>
-              <div v-else-if="activeTab === 'transactions'" class="p-lg">
+              <div class="p-lg">
                 <div v-if="myTransactions.length > 0" class="overflow-x-auto">
                   <table class="w-full text-left border-collapse">
                     <thead>
@@ -356,26 +327,26 @@
 
       <!-- Related Games -->
       <section v-if="relatedGames.length > 0" class="px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
-        <h3 class="font-display font-semibold text-2xl text-on-surface mb-lg">Related Games</h3>
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-lg">
+        <h3 class="font-display font-semibold text-3xl text-on-surface mb-lg">Related Games</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-xl">
           <router-link v-for="rg in relatedGames" :key="rg.id" :to="`/games/${rg.id}`"
             class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40">
 
-            <div v-if="getGameCover(rg.id)" class="aspect-[143/209] w-full overflow-hidden flex items-center justify-center bg-[#171324] relative p-1.5">
+            <div v-if="getGameCover(rg.id)" class="aspect-[143/209] w-full overflow-hidden flex items-center justify-center bg-[#171324] relative p-2">
               <img :src="getGameCover(rg.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
               <img :src="getGameCover(rg.id)" loading="lazy" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
             </div>
-            <div v-else class="aspect-[143/209] w-full flex flex-col items-center justify-center p-md relative"
+            <div v-else class="aspect-[143/209] w-full flex flex-col items-center justify-center p-lg relative"
               style="background: linear-gradient(135deg, #1a0a2e 0%, #2d1144 100%)">
-              <span class="material-symbols-outlined text-primary text-5xl mb-sm">sports_esports</span>
+              <span class="material-symbols-outlined text-primary text-7xl mb-sm">sports_esports</span>
             </div>
 
-            <div class="p-md flex-grow flex flex-col justify-between">
-              <p class="font-display font-semibold text-sm text-on-surface leading-snug">{{ rg.displayName }}</p>
-              <p class="text-xs text-primary font-bold uppercase tracking-wider mt-3 flex items-center gap-1 group-hover:text-white transition-colors">
+            <div class="p-lg flex-grow flex flex-col justify-between">
+              <p class="font-display font-semibold text-lg text-on-surface leading-snug">{{ rg.displayName }}</p>
+              <p class="text-sm text-primary font-bold uppercase tracking-wider mt-3 flex items-center gap-1 group-hover:text-white transition-colors">
                 PLAY NOW
-                <span class="material-symbols-outlined text-xs group-hover:translate-x-1 transition-transform duration-300">arrow_forward</span>
+                <span class="material-symbols-outlined text-sm group-hover:translate-x-1 transition-transform duration-300">arrow_forward</span>
               </p>
             </div>
           </router-link>
@@ -726,7 +697,6 @@ const gamesStore = useGamesStore()
 
 const game              = ref(null)
 const myAccount         = ref(null)
-const activeTab         = ref('account')
 const showCreateAccount = ref(false)
 
 // Wallet sync modals & forms
@@ -756,7 +726,7 @@ const relatedGames = computed(() => {
   const pool = sameCategory.length >= 4
     ? sameCategory
     : [...sameCategory, ...others.filter(g => g.category !== game.value.category)]
-  return pool.slice(0, 6)
+  return pool.slice(0, 4)
 })
 
 // Computed properties for add score visibility / active source
@@ -920,7 +890,6 @@ async function createAccount() {
     const { data } = await api.post('/games/accounts', payload)
     myAccount.value = data.data
     showCreateAccount.value = false
-    activeTab.value = 'account'
     ui.success('Account created!')
     await syncLiveBalance()
   } catch (e) {
