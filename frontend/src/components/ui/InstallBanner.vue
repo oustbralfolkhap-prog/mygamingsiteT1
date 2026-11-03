@@ -28,6 +28,9 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useAuthStore } from '@/store/auth'
+
+const auth = useAuthStore()
 
 // Permanent (never-expiring) flag -- set once we have real evidence the
 // visitor installed the app, so the banner stops forever, not just for a
@@ -53,7 +56,11 @@ const alreadyInstalled = ref(isStandalone() || wasInstalled())
 const isIos = ref(/iphone|ipad|ipod/i.test(window.navigator.userAgent) && !/crios|fxios/i.test(window.navigator.userAgent))
 let deferredPrompt = null
 
-const visible = computed(() => !dismissed.value && !alreadyInstalled.value)
+// Per product decision: only show right after a real login/register/OAuth
+// completes this session (see store/auth.js's justLoggedIn), not on every
+// refresh of an already-authenticated session and not to a logged-out
+// visitor just browsing.
+const visible = computed(() => auth.justLoggedIn && !dismissed.value && !alreadyInstalled.value)
 
 function dismiss() {
   dismissed.value = true

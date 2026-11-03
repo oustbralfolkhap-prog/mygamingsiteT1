@@ -6,6 +6,14 @@ export const useAuthStore = defineStore('auth', () => {
   const user    = ref(null)
   const token   = ref(localStorage.getItem('us_token') || null)
   const loading = ref(false)
+  // True only for the remainder of the current browser session right after
+  // a real login/register/OAuth completes (set in setToken(), the one
+  // choke point all three flows call) -- never persisted, so a page
+  // refresh naturally clears it back to false even though the token itself
+  // stays valid. Lets InstallBanner show itself right after signing in
+  // without reappearing on every subsequent refresh of an already-logged-in
+  // session.
+  const justLoggedIn = ref(false)
 
   const isLoggedIn  = computed(() => !!token.value && !!user.value)
   // Any admin-panel-eligible account (staff or superadmin) -- used only to
@@ -51,6 +59,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function setToken(t) {
     token.value = t
+    justLoggedIn.value = true
     localStorage.setItem('us_token', t)
   }
 
@@ -61,6 +70,6 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('us_token')
   }
 
-  return { user, token, loading, isLoggedIn, isStaff,
+  return { user, token, loading, isLoggedIn, isStaff, justLoggedIn,
            fetchMe, loginWithGoogle, setToken, logout }
 })
