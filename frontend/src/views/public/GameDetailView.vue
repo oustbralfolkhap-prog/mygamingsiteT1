@@ -68,7 +68,9 @@
 
       <!-- Content Grid -->
       <section class="px-margin-mobile md:px-margin-desktop py-xl max-w-7xl mx-auto w-full">
-        <div class="space-y-lg">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-xl">
+          <!-- Left -->
+          <div class="lg:col-span-2 space-y-lg">
 
             <!-- Premium Active Game Session Credentials & Balance Card -->
             <div v-if="myAccount" class="bg-surface-container-low rounded-2xl border border-primary/20 shadow-xl relative overflow-hidden glass p-lg space-y-lg transition-all hover:border-primary/40 duration-300">
@@ -272,49 +274,37 @@
                 </button>
               </div>
             </div>
+          </div>
 
-            <!-- Transaction History -->
-            <div v-if="auth.isLoggedIn" class="bg-surface-container-low rounded-xl overflow-hidden glass">
+          <!-- Right: Transaction History -->
+          <div v-if="auth.isLoggedIn" class="space-y-lg">
+            <div class="bg-surface-container-low rounded-xl overflow-hidden glass sticky top-24">
               <div class="px-md sm:px-lg py-md sm:py-lg border-b border-outline-variant">
                 <h3 class="text-xs font-bold uppercase tracking-widest text-on-surface">TX History</h3>
               </div>
-              <div class="p-lg">
-                <div v-if="myTransactions.length > 0" class="overflow-x-auto">
-                  <table class="w-full text-left border-collapse">
-                    <thead>
-                      <tr class="border-b border-outline-variant/30 text-on-surface-variant text-[11px] font-bold uppercase tracking-wider">
-                        <th class="pb-sm">Date</th>
-                        <th class="pb-sm">Type</th>
-                        <th class="pb-sm text-right">Game Score</th>
-                        <th class="pb-sm">Notes</th>
-                        <th class="pb-sm text-right">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-outline-variant/15 text-xs">
-                      <tr v-for="tx in myTransactions" :key="tx._id" class="text-on-surface hover:bg-surface-container/30 transition-colors">
-                        <td class="py-md text-on-surface-variant">
-                          {{ new Date(tx.createdAt).toLocaleDateString() }} 
-                          {{ new Date(tx.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }}
-                        </td>
-                        <td class="py-md font-bold uppercase">
-                          <span :class="tx.type === 'deposit' ? 'text-blue-400' : 'text-emerald-400'" class="px-2 py-0.5 rounded bg-surface-container-highest border border-outline-variant/20">
-                            {{ tx.type }}
-                          </span>
-                        </td>
-                        <td :class="tx.type === 'deposit' ? 'text-blue-400' : 'text-emerald-400'" class="py-md font-mono font-bold text-right text-sm">
-                          {{ tx.type === 'deposit' ? '+' : '-' }}${{ tx.amount?.toFixed(2) }}
-                        </td>
-                        <td class="py-md text-on-surface-variant max-w-[200px] truncate" :title="tx.notes">
-                          {{ tx.notes }}
-                        </td>
-                        <td class="py-md text-right">
-                          <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                            {{ tx.status }}
-                          </span>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+              <div class="p-lg max-h-[70vh] overflow-y-auto">
+                <div v-if="myTransactions.length > 0" class="space-y-sm">
+                  <div v-for="tx in myTransactions" :key="tx._id"
+                    class="p-md rounded-lg border border-outline-variant/15 bg-surface-container/30 hover:bg-surface-container/50 transition-colors">
+                    <div class="flex items-center justify-between gap-sm">
+                      <span :class="tx.type === 'deposit' ? 'text-blue-400' : 'text-emerald-400'" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-surface-container-highest border border-outline-variant/20">
+                        {{ tx.type }}
+                      </span>
+                      <span :class="tx.type === 'deposit' ? 'text-blue-400' : 'text-emerald-400'" class="font-mono font-bold text-sm">
+                        {{ tx.type === 'deposit' ? '+' : '-' }}${{ tx.amount?.toFixed(2) }}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-on-surface-variant mt-xs truncate" :title="tx.notes">{{ tx.notes }}</p>
+                    <div class="flex items-center justify-between mt-xs">
+                      <span class="text-[10px] text-on-surface-variant">
+                        {{ new Date(tx.createdAt).toLocaleDateString() }}
+                        {{ new Date(tx.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }}
+                      </span>
+                      <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+                        {{ tx.status }}
+                      </span>
+                    </div>
+                  </div>
                 </div>
                 <div v-else class="text-center py-lg text-on-surface-variant">
                   <span class="material-symbols-outlined text-4xl text-on-surface-variant/40 mb-sm">history</span>
@@ -322,6 +312,7 @@
                 </div>
               </div>
             </div>
+          </div>
         </div>
       </section>
 
