@@ -397,13 +397,18 @@ let resendTimer     = null
 
 function loginGoogle() {
   loading.value = true
-  
+
   let redirectPath = ''
   if (route.query.redirect) {
     redirectPath = `/auth/callback?redirect=${encodeURIComponent(route.query.redirect)}`
   }
-  
-  auth.loginWithGoogle(redirectPath)
+
+  // A referral link always lands on /register, but someone can still end up
+  // here first (e.g. via the "Sign in" link) before using Google -- which,
+  // for an account that's never signed in before, creates it on the fly
+  // just like clicking Google on the register page would. Carry the code
+  // forward so that still counts as a referred signup.
+  auth.loginWithGoogle(redirectPath, route.query.ref)
 }
 
 async function handleSubmit() {

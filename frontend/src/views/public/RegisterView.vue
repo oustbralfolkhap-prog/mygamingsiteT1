@@ -276,7 +276,7 @@
           <!-- Back to Login -->
           <div v-if="viewMode !== 'verify'" class="text-center pt-md border-t border-outline-variant/10">
             <span class="text-xs text-on-surface-variant mr-xs">Already a member?</span>
-            <router-link :to="{ path: '/login', query: { redirect: route.query.redirect } }" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
+            <router-link :to="{ path: '/login', query: { redirect: route.query.redirect, ref: route.query.ref } }" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
               Sign In
             </router-link>
           </div>
@@ -372,13 +372,13 @@ const resendTimer     = ref(null)
 
 function loginGoogle() {
   loading.value = true
-  
+
   let redirectPath = ''
   if (route.query.redirect) {
     redirectPath = `/auth/callback?redirect=${encodeURIComponent(route.query.redirect)}`
   }
-  
-  auth.loginWithGoogle(redirectPath)
+
+  auth.loginWithGoogle(redirectPath, route.query.ref)
 }
 
 async function handleSubmit() {

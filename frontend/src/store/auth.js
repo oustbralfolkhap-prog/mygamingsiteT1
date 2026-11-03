@@ -36,12 +36,17 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  function loginWithGoogle(redirectPath = '') {
+  function loginWithGoogle(redirectPath = '', referralCode = '') {
     const apiBaseUrl = import.meta.env.VITE_API_URL || '/api';
     const base = `${apiBaseUrl}/auth/google`
     const path = redirectPath || '/auth/callback'
     const fullRedirect = window.location.origin + path
-    window.location.href = `${base}?redirect=${encodeURIComponent(fullRedirect)}`
+    let url = `${base}?redirect=${encodeURIComponent(fullRedirect)}`
+    // Carried through to the backend's OAuth `state` param so a brand new
+    // Google signup still gets linked to whoever referred them -- see
+    // routes/auth.js's /google route and config/passport.js's strategy.
+    if (referralCode) url += `&ref=${encodeURIComponent(referralCode)}`
+    window.location.href = url
   }
 
   function setToken(t) {

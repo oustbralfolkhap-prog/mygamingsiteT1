@@ -2,6 +2,7 @@ const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/User');
 const { sendWelcomeEmail } = require('./mail');
+const { generateUniqueReferralCode, linkReferral, parseOAuthState } = require('./referral');
 
 async function generateUniqueUsername(displayName, email) {
   let base = '';
@@ -42,8 +43,9 @@ async function generateUniqueUsername(displayName, email) {
 passport.use(new GoogleStrategy({
   clientID: process.env.GOOGLE_CLIENT_ID,
   clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-  callbackURL: process.env.GOOGLE_CALLBACK_URL
-}, async (accessToken, refreshToken, profile, done) => {
+  callbackURL: process.env.GOOGLE_CALLBACK_URL,
+  passReqToCallback: true
+}, async (req, accessToken, refreshToken, profile, done) => {
   try {
     // Check if user already exists by googleId
     let user = await User.findOne({ googleId: profile.id });
@@ -77,6 +79,7 @@ passport.use(new GoogleStrategy({
 
     // Create new customer
     const generatedUsername = await generateUniqueUsername(profile.displayName, email);
+    const ownReferralCode = await generateUniqueReferralCode();
     user = await User.create({
       googleId: profile.id,
       name: profile.displayName,
@@ -86,8 +89,16 @@ passport.use(new GoogleStrategy({
       authProvider: 'google',
       isEmailVerified: true, // Google accounts are verified by default
       role: 'user',
-      isNewUser: true
+      isNewUser: true,
+      referralCode: ownReferralCode
     });
+
+    // If they arrived via someone else's referral link -- see routes/auth.js's
+    // /google route, which packs it into the OAuth `state` param since this
+    // strategy has no other way to see the original query string. Silently
+    // ignored if the code doesn't match anyone.
+    const { ref } = parseOAuthState(req.query.state);
+    if (ref) await linkReferral(user._id, ref);
 
     // Send welcome email asynchronously in background
     sendWelcomeEmail(user.email, user.name);

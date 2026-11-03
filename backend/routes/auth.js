@@ -2,10 +2,10 @@ const express = require('express');
 const passport = require('passport');
 const jwt = require('jsonwebtoken');
 const { protect, requireRole } = require('../middleware/auth');
-const { AuditLog, ChatThread, ChatMessage, Referral } = require('../models/index');
+const { AuditLog, ChatThread, ChatMessage } = require('../models/index');
 const User = require('../models/User');
 const { sendOtpEmail, sendWelcomeEmail } = require('../config/mail');
-const { generateUniqueReferralCode } = require('../config/referral');
+const { generateUniqueReferralCode, linkReferral, encodeOAuthState, parseOAuthState } = require('../config/referral');
 
 const router = express.Router();
 
@@ -157,14 +157,6 @@ router.post('/register', async (req, res) => {
     // whether they were referred by someone else.
     const ownReferralCode = await generateUniqueReferralCode();
 
-    // If they arrived via someone else's referral link, resolve it to that
-    // user now -- silently ignored if the code doesn't match anyone, so a
-    // stale/mistyped code never blocks registration itself.
-    let referrer = null;
-    if (referralCode && typeof referralCode === 'string' && referralCode.trim()) {
-      referrer = await User.findOne({ referralCode: referralCode.trim().toUpperCase() }).select('_id').lean();
-    }
-
     // Create the unverified user
     const user = new User({
       name: `${firstName.trim()} ${lastName.trim()}`,
@@ -177,25 +169,18 @@ router.post('/register', async (req, res) => {
       password, // hashed dynamically in User.js pre-save hook
       authProvider: 'email',
       isEmailVerified: false,
-      referralCode: ownReferralCode,
-      referredBy: referrer?._id || undefined
+      referralCode: ownReferralCode
     });
 
     const otp = user.generateEmailOtp();
     await user.save();
 
-    if (referrer) {
-      // The actual bonus is only paid once this new user's first deposit is
-      // approved (see routes/admin.js) -- this just records the relationship
-      // now, while we still know it, so that approval-time code doesn't need
-      // to separately track "who referred whom".
-      await Referral.create({
-        referrerId: referrer._id,
-        referredUserId: user._id,
-        referralCode: referralCode.trim().toUpperCase(),
-        status: 'pending'
-      });
-    }
+    // If they arrived via someone else's referral link, resolve and record
+    // it now (see config/referral.js) -- silently ignored if the code
+    // doesn't match anyone, so a stale/mistyped code never blocks
+    // registration itself. The actual bonus is only paid once this new
+    // user's first deposit is approved (see routes/admin.js).
+    const referral = await linkReferral(user._id, referralCode);
 
     // Send/Print OTP (Asynchronously in background to avoid blocking the HTTP response)
     sendOtpEmail(user.email, otp);
@@ -206,7 +191,7 @@ router.post('/register', async (req, res) => {
       action: 'USER_REGISTER_PENDING',
       entityType: 'User',
       entityId: user._id,
-      metadata: { email: user.email, referredBy: referrer?._id },
+      metadata: { email: user.email, referredBy: referral?.referrerId },
       status: 'success'
     });
 
@@ -404,9 +389,10 @@ router.post('/login', async (req, res) => {
 // ─── Google OAuth ─────────────────────────────────────────────────────────────
 router.get('/google', (req, res, next) => {
   const redirect = req.query.redirect || '';
+  const ref = req.query.ref || '';
   passport.authenticate('google', {
     scope: ['profile', 'email'],
-    state: redirect
+    state: encodeOAuthState({ redirect, ref })
   })(req, res, next);
 });
 
@@ -437,7 +423,7 @@ router.get('/google/callback',
       });
 
       // Redirect to frontend or admin with token
-      const state = req.query.state || '';
+      const { redirect: state } = parseOAuthState(req.query.state);
       let redirectUrl;
 
       const envOrigins = process.env.FRONTEND_URL
@@ -469,7 +455,7 @@ router.get('/google/callback',
       res.redirect(redirectUrl);
     } catch (error) {
       console.error('OAuth Callback Error:', error);
-      const state = req.query.state || '';
+      const { redirect: state } = parseOAuthState(req.query.state);
       let errorRedirect;
       
       const envOrigins = process.env.FRONTEND_URL
