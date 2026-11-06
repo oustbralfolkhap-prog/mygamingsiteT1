@@ -5,6 +5,30 @@ const { BonusSettings, Referral, ScoreTransaction } = require('../models/index')
 const { generateUniqueReferralCode } = require('../config/referral');
 const router = express.Router();
 
+// ─── Public: current bonus rates (for marketing copy like the homepage hero
+// and the deposit/referral promo banner) ───────────────────────────────────
+// Unauthenticated on purpose, same reasoning as GET /spin/segments: a
+// logged-out visitor should see the real, admin-configured rate as part of
+// the pitch to sign up, not a hardcoded number that can drift out of sync
+// with what actually gets credited.
+router.get('/public-settings', async (req, res) => {
+  try {
+    const settings = await BonusSettings.getSettings();
+    res.json({
+      success: true,
+      data: {
+        depositBonusEnabled: settings.depositBonusEnabled,
+        depositBonusPercent: settings.depositBonusPercent,
+        referralBonusEnabled: settings.referralBonusEnabled,
+        referralBonusPercent: settings.referralBonusPercent
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
 // ─── Player: my referral code, link, and stats ─────────────────────────────────
 router.get('/my-referral', protect, async (req, res) => {
   try {

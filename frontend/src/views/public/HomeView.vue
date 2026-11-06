@@ -5,32 +5,96 @@
     <main class="md:ml-64 pt-[calc(5rem+var(--install-banner-h))] pb-12 px-margin-mobile md:px-margin-desktop">
 
       <!-- Hero Section -->
-      <section class="relative h-[420px] md:h-[500px] rounded-3xl overflow-hidden mb-xl group">
-        <div class="w-full h-full bg-gradient-to-br from-surface-container via-[#1a0a2e] to-background flex items-center">
-          <div class="absolute inset-0 opacity-20"
-            style="background: radial-gradient(ellipse at 70% 50%, rgba(93,3,202,0.6) 0%, transparent 70%)"></div>
-        </div>
-        <div class="absolute inset-0 bg-gradient-to-r from-background via-background/50 to-transparent flex items-center px-md md:px-xl">
-          <div class="max-w-xl">
-            <span class="bg-primary-container text-on-primary-container px-md py-xs rounded-full text-xs font-bold uppercase inline-block mb-md">
-              PREMIUM EXPERIENCE
+      <section class="relative rounded-3xl overflow-hidden mb-xl min-h-[640px] md:min-h-[600px] flex flex-col justify-end">
+        <img :src="heroImage" alt="" class="absolute inset-0 w-full h-full object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-t from-background via-background/75 to-background/25"></div>
+        <div class="absolute inset-0 bg-gradient-to-r from-background/85 via-background/30 to-transparent"></div>
+
+        <div class="relative z-10 p-lg md:p-xl space-y-lg">
+          <!-- Top badges -->
+          <div class="flex flex-wrap gap-sm">
+            <span class="hero-badge">
+              <span class="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></span>
+              VIP High-Roller Lounge
             </span>
-            <h2 class="font-display font-bold text-3xl sm:text-4xl md:text-6xl text-primary mb-md leading-tight">
-              Fortune Favors<br/>the Elite
-            </h2>
-            <p class="text-sm sm:text-lg text-on-surface-variant mb-xl max-w-md">
-              Step into the most exclusive digital gaming lounge. High stakes, instant rewards, and unmatched precision.
-            </p>
-            <div class="flex flex-col sm:flex-row gap-sm sm:gap-md">
-              <router-link to="/spin"
-                class="gold-gradient text-on-primary px-md py-sm sm:px-xl sm:py-md rounded-xl font-bold text-sm sm:text-lg shadow-gold flex items-center justify-center gap-xs sm:gap-md active:scale-95 transition-all">
-                <span class="material-symbols-outlined text-base sm:text-lg" style="font-variation-settings:'FILL' 1">casino</span>
-                Spin to Win
-              </router-link>
-              <router-link to="/games"
-                class="glass text-on-surface px-md py-sm sm:px-xl sm:py-md rounded-xl font-bold text-sm sm:text-lg flex items-center justify-center active:scale-95 transition-all hover:bg-surface-variant">
-                Explore All
-              </router-link>
+            <span class="hero-badge">
+              <span class="material-symbols-outlined text-sm text-primary">redeem</span>
+              {{ depositBonusPercent }}% First Deposit Bonus
+            </span>
+            <span class="hero-badge">
+              <span class="material-symbols-outlined text-sm text-secondary">group_add</span>
+              {{ referralBonusPercent }}% Referral Match Perk
+            </span>
+            <span class="hero-badge">
+              <span class="material-symbols-outlined text-sm text-primary">verified</span>
+              {{ gameCount }}+ Official Verified Platforms Live
+            </span>
+          </div>
+
+          <!-- Headline -->
+          <h1 class="font-display font-extrabold text-3xl sm:text-4xl md:text-6xl text-white leading-tight max-w-3xl">
+            Where High Rollers Play.<br />
+            <span class="text-gradient-gold">Instant Game IDs</span> &amp; Zero-Delay Cashouts.
+          </h1>
+
+          <!-- Subtext -->
+          <p class="text-sm sm:text-base md:text-lg text-on-surface-variant max-w-2xl">
+            Fund one master Uptown Vault to spawn instant game accounts, transfer credits in real-time, and cash out within seconds across Orion Stars, Fire Kirin, Game Vault, Juwa, and Milky Way.
+          </p>
+
+          <!-- Secondary pills -->
+          <div class="flex flex-wrap gap-sm">
+            <span class="hero-pill">
+              <span class="material-symbols-outlined text-sm text-primary">card_giftcard</span>
+              First Deposit: {{ depositBonusPercent }}% Instant Vault Match
+            </span>
+            <span class="hero-pill">
+              <span class="material-symbols-outlined text-sm text-secondary">arrow_outward</span>
+              Referral: {{ referralBonusPercent }}% Instant Match Bonus on Every Friend Deposit
+            </span>
+          </div>
+
+          <!-- CTAs -->
+          <div class="flex flex-wrap gap-sm sm:gap-md">
+            <router-link :to="auth.isLoggedIn ? '/wallet' : '/register'"
+              class="gold-gradient text-on-primary px-lg py-md rounded-xl font-bold text-sm sm:text-base shadow-gold flex items-center justify-center gap-xs active:scale-95 transition-all">
+              <span class="material-symbols-outlined text-lg" style="font-variation-settings:'FILL' 1">redeem</span>
+              {{ auth.isLoggedIn ? 'Deposit & Claim' : 'Sign Up & Claim' }} {{ depositBonusPercent }}% Bonus
+            </router-link>
+            <button @click="handleReferClick"
+              class="bg-secondary-container text-on-secondary-container px-lg py-md rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-xs active:scale-95 transition-all hover:brightness-110 cursor-pointer">
+              <span class="material-symbols-outlined text-lg">group_add</span>
+              Refer &amp; Earn
+            </button>
+            <router-link to="/games"
+              class="glass text-on-surface px-lg py-md rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-xs active:scale-95 transition-all hover:bg-surface-variant">
+              <span class="material-symbols-outlined text-lg">sports_esports</span>
+              Browse Games
+            </router-link>
+          </div>
+
+          <!-- Bottom stats -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-sm pt-md border-t border-outline-variant/20 max-w-2xl">
+            <div class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-primary">bolt</span>
+              <div>
+                <p class="text-sm font-bold text-on-surface">Instant Loads</p>
+                <p class="text-xs text-on-surface-variant">Instant platform push</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-primary">encrypted</span>
+              <div>
+                <p class="text-sm font-bold text-on-surface">256-Bit Escrow</p>
+                <p class="text-xs text-on-surface-variant">Bank-grade vault safety</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-primary">payments</span>
+              <div>
+                <p class="text-sm font-bold text-on-surface">${{ paidOutThisMonth.toLocaleString() }}+ Paid Out</p>
+                <p class="text-xs text-on-surface-variant">Processed this month</p>
+              </div>
             </div>
           </div>
         </div>
@@ -174,13 +238,19 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import TopNav    from '@/components/layout/TopNav.vue'
 import SideNav   from '@/components/layout/SideNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAuthStore } from '@/store/auth'
+import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
+import api from '@/composables/useApi'
+import heroImage from '@/assets/hero-casino-lounge.png'
 
 const auth = useAuthStore()
+const ui = useUiStore()
+const router = useRouter()
 const gamesStore = useGamesStore()
 const selectedCategory = ref('all')
 
@@ -189,6 +259,40 @@ const selectedCategory = ref('all')
 // (returns the cached/in-flight result) and keeps this page correct even if
 // someone lands here first via a direct link.
 onMounted(() => gamesStore.fetchGames())
+
+// ─── Hero stats -- real numbers, not the hardcoded marketing copy from the
+// reference design (e.g. a fixed "100% Vault Match" or "$2.4M Paid Out"
+// would silently go stale the moment an admin changes the bonus rate, or
+// just be untrue). Defaults here are only what's shown before these
+// resolve, not fallback marketing claims.
+const depositBonusPercent = ref(100)
+const referralBonusPercent = ref(100)
+const gameCount = ref(0)
+const paidOutThisMonth = ref(0)
+
+async function loadHeroStats() {
+  try {
+    const [bonusRes, statsRes] = await Promise.all([
+      api.get('/bonuses/public-settings'),
+      api.get('/stats/public-home')
+    ])
+    depositBonusPercent.value = bonusRes.data.data.depositBonusPercent
+    referralBonusPercent.value = bonusRes.data.data.referralBonusPercent
+    gameCount.value = statsRes.data.data.gameCount
+    paidOutThisMonth.value = Math.round(statsRes.data.data.paidOutThisMonth)
+  } catch (e) {
+    console.error('Failed to load hero stats', e)
+  }
+}
+onMounted(loadHeroStats)
+
+function handleReferClick() {
+  if (auth.isLoggedIn) {
+    ui.openReferralModal()
+  } else {
+    router.push('/register')
+  }
+}
 
 function formatBalance(val = 0) {
   return Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

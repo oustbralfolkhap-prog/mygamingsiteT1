@@ -81,6 +81,16 @@
   .badge-new   { @apply bg-secondary-container text-white px-sm py-xs rounded font-bold text-xs; }
   .badge-vip   { @apply bg-primary/20 text-primary border border-primary/20 rounded-full px-2 py-0.5 text-xs font-bold; }
   .status-active  { @apply flex items-center gap-1 text-sm; }
+
+  /* Home page hero -- top pill badges and the secondary bonus-callout pills */
+  .hero-badge {
+    @apply inline-flex items-center gap-xs bg-background/70 backdrop-blur-sm border border-outline-variant/40
+           text-on-surface px-md py-xs rounded-full text-xs font-bold;
+  }
+  .hero-pill {
+    @apply inline-flex items-center gap-xs bg-background/50 backdrop-blur-sm border border-outline-variant/30
+           text-on-surface-variant px-md py-xs rounded-full text-xs;
+  }
 }
 
 @layer utilities {
