@@ -17,7 +17,7 @@ const protect = async (req, res, next) => {
     // plainPassword is intentionally excluded here — it's only ever meant to be
     // visible on the admin staff-list screen (GET /admin/users), and every
     // other route that touches req.user should never carry it at all.
-    req.user = await User.findById(decoded.id).select('_id name email role permissions status avatar isEmailVerified vipTier totalWagered username firstName lastName age gender authProvider vipPoints depositBalance freeplayBalance dailySpinsUsed dailySpinsTotal spinStreak lastSpinDate lastSpinReset isNewUser createdAt tokenVersion kycStatus');
+    req.user = await User.findById(decoded.id).select('_id name email role permissions status avatar isEmailVerified vipTier totalWagered username firstName lastName age gender authProvider vipPoints depositBalance freeplayBalance dailySpinsUsed dailySpinsTotal spinStreak lastSpinDate lastSpinReset isNewUser createdAt tokenVersion kycStatus hasReceivedDepositBonus');
 
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'User not found' });

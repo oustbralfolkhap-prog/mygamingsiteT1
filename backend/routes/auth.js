@@ -272,7 +272,8 @@ router.post('/verify-otp', async (req, res) => {
         vipTier: user.vipTier,
         depositBalance: user.depositBalance,
         freeplayBalance: user.freeplayBalance,
-        kycStatus: user.kycStatus
+        kycStatus: user.kycStatus,
+        hasReceivedDepositBonus: user.hasReceivedDepositBonus
       }
     });
   } catch (error) {
@@ -377,7 +378,8 @@ router.post('/login', async (req, res) => {
         vipTier: user.vipTier,
         depositBalance: user.depositBalance,
         freeplayBalance: user.freeplayBalance,
-        kycStatus: user.kycStatus
+        kycStatus: user.kycStatus,
+        hasReceivedDepositBonus: user.hasReceivedDepositBonus
       }
     });
   } catch (error) {
@@ -510,6 +512,7 @@ router.get('/me', protect, async (req, res) => {
         depositBalance: req.user.depositBalance,
         freeplayBalance: req.user.freeplayBalance,
         kycStatus: req.user.kycStatus,
+        hasReceivedDepositBonus: req.user.hasReceivedDepositBonus,
         dailySpinsUsed: req.user.dailySpinsUsed,
         dailySpinsTotal: req.user.dailySpinsTotal,
         spinStreak: req.user.spinStreak,
