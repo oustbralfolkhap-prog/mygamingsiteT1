@@ -231,6 +231,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import TopNav    from '@/components/layout/TopNav.vue'
 import SideNav   from '@/components/layout/SideNav.vue'
@@ -238,7 +239,7 @@ import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
-import api from '@/composables/useApi'
+import { useHeroStatsStore } from '@/store/heroStats'
 import heroImage from '@/assets/hero-casino-lounge.png'
 
 const auth = useAuthStore()
@@ -249,39 +250,25 @@ const gamesStore = useGamesStore()
 // ─── Hero stats -- real numbers, not the hardcoded marketing copy from the
 // reference design (e.g. a fixed "100% Vault Match" or "$2.4M Paid Out"
 // would silently go stale the moment an admin changes the bonus rate, or
-// just be untrue). Defaults here are only what's shown before these
-// resolve, not fallback marketing claims.
-const depositBonusPercent = ref(100)
-const referralBonusPercent = ref(100)
-const gameCount = ref(0)
-const paidOutThisMonth = ref(0)
-
-async function loadHeroStats() {
-  try {
-    const [bonusRes, statsRes] = await Promise.all([
-      api.get('/bonuses/public-settings'),
-      api.get('/stats/public-home')
-    ])
-    depositBonusPercent.value = bonusRes.data.data.depositBonusPercent
-    referralBonusPercent.value = bonusRes.data.data.referralBonusPercent
-    gameCount.value = statsRes.data.data.gameCount
-    paidOutThisMonth.value = Math.round(statsRes.data.data.paidOutThisMonth)
-  } catch (e) {
-    console.error('Failed to load hero stats', e)
-  }
-}
+// just be untrue). Cached in heroStatsStore for the SPA session (same
+// pattern as store/games.js) so a repeat visit to Home doesn't refetch or
+// re-show the loader.
+const heroStats = useHeroStatsStore()
+const { depositBonusPercent, referralBonusPercent, gameCount, paidOutThisMonth } = storeToRefs(heroStats)
 
 // Same global full-screen LoadingScreen used by Dashboard/Wallet/Spin/
 // GameDetail (see App.vue + store/ui.js) rather than a page-local spinner,
 // so Home's first paint behaves consistently with the rest of the app.
-// gamesStore.fetchGames() and loadHeroStats() both catch their own errors
-// internally and never reject, so this always reaches stopLoading().
+// Both fetches are cached/no-op on repeat visits and never reject (each
+// catches its own errors internally), so the loader only actually shows
+// -- and this always reaches stopLoading() -- on first load this session.
 onMounted(async () => {
-  ui.startLoading('Loading the lobby...')
+  const alreadyCached = gamesStore.loaded && heroStats.loaded
+  if (!alreadyCached) ui.startLoading('Loading the lobby...')
   try {
-    await Promise.all([gamesStore.fetchGames(), loadHeroStats()])
+    await Promise.all([gamesStore.fetchGames(), heroStats.fetchHeroStats()])
   } finally {
-    ui.stopLoading()
+    if (!alreadyCached) ui.stopLoading()
   }
 })
 
