@@ -4,16 +4,6 @@
     <SideNav />
     <main class="md:ml-64 pt-[calc(5rem+var(--install-banner-h))] pb-12 px-margin-mobile md:px-margin-desktop">
 
-      <!-- Loader -- covers the brief gap while the game catalog and hero
-           stats (bonus %, game count) resolve, so visitors never see the
-           hero badges/CTA flash their zeroed-out defaults. -->
-      <div v-if="pageLoading" class="min-h-[70vh] flex flex-col items-center justify-center gap-md">
-        <LoadingSpinner size="lg" />
-        <p class="text-sm text-on-surface-variant">Loading the lobby...</p>
-      </div>
-
-      <template v-else>
-
       <!-- Hero Section -->
       <section class="relative rounded-3xl overflow-hidden mb-xl min-h-[640px] md:min-h-[600px] flex flex-col justify-end">
         <img :src="heroImage" alt="" class="absolute inset-0 w-full h-full object-cover" />
@@ -234,8 +224,6 @@
           </div>
         </div>
       </section>
-
-      </template>
     </main>
     <AppFooter />
   </div>
@@ -247,7 +235,6 @@ import { useRouter } from 'vue-router'
 import TopNav    from '@/components/layout/TopNav.vue'
 import SideNav   from '@/components/layout/SideNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
-import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
@@ -259,22 +246,6 @@ const ui = useUiStore()
 const router = useRouter()
 const gamesStore = useGamesStore()
 
-// Usually a no-op by the time this page mounts -- App.vue already kicked this
-// off at boot (see store/games.js) -- but calling it again here is free
-// (returns the cached/in-flight result) and keeps this page correct even if
-// someone lands here first via a direct link.
-//
-// fetchGames() never rejects (it catches internally and resolves with
-// whatever it has), so gamesAttempted flips true once the attempt is done
-// either way -- unlike gamesStore.loaded, which only ever becomes true on
-// success and would otherwise leave the page's loader spinning forever if
-// the backend is down.
-const gamesAttempted = ref(false)
-onMounted(async () => {
-  await gamesStore.fetchGames()
-  gamesAttempted.value = true
-})
-
 // ─── Hero stats -- real numbers, not the hardcoded marketing copy from the
 // reference design (e.g. a fixed "100% Vault Match" or "$2.4M Paid Out"
 // would silently go stale the moment an admin changes the bonus rate, or
@@ -284,7 +255,6 @@ const depositBonusPercent = ref(100)
 const referralBonusPercent = ref(100)
 const gameCount = ref(0)
 const paidOutThisMonth = ref(0)
-const heroStatsLoaded = ref(false)
 
 async function loadHeroStats() {
   try {
@@ -298,17 +268,22 @@ async function loadHeroStats() {
     paidOutThisMonth.value = Math.round(statsRes.data.data.paidOutThisMonth)
   } catch (e) {
     console.error('Failed to load hero stats', e)
-  } finally {
-    heroStatsLoaded.value = true
   }
 }
-onMounted(loadHeroStats)
 
-// Gates the whole page behind LoadingSpinner until both the game catalog
-// and the hero stats have resolved at least once, so the hero badges/CTA
-// and Trending Now never flash their zeroed-out defaults. Usually
-// instant on repeat navigations since gamesStore caches its fetch.
-const pageLoading = computed(() => !gamesAttempted.value || !heroStatsLoaded.value)
+// Same global full-screen LoadingScreen used by Dashboard/Wallet/Spin/
+// GameDetail (see App.vue + store/ui.js) rather than a page-local spinner,
+// so Home's first paint behaves consistently with the rest of the app.
+// gamesStore.fetchGames() and loadHeroStats() both catch their own errors
+// internally and never reject, so this always reaches stopLoading().
+onMounted(async () => {
+  ui.startLoading('Loading the lobby...')
+  try {
+    await Promise.all([gamesStore.fetchGames(), loadHeroStats()])
+  } finally {
+    ui.stopLoading()
+  }
+})
 
 function handleReferClick() {
   if (auth.isLoggedIn) {
