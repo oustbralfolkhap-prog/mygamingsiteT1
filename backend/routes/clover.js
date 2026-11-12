@@ -122,6 +122,17 @@ router.get('/pending-session', protect, async (req, res) => {
   }
 });
 
+// Clover's docs never say whether clicking "Generate" on the dashboard's
+// webhook form does a live reachability check against the URL before
+// accepting it. If it does and that check is a plain GET (common for this
+// kind of "is this endpoint even up" probe), the POST-only route below
+// would 404 it and could silently block the URL from ever being saved --
+// cheap to rule that failure mode out entirely with a no-op 200 here, since
+// it reveals nothing sensitive either way.
+router.get('/webhook', (req, res) => {
+  res.status(200).json({ success: true });
+});
+
 // Clover Hosted Checkout webhook -- the ONLY thing that actually credits a
 // balance for a card deposit (never the success/failure redirect, which is
 // just UX and proves nothing server-side). Mounted with no `protect`
