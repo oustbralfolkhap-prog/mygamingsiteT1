@@ -29,7 +29,17 @@
         font-style: normal;
         font-weight: 100 700;
         font-display: block;
-        src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
+        /* ?v=2 cache-busts this specific file -- unlike Vite's hashed JS/CSS
+           chunks, this path is a static public/ asset referenced directly
+           in this raw HTML, so it was never content-hashed. Its filename
+           never changed even when the file itself was swapped out (4MB ->
+           ~130KB subset), so anyone who'd visited before that swap kept
+           their browser's long-lived cached copy of the OLD oversized file
+           forever -- reproducing the exact "icon renders as literal text
+           at first" bug this was supposed to fix, indefinitely, for them
+           specifically. Bump this whenever the font file's content changes
+           again (e.g. a new icon gets added to the subset). */
+        src: url('/fonts/material-symbols-outlined.woff2?v=2') format('woff2');
       }
       .material-symbols-outlined {
         font-family: 'Material Symbols Outlined';
