@@ -14,6 +14,23 @@ const router = express.Router();
 const MIN_DEPOSIT_USD = 5;
 const MAX_DEPOSIT_USD = 2000;
 
+// firstName/lastName are optional on User (only `name` is required), so
+// plenty of accounts -- especially older ones, or anyone who signed up via
+// Google OAuth before these fields existed -- have `name` set but not the
+// split fields. Falling back to just dumping the whole name into firstName
+// left lastName blank for those users; splitting on the first space instead
+// reliably sends both fields to Clover whenever we have anything at all.
+function splitCustomerName(user) {
+  if (user.firstName || user.lastName) {
+    return { firstName: user.firstName || undefined, lastName: user.lastName || undefined };
+  }
+  const full = (user.name || '').trim();
+  if (!full) return { firstName: undefined, lastName: undefined };
+  const spaceIdx = full.indexOf(' ');
+  if (spaceIdx === -1) return { firstName: full, lastName: undefined };
+  return { firstName: full.slice(0, spaceIdx), lastName: full.slice(spaceIdx + 1).trim() || undefined };
+}
+
 // Create a Hosted Checkout session for a card deposit. Records a 'pending'
 // PaymentConfirmation BEFORE redirecting the customer anywhere, keyed by
 // Clover's checkoutSessionId -- that's the only thing the webhook will hand
@@ -52,8 +69,7 @@ router.post('/checkout-session', protect, financialLimiter, async (req, res) => 
       amountCents,
       customer: {
         email: req.user.email,
-        firstName: req.user.firstName || req.user.name || undefined,
-        lastName: req.user.lastName || undefined
+        ...splitCustomerName(req.user)
       },
       redirectUrls
     });

@@ -675,6 +675,26 @@ async function submitCloverDeposit() {
   // have it keeps it inside the gesture while still letting the amount be
   // validated server-side first.
   const newTab = window.open('', '_blank')
+  // Writing this while the tab is still about:blank (same-origin, before the
+  // cross-origin navigate to Clover below) replaces the few seconds of a
+  // bare white page -- which otherwise looks broken/stalled -- with a
+  // branded "redirecting" screen for however long the session-creation
+  // request takes.
+  if (newTab) {
+    newTab.document.write(`
+      <!doctype html><html><head><title>Redirecting to secure payment...</title>
+      <style>
+        body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+               background:#16130b; color:#eae1d4; font-family:system-ui,-apple-system,sans-serif; gap:16px; }
+        .spinner { width:40px; height:40px; border:4px solid rgba(242,202,80,0.15); border-top-color:#f2ca50;
+                   border-radius:50%; animation:spin .8s linear infinite; }
+        @keyframes spin { to { transform:rotate(360deg); } }
+        p { font-size:14px; color:#d0c5af; }
+      </style></head>
+      <body><div class="spinner"></div><p>Redirecting you to secure payment...</p></body></html>
+    `)
+    newTab.document.close()
+  }
 
   try {
     const { data } = await api.post('/payments/clover/checkout-session', { amount: Number(cloverAmount.value) })
