@@ -87,7 +87,13 @@ const paymentConfirmationSchema = new mongoose.Schema({
   ticketId: { type: String, unique: true, required: true },
   amount: { type: Number, required: true },
   currency: { type: String, default: 'USD' },
-  method: { type: String, enum: ['chime', 'paypal', 'usdt_erc20', 'usdt_trc20', 'bitcoin', 'mastercard', 'visa', 'bank_transfer', 'clover'], required: true },
+  // 'clover' kept for backward compatibility with records created before
+  // the three specific Clover-routed methods below existed (and as a
+  // fallback if an unrecognized value is ever sent) -- card/google_pay/
+  // apple_pay are what the Wallet deposit buttons actually send now, so
+  // transaction history shows which one the player picked instead of a
+  // generic "Clover Deposit" for all three.
+  method: { type: String, enum: ['chime', 'paypal', 'usdt_erc20', 'usdt_trc20', 'bitcoin', 'mastercard', 'visa', 'bank_transfer', 'clover', 'card', 'google_pay', 'apple_pay'], required: true },
   senderTag: { type: String },
   receivingAccountId: { type: mongoose.Schema.Types.ObjectId, ref: 'ReceivingAccount' },
   proofUrl: { type: String },

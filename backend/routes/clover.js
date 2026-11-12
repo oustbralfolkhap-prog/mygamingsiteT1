@@ -36,6 +36,8 @@ function splitCustomerName(user) {
 // Clover's checkoutSessionId -- that's the only thing the webhook will hand
 // back to us later, so without this row created up front the webhook would
 // have no way to know which user/amount it belongs to.
+const CLOVER_DEPOSIT_METHODS = ['card', 'google_pay', 'apple_pay'];
+
 router.post('/checkout-session', protect, financialLimiter, async (req, res) => {
   try {
     const amount = Number(req.body.amount);
@@ -45,6 +47,13 @@ router.post('/checkout-session', protect, financialLimiter, async (req, res) => 
         message: `Deposit amount must be between $${MIN_DEPOSIT_USD} and $${MAX_DEPOSIT_USD}.`
       });
     }
+    // Which button the player actually clicked (Card/Google Pay/Apple Pay) --
+    // purely a label for transaction history, doesn't change the Clover
+    // request at all (there's no API parameter to force a specific payment
+    // method; Clover's own hosted page decides what to show). Falls back to
+    // 'card' for any unrecognized/missing value rather than rejecting the
+    // request outright over a cosmetic field.
+    const method = CLOVER_DEPOSIT_METHODS.includes(req.body.method) ? req.body.method : 'card';
 
     const ticketId = `TRX-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
     const amountCents = Math.round(amount * 100);
@@ -78,7 +87,7 @@ router.post('/checkout-session', protect, financialLimiter, async (req, res) => 
       userId: req.user._id,
       ticketId,
       amount,
-      method: 'clover',
+      method,
       status: 'pending',
       priority: amount >= 1000 ? 'urgent' : 'standard',
       kycVerified: true,
@@ -110,7 +119,7 @@ router.get('/pending-session', protect, async (req, res) => {
     const cutoff = new Date(Date.now() - 20 * 60 * 1000);
     const pending = await PaymentConfirmation.findOne({
       userId: req.user._id,
-      method: 'clover',
+      method: { $in: ['clover', ...CLOVER_DEPOSIT_METHODS] },
       status: 'pending',
       createdAt: { $gte: cutoff }
     }).sort({ createdAt: -1 }).lean();

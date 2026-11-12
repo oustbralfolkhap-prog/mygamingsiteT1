@@ -226,8 +226,8 @@
             class="flex items-center justify-between p-md border-b border-outline-variant/20 hover:bg-surface-variant/20 transition-all">
             <div class="flex items-center gap-md">
               <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                :class="tx.status === 'approved' ? 'bg-primary/10 text-primary' : tx.status === 'rejected' ? 'bg-error/10 text-error' : 'bg-on-surface-variant/10 text-on-surface-variant'">
-                <span class="material-symbols-outlined text-sm">{{ tx.status === 'approved' ? 'check_circle' : tx.status === 'rejected' ? 'cancel' : 'schedule' }}</span>
+                :class="tx.displayStatus === 'approved' ? 'bg-primary/10 text-primary' : (tx.displayStatus === 'rejected' || tx.displayStatus === 'expired') ? 'bg-error/10 text-error' : 'bg-on-surface-variant/10 text-on-surface-variant'">
+                <span class="material-symbols-outlined text-sm">{{ tx.displayStatus === 'approved' ? 'check_circle' : tx.displayStatus === 'rejected' ? 'cancel' : tx.displayStatus === 'expired' ? 'event_busy' : 'schedule' }}</span>
               </div>
               <div>
                 <p class="font-bold text-on-surface capitalize text-sm">{{ tx.method?.replace('_', ' ') }} {{ tx.txType === 'deposit' ? 'Deposit' : 'Withdrawal' }}</p>
@@ -256,11 +256,12 @@
               </p>
               <span class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase inline-block mt-1"
                 :class="{
-                  'bg-on-surface-variant/10 text-on-surface-variant': tx.status === 'pending',
-                  'bg-primary/10 text-primary': tx.status === 'approved',
-                  'bg-error/10 text-error': tx.status === 'rejected',
-                  'bg-secondary/10 text-secondary': tx.status === 'under_review',
-                }">{{ tx.status }}</span>
+                  'bg-on-surface-variant/10 text-on-surface-variant': tx.displayStatus === 'pending',
+                  'bg-primary/10 text-primary': tx.displayStatus === 'approved',
+                  'bg-error/10 text-error': tx.displayStatus === 'rejected',
+                  'bg-secondary/10 text-secondary': tx.displayStatus === 'under_review',
+                  'bg-outline-variant/20 text-on-surface-variant': tx.displayStatus === 'expired',
+                }">{{ tx.displayStatus }}</span>
             </div>
           </div>
         </div>
@@ -697,7 +698,7 @@ async function submitCloverDeposit() {
   }
 
   try {
-    const { data } = await api.post('/payments/clover/checkout-session', { amount: Number(cloverAmount.value) })
+    const { data } = await api.post('/payments/clover/checkout-session', { amount: Number(cloverAmount.value), method: cloverMethod.value })
     if (newTab) {
       newTab.location.href = data.data.href
     } else {
@@ -733,6 +734,21 @@ const activeReceivingAccount = computed(() => {
   return receivingAccounts.value.find(acc => acc._id === selectedAccountId.value)
 })
 
+// Clover sessions expire 15 minutes after creation (Clover's own docs) -- a
+// deposit that's still 'pending' well past that was never completed and
+// never will be via this session. Doesn't touch the real stored status
+// (still genuinely 'pending' in the DB, since a very late webhook should
+// still be able to credit it correctly) -- this is purely a nicer label so
+// an abandoned attempt doesn't sit looking perpetually "in progress".
+const CLOVER_METHODS = ['clover', 'card', 'google_pay', 'apple_pay']
+const CLOVER_SESSION_EXPIRY_MS = 20 * 60 * 1000
+function displayStatusFor(tx) {
+  if (tx.txType === 'deposit' && tx.status === 'pending' && CLOVER_METHODS.includes(tx.method)) {
+    if (Date.now() - new Date(tx.createdAt).getTime() > CLOVER_SESSION_EXPIRY_MS) return 'expired'
+  }
+  return tx.status
+}
+
 const unifiedTransactions = computed(() => {
   const depositList = payments.value.map(p => ({
     ...p,
@@ -744,10 +760,10 @@ const unifiedTransactions = computed(() => {
     txType: 'withdrawal',
     key: `wd-${w._id || w.id}`
   }))
-  
-  const merged = [...depositList, ...withdrawalList]
+
+  const merged = [...depositList, ...withdrawalList].map(tx => ({ ...tx, displayStatus: displayStatusFor(tx) }))
   merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-  
+
   if (txFilter.value === 'All') return merged
   return merged.filter(t => t.status === txFilter.value.toLowerCase())
 })
