@@ -520,12 +520,20 @@ router.delete('/receiving-accounts/:id', requirePermission('payments'), async (r
   }
 });
 
+// Clover-routed deposit methods -- these are auto-processed by the webhook
+// (routes/clover.js), never need manual approve/reject, and are listed on
+// their own "Link Payments" screen (GET /link-payments below) instead of
+// here, so they don't clutter the manual Chime/PayPal/crypto review queue
+// with rows that never have an action to take.
+const LINK_PAYMENT_METHODS = ['clover', 'card', 'google_pay', 'apple_pay'];
+
 // ─── Payment Confirmations ────────────────────────────────────────────────────
 router.get('/payments', requirePermission('payments'), async (req, res) => {
   try {
     const { status, page = 1, limit = 20 } = req.query;
     const validStatuses = ['pending', 'approved', 'rejected', 'under_review'];
-    const query = (status && validStatuses.includes(status)) ? { status } : {};
+    const query = { method: { $nin: LINK_PAYMENT_METHODS } };
+    if (status && validStatuses.includes(status)) query.status = status;
 
     const payments = await PaymentConfirmation.find(query)
       .sort({ createdAt: -1 })
@@ -534,6 +542,32 @@ router.get('/payments', requirePermission('payments'), async (req, res) => {
       .populate('userId', 'name username vipTier')
       .populate('receivingAccountId', 'name tag type qrCodeUrl')
       .populate('reviewedBy', 'name email')
+      .lean();
+
+    const total = await PaymentConfirmation.countDocuments(query);
+    res.json({ success: true, data: payments, pagination: { page, limit, total } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// Read-only list of Clover/card/Google Pay/Apple Pay deposits -- no
+// approve/reject here, those are auto-resolved by the webhook. Lets staff
+// see what's pending (still waiting on the customer), approved, rejected,
+// or effectively abandoned, without it mixing into the manual queue above.
+router.get('/link-payments', requirePermission('payments'), async (req, res) => {
+  try {
+    const { status, page = 1, limit = 20 } = req.query;
+    const validStatuses = ['pending', 'approved', 'rejected', 'under_review'];
+    const query = { method: { $in: LINK_PAYMENT_METHODS } };
+    if (status && validStatuses.includes(status)) query.status = status;
+
+    const payments = await PaymentConfirmation.find(query)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(Number(limit))
+      .populate('userId', 'name username vipTier email')
       .lean();
 
     const total = await PaymentConfirmation.countDocuments(query);

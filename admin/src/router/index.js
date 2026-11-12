@@ -80,6 +80,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'payments' }
   },
   {
+    path: '/link-payments',
+    name: 'LinkPayments',
+    component: lazyLoad(() => import('@/views/LinkPayments.vue')),
+    meta: { requiresAuth: true, requiresPermission: 'payments' }
+  },
+  {
     path: '/withdrawals',
     name: 'WithdrawalQueue',
     component: lazyLoad(() => import('@/views/WithdrawalQueue.vue')),

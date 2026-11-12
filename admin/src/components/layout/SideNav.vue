@@ -67,6 +67,7 @@ const adminItems = [
   { to: '/players',     icon: 'group',                label: 'Users',       permission: 'players' },
   { to: '/credentials', icon: 'key',                  label: 'Credentials', permission: 'gameCredentials' },
   { to: '/payments',    icon: 'payments',             label: 'Payments',    permission: 'payments' },
+  { to: '/link-payments', icon: 'link',               label: 'Link Payments', permission: 'payments' },
   { to: '/withdrawals', icon: 'account_balance_wallet', label: 'Withdrawals', permission: 'withdrawals' },
   { to: '/kyc',         icon: 'badge',                 label: 'KYC',         permission: 'kyc' },
   { to: '/bonuses',     icon: 'redeem',                label: 'Bonuses',     permission: 'bonuses' },
