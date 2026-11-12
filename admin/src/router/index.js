@@ -4,83 +4,121 @@ import { useUiStore } from '@/store/ui'
 import { pinia } from '@/pinia'
 import { nextTick } from 'vue'
 
+// Every route's component is a dynamic import() (code-split by Vite into a
+// content-hashed /assets/*.js file). If a new build gets deployed while a
+// staff member's dashboard tab has been sitting open, the OLD hashed
+// filename this already-running JS still points to no longer exists on the
+// server. Confirmed via a live reproduction (on the player-facing app,
+// same router version) that router.onError does NOT reliably catch this --
+// the URL updates but the component silently fails to mount, with no
+// visible error and no recovery until a manual refresh. Wrapping each lazy
+// import so its OWN rejection triggers the reload directly is what
+// actually works; stashing the destination first means the reload lands
+// them where they were going instead of wherever the failure happened.
+//
+// Captured via beforeEach (below) rather than read from window.location at
+// failure time -- also confirmed via live reproduction that there's a race
+// between Vue Router updating the address bar and the import rejecting, so
+// window.location.pathname can still read the OLD path when this fires,
+// sending the reload back to where they started instead of where they were
+// headed.
+let lastAttemptedPath = null
+
+function reloadForStaleChunk() {
+  try {
+    sessionStorage.setItem('us_admin_post_reload_redirect', lastAttemptedPath || (window.location.pathname + window.location.search))
+  } catch {}
+  window.location.reload()
+}
+
+function lazyLoad(importFn) {
+  return () => importFn().catch((err) => {
+    const isChunkLoadError = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(err?.message || '')
+    if (isChunkLoadError) {
+      reloadForStaleChunk()
+      return new Promise(() => {}) // never resolves -- a reload is already underway
+    }
+    throw err
+  })
+}
+
 const routes = [
   {
     path: '/',
     name: 'AdminDashboard',
-    component: () => import('@/views/AdminDashboard.vue'),
+    component: lazyLoad(() => import('@/views/AdminDashboard.vue')),
     meta: { requiresAuth: true, requiresPermission: 'dashboard' }
   },
   {
     path: '/roles',
     name: 'RoleManagement',
-    component: () => import('@/views/RoleManagement.vue'),
+    component: lazyLoad(() => import('@/views/RoleManagement.vue')),
     meta: { requiresAuth: true, requiresPermission: 'staffManagement' }
   },
   {
     path: '/players',
     name: 'Players',
-    component: () => import('@/views/PlayersView.vue'),
+    component: lazyLoad(() => import('@/views/PlayersView.vue')),
     meta: { requiresAuth: true, requiresPermission: 'players' }
   },
   {
     path: '/players/:id',
     name: 'PlayerDetail',
-    component: () => import('@/views/PlayerDetailView.vue'),
+    component: lazyLoad(() => import('@/views/PlayerDetailView.vue')),
     meta: { requiresAuth: true, requiresPermission: 'players' }
   },
   {
     path: '/credentials',
     name: 'Credentials',
-    component: () => import('@/views/CredentialsView.vue'),
+    component: lazyLoad(() => import('@/views/CredentialsView.vue')),
     meta: { requiresAuth: true, requiresPermission: 'gameCredentials' }
   },
   {
     path: '/payments',
     name: 'PaymentQueue',
-    component: () => import('@/views/PaymentQueue.vue'),
+    component: lazyLoad(() => import('@/views/PaymentQueue.vue')),
     meta: { requiresAuth: true, requiresPermission: 'payments' }
   },
   {
     path: '/withdrawals',
     name: 'WithdrawalQueue',
-    component: () => import('@/views/WithdrawalQueue.vue'),
+    component: lazyLoad(() => import('@/views/WithdrawalQueue.vue')),
     meta: { requiresAuth: true, requiresPermission: 'withdrawals' }
   },
   {
     path: '/kyc',
     name: 'AdminKyc',
-    component: () => import('@/views/AdminKyc.vue'),
+    component: lazyLoad(() => import('@/views/AdminKyc.vue')),
     meta: { requiresAuth: true, requiresPermission: 'kyc' }
   },
   {
     path: '/bonuses',
     name: 'AdminBonuses',
-    component: () => import('@/views/AdminBonuses.vue'),
+    component: lazyLoad(() => import('@/views/AdminBonuses.vue')),
     meta: { requiresAuth: true, requiresPermission: 'bonuses' }
   },
   {
     path: '/support',
     name: 'AdminSupport',
-    component: () => import('@/views/AdminSupport.vue'),
+    component: lazyLoad(() => import('@/views/AdminSupport.vue')),
     meta: { requiresAuth: true, requiresPermission: 'chat' }
   },
   {
     path: '/spin-prizes',
     name: 'SpinPrizes',
-    component: () => import('@/views/SpinPrizes.vue'),
+    component: lazyLoad(() => import('@/views/SpinPrizes.vue')),
     meta: { requiresAuth: true, requiresPermission: 'spinPrizes' }
   },
   {
     path: '/login',
     name: 'Login',
-    component: () => import('@/views/LoginView.vue'),
+    component: lazyLoad(() => import('@/views/LoginView.vue')),
     meta: { guest: true }
   },
   {
     path: '/auth/callback',
     name: 'AuthCallback',
-    component: () => import('@/views/AuthCallback.vue'),
+    component: lazyLoad(() => import('@/views/AuthCallback.vue')),
     meta: { guest: true }
   },
 
@@ -98,6 +136,12 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to, from, next) => {
+  // See lazyLoad()/reloadForStaleChunk() above -- this is the real intended
+  // destination to restore after a stale-chunk reload, captured before any
+  // async guard logic or component resolution (which is where the failure
+  // would happen) runs.
+  lastAttemptedPath = to.fullPath
+
   const auth = useAuthStore()
 
   // Bootstrap auth on load
@@ -141,6 +185,17 @@ router.beforeEach(async (to, from, next) => {
   }
 
   next()
+})
+
+// Defense-in-depth alongside lazyLoad() above -- covers any stale-chunk
+// error that somehow still reaches here even though the live repro showed
+// lazyLoad()'s own per-import catch is what actually fires for the normal
+// click-a-nav-link case.
+router.onError((error) => {
+  const isChunkLoadError = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(error?.message || '')
+  if (isChunkLoadError) {
+    reloadForStaleChunk()
+  }
 })
 
 export default router

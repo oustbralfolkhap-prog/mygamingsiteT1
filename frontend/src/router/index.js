@@ -1,12 +1,50 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 
+// Every route's component is a dynamic import() (code-split by Vite into a
+// content-hashed /assets/*.js file). If a new build gets deployed while a
+// tab has been sitting open, the OLD hashed filename this already-running
+// JS still points to no longer exists on the server. Confirmed via a live
+// reproduction that router.onError does NOT reliably catch this in this
+// Vue Router version -- the URL updates but the component silently fails
+// to mount, with no visible error and no recovery until a manual refresh.
+// Wrapping each lazy import so its OWN rejection triggers the reload
+// directly is what actually works; stashing the destination first means
+// the reload lands them where they were going instead of wherever the
+// failure happened.
+//
+// Captured via beforeEach (below) rather than read from window.location at
+// failure time -- also confirmed via live reproduction that there's a race
+// between Vue Router updating the address bar and the import rejecting, so
+// window.location.pathname can still read the OLD path when this fires,
+// sending the reload back to where they started instead of where they were
+// headed.
+let lastAttemptedPath = null
+
+function reloadForStaleChunk() {
+  try {
+    sessionStorage.setItem('us_post_reload_redirect', lastAttemptedPath || (window.location.pathname + window.location.search))
+  } catch {}
+  window.location.reload()
+}
+
+function lazyLoad(importFn) {
+  return () => importFn().catch((err) => {
+    const isChunkLoadError = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(err?.message || '')
+    if (isChunkLoadError) {
+      reloadForStaleChunk()
+      return new Promise(() => {}) // never resolves -- a reload is already underway
+    }
+    throw err
+  })
+}
+
 const routes = [
   // ── Public ──────────────────────────────────────────────────────────────────
   { 
     path: '/',         
     name: 'Home',       
-    component: () => import('@/views/public/HomeView.vue'),
+    component: lazyLoad(() => import('@/views/public/HomeView.vue')),
     meta: { 
       title: 'Uptown Slots — Elite Digital Nightlife Lounge', 
       description: 'Step into the most exclusive digital gaming lounge. Spin the daily wheel, play premium arcade fish games, slots, and secure instant payouts.' 
@@ -15,7 +53,7 @@ const routes = [
   { 
     path: '/login',    
     name: 'Login',      
-    component: () => import('@/views/public/LoginView.vue'),
+    component: lazyLoad(() => import('@/views/public/LoginView.vue')),
     meta: { 
       title: 'Sign In — Uptown Slots VIP Member Access', 
       description: 'Log in securely with Google OAuth 2.0 to access your elite player wallet, view VIP status progression, and launch game accounts.' 
@@ -24,7 +62,7 @@ const routes = [
   { 
     path: '/register',    
     name: 'Register',      
-    component: () => import('@/views/public/RegisterView.vue'),
+    component: lazyLoad(() => import('@/views/public/RegisterView.vue')),
     meta: { 
       title: 'Sign Up — Uptown Slots VIP Member Registration', 
       description: 'Create your elite VIP player profile securely. Sign up via Google or email and get 50 free daily spins.' 
@@ -33,7 +71,7 @@ const routes = [
   { 
     path: '/games',    
     name: 'Games',      
-    component: () => import('@/views/public/GamesView.vue'),
+    component: lazyLoad(() => import('@/views/public/GamesView.vue')),
     meta: { 
       title: 'Arcade & Slot Game Lobby — Uptown Slots', 
       description: 'Browse our state-of-the-art catalog including Fire Kirin, Orion Stars, and Juwa. Launch high-payout slots and skill table games.' 
@@ -42,7 +80,7 @@ const routes = [
   { 
     path: '/games/:id',
     name: 'GameDetail', 
-    component: () => import('@/views/public/GameDetailView.vue'),
+    component: lazyLoad(() => import('@/views/public/GameDetailView.vue')),
     meta: { 
       title: 'Play Now — Elite Game Details | Uptown Slots', 
       description: 'Experience immersive multi-player battle modes, high multipliers, daily drops, and customizable play options.' 
@@ -51,13 +89,13 @@ const routes = [
   {
     path: '/auth/callback',
     name: 'AuthCallback',
-    component: () => import('@/views/public/AuthCallback.vue'),
+    component: lazyLoad(() => import('@/views/public/AuthCallback.vue')),
     meta: { title: 'Entering the Lounge... | Uptown Slots' }
   },
   {
     path: '/privacy-policy',
     name: 'PrivacyPolicy',
-    component: () => import('@/views/public/PrivacyPolicyView.vue'),
+    component: lazyLoad(() => import('@/views/public/PrivacyPolicyView.vue')),
     meta: {
       title: 'Privacy Policy — Uptown Slots',
       description: 'Learn how Uptown Slots collects, uses, and protects your personal information.'
@@ -66,7 +104,7 @@ const routes = [
   {
     path: '/terms',
     name: 'Terms',
-    component: () => import('@/views/public/TermsView.vue'),
+    component: lazyLoad(() => import('@/views/public/TermsView.vue')),
     meta: {
       title: 'Terms & Conditions — Uptown Slots',
       description: 'Read the terms and conditions governing your use of Uptown Slots.'
@@ -77,7 +115,7 @@ const routes = [
   { 
     path: '/dashboard', 
     name: 'Dashboard',     
-    component: () => import('@/views/user/DashboardView.vue'),   
+    component: lazyLoad(() => import('@/views/user/DashboardView.vue')),   
     meta: { 
       requiresAuth: true,
       title: 'Player Command Dashboard — Uptown Slots VIP',
@@ -87,7 +125,7 @@ const routes = [
   { 
     path: '/spin',      
     name: 'Spin',          
-    component: () => import('@/views/user/SpinView.vue'),         
+    component: lazyLoad(() => import('@/views/user/SpinView.vue')),         
     meta: { 
       title: 'Daily VIP Spin Wheel — Uptown Slots',
       description: 'Spin our lucky wheel daily to earn free promotional play credits, high-tier loyalty points, and win mega jackpot rewards.'
@@ -97,7 +135,7 @@ const routes = [
   { 
     path: '/profile',   
     name: 'Profile',       
-    component: () => import('@/views/user/ProfileView.vue'),      
+    component: lazyLoad(() => import('@/views/user/ProfileView.vue')),      
     meta: { 
       requiresAuth: true,
       title: 'VIP Profile & Settings — Uptown Slots',
@@ -107,7 +145,7 @@ const routes = [
   { 
     path: '/support',   
     name: 'Support',       
-    component: () => import('@/views/user/SupportView.vue'),      
+    component: lazyLoad(() => import('@/views/user/SupportView.vue')),      
     meta: { 
       requiresAuth: true,
       title: 'VIP live Support Room — Uptown Slots',
@@ -117,7 +155,7 @@ const routes = [
   {
     path: '/wallet',
     name: 'Wallet',
-    component: () => import('@/views/user/WalletView.vue'),
+    component: lazyLoad(() => import('@/views/user/WalletView.vue')),
     meta: {
       requiresAuth: true,
       title: 'Secure Cash & Token Wallet — Uptown Slots',
@@ -127,7 +165,7 @@ const routes = [
   {
     path: '/kyc',
     name: 'Kyc',
-    component: () => import('@/views/user/KycView.vue'),
+    component: lazyLoad(() => import('@/views/user/KycView.vue')),
     meta: {
       requiresAuth: true,
       title: 'Identity Verification — Uptown Slots',
@@ -146,6 +184,12 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to, from, next) => {
+  // See lazyLoad()/reloadForStaleChunk() above -- this is the real intended
+  // destination to restore after a stale-chunk reload, captured before any
+  // async guard logic or component resolution (which is where the failure
+  // would happen) runs.
+  lastAttemptedPath = to.fullPath
+
   const auth = useAuthStore()
 
   // Bootstrap auth on first load
@@ -206,6 +250,18 @@ router.afterEach((to) => {
     document.head.appendChild(canonicalEl)
   }
   canonicalEl.setAttribute('href', canonicalUrl)
+})
+
+// Defense-in-depth alongside lazyLoad() above -- covers any stale-chunk
+// error that somehow still reaches here (e.g. from a different code path
+// than route component resolution) even though the live repro showed
+// lazyLoad()'s own per-import catch is what actually fires for the normal
+// click-a-nav-link case.
+router.onError((error) => {
+  const isChunkLoadError = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(error?.message || '')
+  if (isChunkLoadError) {
+    reloadForStaleChunk()
+  }
 })
 
 export default router
