@@ -715,6 +715,10 @@ async function submitCloverDeposit() {
       cloverManualHref.value = data.data.href
     }
     cloverStep.value = 'opened'
+    // The new pending deposit otherwise doesn't show in Transaction History
+    // until the next full page load -- payments.value is only populated on
+    // mount/poll, nothing here was pushing this fresh record into it.
+    fetchMyPayments(true)
   } catch (e) {
     if (newTab) newTab.close()
     cloverError.value = e.response?.data?.message || 'Could not start payment. Please try again.'
