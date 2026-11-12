@@ -2,7 +2,8 @@ const express = require('express');
 const { protect, requirePermission } = require('../middleware/auth');
 const { PERMISSION_KEYS } = require('../config/permissions');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings } = require('../models/index');
+const { encrypt } = require('../config/encryption');
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
 const { decrypt } = require('../config/encryption');
@@ -388,6 +389,68 @@ router.delete('/credentials/:id', requirePermission('gameCredentials'), async (r
     });
 
     res.json({ success: true, message: 'Credential deleted successfully' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Clover (Card Payments) Credentials ────────────────────────────────────────
+// Same admin screen, same permission as game credentials -- but a single
+// settings document rather than a per-game list. privateToken/webhookSecret
+// are never included in the response once saved, only whether each is set;
+// see models/index.js's CloverSettings for why (encrypted at rest, and this
+// codebase's existing write-only convention for secrets shown on this page).
+router.get('/clover-settings', requirePermission('gameCredentials'), async (req, res) => {
+  try {
+    const settings = await CloverSettings.getSettings();
+    res.json({
+      success: true,
+      data: {
+        merchantId: settings.merchantId || '',
+        apiBaseUrl: settings.apiBaseUrl || '',
+        privateTokenConfigured: !!settings.privateToken,
+        webhookSecretConfigured: !!settings.webhookSecret,
+        updatedAt: settings.updatedAt
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+router.put('/clover-settings', requirePermission('gameCredentials'), async (req, res) => {
+  try {
+    const { merchantId, privateToken, webhookSecret, apiBaseUrl } = req.body;
+
+    const updateFields = {
+      merchantId: merchantId || '',
+      apiBaseUrl: apiBaseUrl || '',
+      updatedBy: req.user._id
+    };
+    // Blank means "leave the existing secret alone" -- same re-enter-to-
+    // update convention as loginPassword elsewhere on this screen -- only a
+    // non-empty value actually overwrites what's stored.
+    if (privateToken && privateToken.trim() !== '') {
+      updateFields.privateToken = encrypt(privateToken.trim());
+    }
+    if (webhookSecret && webhookSecret.trim() !== '') {
+      updateFields.webhookSecret = encrypt(webhookSecret.trim());
+    }
+
+    await CloverSettings.findByIdAndUpdate('singleton', updateFields, { upsert: true, new: true });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'UPDATE_CLOVER_SETTINGS',
+      entityType: 'CloverSettings',
+      metadata: { merchantId: updateFields.merchantId },
+      status: 'success'
+    });
+
+    res.json({ success: true, message: 'Clover settings saved.' });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

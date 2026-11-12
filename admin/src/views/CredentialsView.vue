@@ -7,6 +7,49 @@
       </div>
     </div>
 
+    <!-- Clover (Card Payments) Settings -->
+    <section class="glass rounded-xl overflow-hidden mb-xl">
+      <div class="p-md sm:p-lg border-b border-outline-variant flex items-center gap-md">
+        <div class="w-12 h-12 rounded-xl bg-surface-container-highest flex items-center justify-center flex-shrink-0">
+          <span class="material-symbols-outlined text-primary">credit_card</span>
+        </div>
+        <div>
+          <h3 class="font-display font-semibold text-lg text-on-surface">Clover (Card Payments)</h3>
+          <p class="text-xs text-on-surface-variant">Hosted Checkout credentials for the card deposit option.</p>
+        </div>
+      </div>
+      <div class="p-md sm:p-lg grid grid-cols-1 md:grid-cols-2 gap-md">
+        <div class="space-y-xs">
+          <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Merchant ID</label>
+          <input v-model="cloverForm.merchantId" placeholder="e.g. 7VVKDWD3A2ZG1" class="input-field" />
+        </div>
+        <div class="space-y-xs">
+          <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">API Base URL</label>
+          <input v-model="cloverForm.apiBaseUrl" placeholder="https://api.clover.com" class="input-field" />
+        </div>
+        <div class="space-y-xs">
+          <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">
+            Private Token
+            <span v-if="cloverSettings.privateTokenConfigured" class="text-primary normal-case font-normal">(configured -- leave blank to keep)</span>
+          </label>
+          <input v-model="cloverForm.privateToken" type="password" placeholder="Re-enter to update" class="input-field" />
+        </div>
+        <div class="space-y-xs">
+          <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">
+            Webhook Secret
+            <span v-if="cloverSettings.webhookSecretConfigured" class="text-primary normal-case font-normal">(configured -- leave blank to keep)</span>
+          </label>
+          <input v-model="cloverForm.webhookSecret" type="password" placeholder="Re-enter to update" class="input-field" />
+        </div>
+      </div>
+      <div class="px-md pb-md sm:px-lg sm:pb-lg">
+        <button @click="saveCloverSettings" class="btn-primary text-xs flex items-center justify-center gap-2" :disabled="cloverSaving">
+          <LoadingSpinner v-if="cloverSaving" class="w-4 h-4" />
+          {{ cloverSaving ? 'SAVING...' : 'SAVE CLOVER SETTINGS' }}
+        </button>
+      </div>
+    </section>
+
     <!-- Credential Cards Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-lg mb-xl">
       <div v-for="cred in combinedCredentials" :key="cred.gameName"
@@ -330,6 +373,36 @@ const newCred = ref({ gameName: '', gameId: '', loginUsername: '', loginPassword
 const credentials = ref([])
 const actionLoading = ref(false)
 
+const cloverSettings = ref({ merchantId: '', apiBaseUrl: '', privateTokenConfigured: false, webhookSecretConfigured: false })
+const cloverForm = ref({ merchantId: '', apiBaseUrl: '', privateToken: '', webhookSecret: '' })
+const cloverSaving = ref(false)
+
+async function fetchCloverSettings() {
+  try {
+    const { data } = await api.get('/admin/clover-settings')
+    cloverSettings.value = data.data
+    cloverForm.value.merchantId = data.data.merchantId
+    cloverForm.value.apiBaseUrl = data.data.apiBaseUrl
+  } catch (e) {
+    console.error('Failed to fetch Clover settings', e)
+  }
+}
+
+async function saveCloverSettings() {
+  cloverSaving.value = true
+  try {
+    await api.put('/admin/clover-settings', cloverForm.value)
+    cloverForm.value.privateToken = ''
+    cloverForm.value.webhookSecret = ''
+    await fetchCloverSettings()
+    ui.success('Clover settings saved!')
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to save Clover settings')
+  } finally {
+    cloverSaving.value = false
+  }
+}
+
 
 
 const gameOptions = [
@@ -352,7 +425,7 @@ const gameOptions = [
 onMounted(async () => {
   ui.startLoading('Loading Game Credentials...')
   try {
-    await fetchCredentials()
+    await Promise.all([fetchCredentials(), fetchCloverSettings()])
   } finally {
     ui.stopLoading()
   }

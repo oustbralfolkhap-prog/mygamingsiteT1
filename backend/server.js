@@ -30,6 +30,7 @@ const userRoutes = require('./routes/users');
 const adminRoutes = require('./routes/admin');
 const supportRoutes = require('./routes/support');
 const paymentRoutes = require('./routes/payments');
+const cloverRoutes = require('./routes/clover');
 const withdrawalRoutes = require('./routes/withdrawals');
 const kycRoutes = require('./routes/kyc');
 const bonusRoutes = require('./routes/bonuses');
@@ -61,7 +62,12 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: { er
 const generalLimiter = rateLimit({ windowMs: 1 * 60 * 1000, max: 100, message: { error: 'Too many requests, please slow down' } });
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
-app.use(express.json({ limit: '2mb' }));
+// `verify` stashes the exact raw bytes on req.rawBody alongside the normal
+// parsed req.body -- needed by the Clover webhook route (routes/clover.js) to
+// recompute its HMAC signature, since re-serializing the parsed JSON back to
+// a string isn't guaranteed to byte-for-byte match what Clover originally
+// sent (key order/whitespace), which would make the signature never match.
+app.use(express.json({ limit: '2mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(express.urlencoded({ limit: '2mb', extended: true }));
 
 const envOrigins = process.env.FRONTEND_URL
@@ -275,6 +281,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/payments/clover', cloverRoutes);
 app.use('/api/withdrawals', withdrawalRoutes);
 app.use('/api/kyc', kycRoutes);
 app.use('/api/bonuses', bonusRoutes);

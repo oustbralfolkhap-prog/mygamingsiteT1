@@ -87,7 +87,7 @@ const paymentConfirmationSchema = new mongoose.Schema({
   ticketId: { type: String, unique: true, required: true },
   amount: { type: Number, required: true },
   currency: { type: String, default: 'USD' },
-  method: { type: String, enum: ['chime', 'paypal', 'usdt_erc20', 'usdt_trc20', 'bitcoin', 'mastercard', 'visa', 'bank_transfer'], required: true },
+  method: { type: String, enum: ['chime', 'paypal', 'usdt_erc20', 'usdt_trc20', 'bitcoin', 'mastercard', 'visa', 'bank_transfer', 'clover'], required: true },
   senderTag: { type: String },
   receivingAccountId: { type: mongoose.Schema.Types.ObjectId, ref: 'ReceivingAccount' },
   proofUrl: { type: String },
@@ -97,7 +97,13 @@ const paymentConfirmationSchema = new mongoose.Schema({
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   reviewedAt: { type: Date },
   kycVerified: { type: Boolean, default: false },
-  riskLevel: { type: String, enum: ['low', 'medium', 'high'], default: 'low' }
+  riskLevel: { type: String, enum: ['low', 'medium', 'high'], default: 'low' },
+  // Clover Hosted Checkout correlation -- set when a 'clover' method record is
+  // created (before the customer is ever redirected), so the webhook (which
+  // only carries this session id, not our internal ticketId) can find its
+  // way back to the right PaymentConfirmation + user to credit.
+  cloverCheckoutSessionId: { type: String, index: true, sparse: true },
+  cloverPaymentId: { type: String }
 }, { timestamps: true });
 
 // ─── Receiving Account ────────────────────────────────────────────────────────
@@ -256,6 +262,31 @@ bonusSettingsSchema.statics.getSettings = async function () {
   return settings;
 };
 
+// ─── Clover Settings (singleton) ───────────────────────────────────────────────
+// Admin-managed Clover Ecommerce (Hosted Checkout) credentials, configured
+// from the same admin Credentials screen as game-vendor credentials rather
+// than .env, so they can be rotated without a server redeploy. privateToken
+// and webhookSecret are encrypted at rest (config/encryption.js) and are
+// deliberately never sent back to any frontend once saved -- routes/admin.js
+// only ever reports whether each is configured, same write-only convention
+// already used for GameCredential.loginPassword on this same screen, just
+// with encryption added on top given a leaked Clover private token can
+// directly authorize real card charges against the live merchant account.
+const cloverSettingsSchema = new mongoose.Schema({
+  _id: { type: String, default: 'singleton' },
+  merchantId: { type: String, default: '' },
+  privateToken: { type: String, default: '' },
+  webhookSecret: { type: String, default: '' },
+  apiBaseUrl: { type: String, default: '' },
+  updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
+cloverSettingsSchema.statics.getSettings = async function () {
+  let settings = await this.findById('singleton');
+  if (!settings) settings = await this.create({ _id: 'singleton' });
+  return settings;
+};
+
 // ─── Referral ───────────────────────────────────────────────────────────────
 // One document per referred signup (created at registration time, see
 // routes/auth.js). Stays 'pending' until the referred user's first deposit
@@ -307,5 +338,6 @@ module.exports = {
   SavedReply: mongoose.model('SavedReply', savedReplySchema),
   KycSubmission: mongoose.model('KycSubmission', kycSubmissionSchema),
   BonusSettings: mongoose.model('BonusSettings', bonusSettingsSchema),
-  Referral: mongoose.model('Referral', referralSchema)
+  Referral: mongoose.model('Referral', referralSchema),
+  CloverSettings: mongoose.model('CloverSettings', cloverSettingsSchema)
 };

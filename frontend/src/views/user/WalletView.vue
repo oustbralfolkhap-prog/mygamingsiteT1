@@ -108,6 +108,48 @@
                 <span class="material-symbols-outlined text-xs">arrow_forward</span>
               </span>
             </div>
+
+            <!-- Google Pay Card -->
+            <div @click="openCloverDeposit('google_pay')"
+              class="glass border border-outline-variant hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
+              <div class="w-16 h-16 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
+                <span class="material-symbols-outlined text-3xl text-on-surface">account_balance_wallet</span>
+              </div>
+              <h4 class="font-display font-bold text-lg text-on-surface">Google Pay</h4>
+              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant card deposit via Google Pay, powered by Clover.</p>
+              <span class="mt-md text-xs font-bold text-primary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
+                SELECT METHOD
+                <span class="material-symbols-outlined text-xs">arrow_forward</span>
+              </span>
+            </div>
+
+            <!-- Apple Pay Card -->
+            <div @click="openCloverDeposit('apple_pay')"
+              class="glass border border-outline-variant hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
+              <div class="w-16 h-16 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
+                <span class="material-symbols-outlined text-3xl text-on-surface">phone_iphone</span>
+              </div>
+              <h4 class="font-display font-bold text-lg text-on-surface">Apple Pay</h4>
+              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant card deposit via Apple Pay, powered by Clover.</p>
+              <span class="mt-md text-xs font-bold text-primary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
+                SELECT METHOD
+                <span class="material-symbols-outlined text-xs">arrow_forward</span>
+              </span>
+            </div>
+
+            <!-- Card Card -->
+            <div @click="openCloverDeposit('card')"
+              class="glass border border-outline-variant hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
+              <div class="w-16 h-16 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
+                <span class="material-symbols-outlined text-3xl text-on-surface">credit_card</span>
+              </div>
+              <h4 class="font-display font-bold text-lg text-on-surface">Pay with Card</h4>
+              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant deposit with your debit or credit card, powered by Clover.</p>
+              <span class="mt-md text-xs font-bold text-primary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
+                SELECT METHOD
+                <span class="material-symbols-outlined text-xs">arrow_forward</span>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -360,6 +402,70 @@
       </Transition>
     </Teleport>
 
+    <!-- Clover (Card/Google Pay/Apple Pay) Deposit Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showCloverModal" @click.self="closeCloverModal"
+          class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-md overflow-y-auto">
+          <div class="glass-gold w-full max-w-md rounded-2xl overflow-hidden shadow-2xl border border-primary/20 text-on-surface my-auto">
+            <!-- Modal Header -->
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-xl text-primary flex items-center gap-sm">
+                <span class="material-symbols-outlined text-lg">{{ cloverMethodIcon }}</span>
+                {{ cloverMethodLabel }}
+              </h3>
+              <button @click="closeCloverModal" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
+                <span class="material-symbols-outlined text-lg">close</span>
+              </button>
+            </div>
+
+            <!-- Step 1: Amount entry -->
+            <div v-if="cloverStep === 'amount'" class="p-lg space-y-md bg-background/90">
+              <div class="space-y-xs">
+                <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Deposit Amount (USD)</label>
+                <div class="relative">
+                  <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
+                  <input v-model="cloverAmount" type="number" placeholder="0.00"
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-primary outline-none font-bold" />
+                </div>
+                <p class="text-[10px] text-on-surface-variant mt-1">Min ${{ CLOVER_MIN_DEPOSIT }} &middot; Max ${{ CLOVER_MAX_DEPOSIT }}</p>
+              </div>
+              <p v-if="cloverError" class="text-[11px] text-error font-semibold">{{ cloverError }}</p>
+              <button @click="submitCloverDeposit" :disabled="cloverSubmitting || !cloverAmountValid"
+                class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
+                <LoadingSpinner v-if="cloverSubmitting" size="sm" color="#ffffff" />
+                <span>{{ cloverSubmitting ? 'Starting Payment...' : 'Continue to Payment' }}</span>
+              </button>
+            </div>
+
+            <!-- Step 2: Payment opened in a new tab -->
+            <div v-else class="p-xl text-center space-y-md bg-background/90">
+              <template v-if="cloverManualHref">
+                <span class="material-symbols-outlined text-secondary text-5xl">open_in_new</span>
+                <p class="font-bold text-on-surface">Your browser blocked the new tab</p>
+                <p class="text-xs text-on-surface-variant leading-relaxed">Tap below to open your payment page manually.</p>
+                <a :href="cloverManualHref" target="_blank" rel="noopener"
+                  class="btn-primary inline-flex px-lg py-sm rounded-xl text-xs font-bold uppercase tracking-wider">
+                  Open Payment Page
+                </a>
+              </template>
+              <template v-else>
+                <span class="material-symbols-outlined text-primary text-5xl">task_alt</span>
+                <p class="font-bold text-on-surface">Payment page opened in a new tab</p>
+                <p class="text-xs text-on-surface-variant leading-relaxed">
+                  Complete your ${{ cloverAmount }} payment there. You don't need to keep this window open --
+                  we'll notify you here the instant it's confirmed and your balance will update automatically.
+                </p>
+              </template>
+              <button @click="closeCloverModal" class="btn-secondary px-lg py-sm rounded-xl text-xs font-bold uppercase tracking-wider">
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
     <!-- Withdrawal Popup Modal -->
     <Teleport to="body">
       <Transition name="fade">
@@ -507,6 +613,86 @@ const receiverQrPreview  = ref(null)
 const withdrawQrInput    = ref(null)
 const submittingWithdraw = ref(false)
 const withdrawalRequests = ref([])
+
+// Clover (card/Google Pay/Apple Pay) deposit -- all three buttons hit the
+// exact same backend session-creation endpoint and open the exact same kind
+// of Clover-hosted page; `cloverMethod` only drives this modal's own label/
+// icon, since Clover's Hosted Checkout API has no way to force which payment
+// method shows on its page (it shows whatever the merchant account has
+// enabled, auto-detected by browser/device -- Apple Pay only on Safari/iOS
+// etc). No in-page polling here: the balance update + toast on approval/
+// decline already arrive for free via the app-wide socket handling in
+// ChatWidget.vue (`notification`/`balance_update` events), which the
+// backend webhook triggers through the same notifyUser() helper used by
+// every other deposit method -- works even if this modal/tab is closed by
+// then, and even after a refresh, since the webhook credits the balance
+// server-side regardless of what the frontend is doing.
+const CLOVER_MIN_DEPOSIT = 5
+const CLOVER_MAX_DEPOSIT = 2000
+const showCloverModal    = ref(false)
+const cloverMethod       = ref('card') // 'google_pay' | 'apple_pay' | 'card'
+const cloverStep         = ref('amount') // 'amount' | 'opened'
+const cloverAmount       = ref('')
+const cloverSubmitting   = ref(false)
+const cloverError        = ref('')
+const cloverManualHref   = ref('') // fallback link if the new tab was blocked outright
+
+const CLOVER_METHOD_META = {
+  google_pay: { label: 'Deposit via Google Pay', icon: 'account_balance_wallet' },
+  apple_pay:  { label: 'Deposit via Apple Pay',  icon: 'phone_iphone' },
+  card:       { label: 'Pay with Card',          icon: 'credit_card' }
+}
+const cloverMethodLabel = computed(() => CLOVER_METHOD_META[cloverMethod.value]?.label || 'Pay Online')
+const cloverMethodIcon  = computed(() => CLOVER_METHOD_META[cloverMethod.value]?.icon || 'credit_card')
+const cloverAmountValid = computed(() => {
+  const amt = Number(cloverAmount.value)
+  return Number.isFinite(amt) && amt >= CLOVER_MIN_DEPOSIT && amt <= CLOVER_MAX_DEPOSIT
+})
+
+function openCloverDeposit(method) {
+  cloverMethod.value = method
+  cloverAmount.value = ''
+  cloverError.value = ''
+  cloverManualHref.value = ''
+  cloverStep.value = 'amount'
+  showCloverModal.value = true
+}
+
+function closeCloverModal() {
+  showCloverModal.value = false
+}
+
+async function submitCloverDeposit() {
+  if (!cloverAmountValid.value) return
+  cloverSubmitting.value = true
+  cloverError.value = ''
+
+  // window.open() must run synchronously inside the click handler to count
+  // as "triggered by a user gesture" -- calling it only after the
+  // api.post() below resolves gets silently blocked by the browser's popup
+  // blocker (confirmed live: the request succeeded but no tab opened).
+  // Opening a blank tab now and later pointing it at the real href once we
+  // have it keeps it inside the gesture while still letting the amount be
+  // validated server-side first.
+  const newTab = window.open('', '_blank')
+
+  try {
+    const { data } = await api.post('/payments/clover/checkout-session', { amount: Number(cloverAmount.value) })
+    if (newTab) {
+      newTab.location.href = data.data.href
+    } else {
+      // Popup blocked outright (blocker set to always-block) -- fall back
+      // to a manual link rather than leaving the customer stuck.
+      cloverManualHref.value = data.data.href
+    }
+    cloverStep.value = 'opened'
+  } catch (e) {
+    if (newTab) newTab.close()
+    cloverError.value = e.response?.data?.message || 'Could not start payment. Please try again.'
+  } finally {
+    cloverSubmitting.value = false
+  }
+}
 
 // Freeplay -> Deposit conversion
 const showConvertForm    = ref(false)
