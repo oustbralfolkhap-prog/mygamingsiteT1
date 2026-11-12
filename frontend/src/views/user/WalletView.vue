@@ -112,8 +112,8 @@
             <!-- Google Pay Card -->
             <div @click="openCloverDeposit('google_pay')"
               class="glass border border-outline-variant hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
-                <span class="material-symbols-outlined text-3xl text-on-surface">account_balance_wallet</span>
+              <div class="w-16 h-16 rounded-full bg-[#0a0e14] border border-outline-variant flex items-center justify-center mb-md p-4 group-hover:scale-110 transition-transform duration-300">
+                <img :src="googlePayLogoUrl" alt="Google Pay" class="w-full h-full object-contain" />
               </div>
               <h4 class="font-display font-bold text-lg text-on-surface">Google Pay</h4>
               <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant card deposit via Google Pay, powered by Clover.</p>
@@ -126,8 +126,8 @@
             <!-- Apple Pay Card -->
             <div @click="openCloverDeposit('apple_pay')"
               class="glass border border-outline-variant hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
-                <span class="material-symbols-outlined text-3xl text-on-surface">phone_iphone</span>
+              <div class="w-16 h-16 rounded-full bg-black border border-outline-variant flex items-center justify-center mb-md p-4 group-hover:scale-110 transition-transform duration-300">
+                <img :src="applePayLogoUrl" alt="Apple Pay" class="w-full h-full object-contain" />
               </div>
               <h4 class="font-display font-bold text-lg text-on-surface">Apple Pay</h4>
               <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant card deposit via Apple Pay, powered by Clover.</p>
@@ -140,8 +140,9 @@
             <!-- Card Card -->
             <div @click="openCloverDeposit('card')"
               class="glass border border-outline-variant hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300">
-                <span class="material-symbols-outlined text-3xl text-on-surface">credit_card</span>
+              <div class="w-16 h-16 rounded-full bg-white border border-outline-variant flex items-center justify-center gap-1 mb-md p-2.5 group-hover:scale-110 transition-transform duration-300">
+                <img :src="visaLogoUrl" alt="Visa" class="w-1/2 h-1/2 object-contain" />
+                <img :src="mastercardLogoUrl" alt="Mastercard" class="w-1/2 h-1/2 object-contain" />
               </div>
               <h4 class="font-display font-bold text-lg text-on-surface">Pay with Card</h4>
               <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant deposit with your debit or credit card, powered by Clover.</p>
@@ -412,7 +413,10 @@
             <!-- Modal Header -->
             <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
               <h3 class="font-display font-semibold text-xl text-primary flex items-center gap-sm">
-                <span class="material-symbols-outlined text-lg">{{ cloverMethodIcon }}</span>
+                <span class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 p-1"
+                  :class="cloverMethod === 'apple_pay' ? 'bg-black' : cloverMethod === 'google_pay' ? 'bg-[#0a0e14]' : 'bg-white'">
+                  <img :src="cloverMethodLogoUrl" :alt="cloverMethodLabel" class="w-full h-full object-contain" />
+                </span>
                 {{ cloverMethodLabel }}
               </h3>
               <button @click="closeCloverModal" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
@@ -583,6 +587,10 @@ import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import chimeLogoUrl from '@/assets/chime.svg'
 import paypalLogoUrl from '@/assets/paypal.svg'
+import googlePayLogoUrl from '@/assets/googlepay.svg'
+import applePayLogoUrl from '@/assets/applepay.svg'
+import visaLogoUrl from '@/assets/visa.svg'
+import mastercardLogoUrl from '@/assets/mastercard.svg'
 
 const auth               = useAuthStore()
 const ui                 = useUiStore()
@@ -639,12 +647,12 @@ const cloverError        = ref('')
 const cloverManualHref   = ref('') // fallback link if the new tab was blocked outright
 
 const CLOVER_METHOD_META = {
-  google_pay: { label: 'Deposit via Google Pay', icon: 'account_balance_wallet' },
-  apple_pay:  { label: 'Deposit via Apple Pay',  icon: 'phone_iphone' },
-  card:       { label: 'Pay with Card',          icon: 'credit_card' }
+  google_pay: { label: 'Deposit via Google Pay', logo: googlePayLogoUrl },
+  apple_pay:  { label: 'Deposit via Apple Pay',  logo: applePayLogoUrl },
+  card:       { label: 'Pay with Card',          logo: visaLogoUrl }
 }
-const cloverMethodLabel = computed(() => CLOVER_METHOD_META[cloverMethod.value]?.label || 'Pay Online')
-const cloverMethodIcon  = computed(() => CLOVER_METHOD_META[cloverMethod.value]?.icon || 'credit_card')
+const cloverMethodLabel   = computed(() => CLOVER_METHOD_META[cloverMethod.value]?.label || 'Pay Online')
+const cloverMethodLogoUrl = computed(() => CLOVER_METHOD_META[cloverMethod.value]?.logo || visaLogoUrl)
 const cloverAmountValid = computed(() => {
   const amt = Number(cloverAmount.value)
   return Number.isFinite(amt) && amt >= CLOVER_MIN_DEPOSIT && amt <= CLOVER_MAX_DEPOSIT
