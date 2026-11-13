@@ -5,6 +5,11 @@
         <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Game Credentials</h1>
         <p class="text-on-surface-variant text-base md:text-lg mt-1">Manage API tokens and login credentials for all integrated game providers.</p>
       </div>
+      <button @click="openAddModal" class="btn-primary flex items-center justify-center gap-2 cursor-pointer flex-shrink-0"
+        :disabled="availableGames.length === 0">
+        <span class="material-symbols-outlined text-sm">add</span>
+        <span>ADD GAME CREDENTIAL</span>
+      </button>
     </div>
 
     <!-- Clover (Card Payments) Settings -->
@@ -50,9 +55,16 @@
       </div>
     </section>
 
+    <!-- Empty State -->
+    <div v-if="configuredCredentials.length === 0" class="glass rounded-xl p-xl text-center mb-xl">
+      <span class="material-symbols-outlined text-on-surface-variant text-5xl block mb-sm">sports_esports</span>
+      <p class="text-on-surface font-bold">No games configured yet</p>
+      <p class="text-on-surface-variant text-sm mt-xs">Click "Add Game Credential" above to pick a game and configure it -- it'll appear on the live site as soon as you save.</p>
+    </div>
+
     <!-- Credential Cards Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-lg mb-xl">
-      <div v-for="cred in combinedCredentials" :key="cred.gameName"
+    <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-lg mb-xl">
+      <div v-for="cred in configuredCredentials" :key="cred.gameName"
         class="glass rounded-xl overflow-hidden group hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300">
         <!-- Header -->
         <div class="p-md sm:p-lg border-b border-outline-variant flex justify-between items-start gap-sm">
@@ -177,24 +189,17 @@
 
         <!-- Actions -->
         <div class="px-md pb-md sm:px-lg sm:pb-lg flex flex-col gap-sm">
-          <template v-if="cred.isConfigured">
-            <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
-              <span class="material-symbols-outlined text-sm">refresh</span> REFRESH TOKEN
+          <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
+            <span class="material-symbols-outlined text-sm">refresh</span> REFRESH TOKEN
+          </button>
+          <div class="flex gap-sm">
+            <button @click="editCredential(cred)" class="flex-1 bg-surface-container border border-outline-variant hover:border-primary/40 hover:text-primary text-on-surface text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
+              <span class="material-symbols-outlined text-sm">edit</span> EDIT
             </button>
-            <div class="flex gap-sm">
-              <button @click="editCredential(cred)" class="flex-1 bg-surface-container border border-outline-variant hover:border-primary/40 hover:text-primary text-on-surface text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
-                <span class="material-symbols-outlined text-sm">edit</span> EDIT
-              </button>
-              <button @click="deleteCredential(cred.id)" class="flex-1 bg-surface-container border border-outline-variant hover:border-error/40 hover:text-error text-on-surface-variant text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
-                <span class="material-symbols-outlined text-sm">delete</span> DELETE
-              </button>
-            </div>
-          </template>
-          <template v-else>
-            <button @click="editCredential(cred)" class="w-full btn-primary text-xs flex items-center justify-center gap-1">
-              <span class="material-symbols-outlined text-sm">settings</span> CONFIGURE
+            <button @click="deleteCredential(cred.id)" class="flex-1 bg-surface-container border border-outline-variant hover:border-error/40 hover:text-error text-on-surface-variant text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
+              <span class="material-symbols-outlined text-sm">delete</span> DELETE
             </button>
-          </template>
+          </div>
         </div>
       </div>
     </div>
@@ -255,13 +260,28 @@
           <div class="glass w-full max-w-lg rounded-2xl overflow-hidden">
             <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
               <h3 class="font-display font-semibold text-xl">
-                {{ isEditingConfigured ? 'Edit' : 'Configure' }} {{ getGameDisplayName(newCred.gameName) }} Credentials
+                {{ isEditingConfigured ? 'Edit' : 'Add' }} Game Credentials
               </h3>
               <button @click="showAddModal = false">
                 <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
               </button>
             </div>
             <div class="p-lg space-y-md max-h-[80vh] overflow-y-auto">
+              <!-- Game picker: fixed label when editing an existing one, a
+                   dropdown of not-yet-configured games when adding new --
+                   you can't pick a game that's already configured (edit it
+                   from its own card instead). -->
+              <div class="space-y-xs">
+                <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Game</label>
+                <div v-if="isEditingConfigured" class="input-field flex items-center text-on-surface-variant">
+                  {{ getGameDisplayName(newCred.gameName) }}
+                </div>
+                <select v-else v-model="newCred.gameName" class="input-field">
+                  <option value="" disabled>Select a game...</option>
+                  <option v-for="g in availableGames" :key="g.id" :value="g.id">{{ g.displayName }}</option>
+                </select>
+              </div>
+
               <!-- GameVault / Vegas Sweep / Juwa / Juwa 2.0 Config fields (Agent ID / Secret Key / Base URL) -->
               <template v-if="['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(newCred.gameName)">
                 <div class="space-y-xs">
@@ -431,42 +451,18 @@ onMounted(async () => {
   }
 })
 
-// Combine game options list with actual DB credentials
-const combinedCredentials = computed(() => {
-  return gameOptions.map(opt => {
-    const existing = credentials.value.find(c => c.gameName === opt.id)
-    if (existing) {
-      return {
-        ...existing,
-        isConfigured: true,
-        displayName: opt.displayName
-      }
-    } else {
-      return {
-        id: '',
-        gameName: opt.id,
-        displayName: opt.displayName,
-        gameId: '',
-        username: '',
-        password: '',
-        status: 'unconfigured',
-        tokenExpiry: 'Not Set',
-        tokenPercent: 0,
-        showPass: false,
-        apiBaseUrl: '',
-        webLink: '',
-        androidLink: '',
-        iosLink: '',
-        token: '',
-        tokenExpiresAt: '',
-        updated: 'Never',
-        isConfigured: false
-      }
-    }
-  })
-})
+// Only actually-configured games show as cards now -- no more placeholder
+// "Not Configured" cards for every possible game. A game disappearing here
+// (deleted) or appearing (added) is exactly what the public game catalog
+// reflects too, since GET /games reads the same GameCredential collection
+// directly with no separate hardcoded list.
+const configuredCredentials = computed(() => credentials.value.map(c => ({ ...c, isConfigured: true })))
 
-const configuredCredentials = computed(() => combinedCredentials.value.filter(c => c.isConfigured))
+// Games from the supported-integrations list that don't have a credential
+// row yet -- what the "Add Game Credential" dropdown offers. A game drops
+// out of this list the moment it's configured, and reappears the moment
+// its credential is deleted.
+const availableGames = computed(() => gameOptions.filter(opt => !credentials.value.some(c => c.gameName === opt.id)))
 
 const isEditingConfigured = computed(() => {
   return credentials.value.some(c => c.gameName === newCred.value.gameName)
@@ -597,6 +593,11 @@ async function addCredential() {
   } finally {
     actionLoading.value = false
   }
+}
+
+function openAddModal() {
+  newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots', isHot: false, isNewGame: false }
+  showAddModal.value = true
 }
 
 function editCredential(cred) {
