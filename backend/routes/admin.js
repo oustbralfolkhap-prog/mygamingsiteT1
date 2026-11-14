@@ -306,7 +306,7 @@ router.get('/credentials', requirePermission('gameCredentials'), async (req, res
 
 router.post('/credentials', requirePermission('gameCredentials'), async (req, res) => {
   try {
-    const { gameName, gameDisplayName, gameId, loginUsername, loginPassword, apiBaseUrl, webLink, androidLink, iosLink, category, isHot, isNewGame } = req.body;
+    const { gameName, gameDisplayName, gameId, loginUsername, loginPassword, apiBaseUrl, webLink, androidLink, iosLink, category } = req.body;
 
     const updateFields = {
       gameName,
@@ -322,8 +322,9 @@ router.post('/credentials', requirePermission('gameCredentials'), async (req, re
     };
 
     if (['fish', 'slots', 'table'].includes(category)) updateFields.category = category;
-    if (isHot !== undefined) updateFields.isHot = !!isHot;
-    if (isNewGame !== undefined) updateFields.isNewGame = !!isNewGame;
+    // isHot/isNewGame/isUnderUpdate are owned by the Panels screen (see
+    // /panels routes below), not this one -- deliberately not read from
+    // req.body here so a Credentials save can never clobber them.
 
     if (loginPassword && loginPassword.trim() !== '') {
       updateFields.loginPassword = loginPassword;
@@ -389,6 +390,52 @@ router.delete('/credentials/:id', requirePermission('gameCredentials'), async (r
     });
 
     res.json({ success: true, message: 'Credential deleted successfully' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Panels (Hot/New badges + vendor-update maintenance toggle) ───────────────
+// Separate permission from gameCredentials -- a staff member who manages
+// which games are Hot/New/under maintenance doesn't need access to the
+// login credentials screen (apiBaseUrl, gameId, usernames) to do that job.
+router.get('/panels', requirePermission('panels'), async (req, res) => {
+  try {
+    const panels = await GameCredential
+      .find()
+      .select('gameName gameDisplayName category isHot isNewGame isUnderUpdate updatedAt')
+      .lean();
+    res.json({ success: true, data: panels });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+router.patch('/panels/:id', requirePermission('panels'), async (req, res) => {
+  try {
+    const { isHot, isNewGame, isUnderUpdate } = req.body;
+    const updateFields = { updatedBy: req.user._id };
+    if (isHot !== undefined) updateFields.isHot = !!isHot;
+    if (isNewGame !== undefined) updateFields.isNewGame = !!isNewGame;
+    if (isUnderUpdate !== undefined) updateFields.isUnderUpdate = !!isUnderUpdate;
+
+    const cred = await GameCredential.findByIdAndUpdate(req.params.id, updateFields, { new: true })
+      .select('gameName gameDisplayName category isHot isNewGame isUnderUpdate updatedAt');
+    if (!cred) return res.status(404).json({ success: false, message: 'Game not found' });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'UPDATE_GAME_PANEL_FLAGS',
+      entityType: 'GameCredential',
+      entityId: cred._id,
+      metadata: { gameName: cred.gameName, isHot, isNewGame, isUnderUpdate },
+      status: 'success'
+    });
+
+    res.json({ success: true, data: cred });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

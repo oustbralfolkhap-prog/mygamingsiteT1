@@ -74,6 +74,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'gameCredentials' }
   },
   {
+    path: '/panels',
+    name: 'Panels',
+    component: lazyLoad(() => import('@/views/PanelsView.vue')),
+    meta: { requiresAuth: true, requiresPermission: 'panels' }
+  },
+  {
     path: '/payments',
     name: 'PaymentQueue',
     component: lazyLoad(() => import('@/views/PaymentQueue.vue')),

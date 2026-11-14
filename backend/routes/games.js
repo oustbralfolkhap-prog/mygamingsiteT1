@@ -28,7 +28,7 @@ function isDuplicateUsernameError(message) {
 // Public catalog fields only -- never leak loginUsername/loginPassword/
 // token/cookie/apiBaseUrl (internal vendor-panel credentials) through these
 // unauthenticated routes.
-const PUBLIC_GAME_FIELDS = 'gameName gameDisplayName category isHot isNewGame webLink androidLink iosLink status';
+const PUBLIC_GAME_FIELDS = 'gameName gameDisplayName category isHot isNewGame isUnderUpdate webLink androidLink iosLink status';
 
 function toPublicGame(cred) {
   return {
@@ -37,6 +37,7 @@ function toPublicGame(cred) {
     category: cred.category,
     hot: cred.isHot,
     isNew: cred.isNewGame,
+    underUpdate: cred.isUnderUpdate,
     webLink: cred.webLink || '',
     androidLink: cred.androidLink || '',
     iosLink: cred.iosLink || ''
@@ -104,8 +105,14 @@ router.post('/accounts', protect, async (req, res) => {
   try {
     const { gameName, username, nickname, password, notes, autoGenerate } = req.body;
 
-    const game = await GameCredential.findOne({ gameName }).select('gameDisplayName').lean();
+    const game = await GameCredential.findOne({ gameName }).select('gameDisplayName isUnderUpdate').lean();
     if (!game) return res.status(404).json({ success: false, message: 'Game not found' });
+    // Frontend already blocks the whole detail page while this is set, but
+    // enforce it here too -- that's just a UI gate, not something a direct
+    // API call would respect on its own.
+    if (game.isUnderUpdate) {
+      return res.status(400).json({ success: false, message: `${game.gameDisplayName} is currently under update. Please try another game.` });
+    }
 
     const existing = await GameAccount.findOne({ userId: req.user._id, gameName }, '_id').lean();
     if (existing) {

@@ -3,6 +3,22 @@
     <TopNav />
     <SideNav />
     <main class="md:ml-64 min-h-screen flex flex-col pt-[calc(5rem+var(--install-banner-h))]">
+      <!-- Under Update: the whole interactive page (play links, account
+           creation, balance management) is blocked -- vendor maintenance
+           means nothing here would actually work right now. -->
+      <section v-if="game?.underUpdate" class="px-margin-mobile md:px-margin-desktop py-3xl max-w-3xl mx-auto w-full text-center">
+        <span class="material-symbols-outlined text-primary text-6xl block mb-lg">build</span>
+        <h2 class="font-display font-extrabold text-3xl md:text-5xl text-on-surface mb-md">{{ game?.displayName }} is Under Update</h2>
+        <p class="text-on-surface-variant text-base md:text-lg leading-relaxed mb-xl">
+          This game is currently being updated by the provider and is temporarily unavailable. Please try again later, or pick another game below.
+        </p>
+        <router-link to="/games" class="btn-primary inline-flex items-center gap-2 shadow-gold no-underline">
+          <span class="material-symbols-outlined text-sm">sports_esports</span>
+          BROWSE OTHER GAMES
+        </router-link>
+      </section>
+
+      <template v-else>
       <!-- Hero -->
       <section class="relative w-full h-[60vh] min-h-[420px] overflow-hidden">
         <div class="absolute inset-0 z-0 bg-[#11091c]">
@@ -315,6 +331,7 @@
           </div>
         </div>
       </section>
+      </template>
 
       <!-- Related Games -->
       <section v-if="relatedGames.length > 0" class="px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">

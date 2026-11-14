@@ -49,6 +49,11 @@ const gameCredentialSchema = new mongoose.Schema({
   // category/isHot/isNewGame all undefined after a migration that should
   // have backfilled every document.
   isNewGame: { type: Boolean, default: false },
+  // Vendor-side maintenance flag, toggled from the admin Panels screen (not
+  // the Credentials screen -- this is about player-facing availability, not
+  // login config). While true, the customer-facing game detail page blocks
+  // access with a maintenance message instead of showing play/account UI.
+  isUnderUpdate: { type: Boolean, default: false },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });
 

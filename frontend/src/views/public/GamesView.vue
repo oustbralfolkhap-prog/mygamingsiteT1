@@ -42,8 +42,9 @@
           <div class="p-md flex-grow flex flex-col justify-between">
             <div>
               <div class="flex gap-1 mb-1.5">
-                <span v-if="game.hot"  class="badge-hot">HOT</span>
-                <span v-if="game.isNew" class="badge-new">NEW</span>
+                <span v-if="game.underUpdate" class="badge-hot">UNDER UPDATE</span>
+                <span v-else-if="game.hot"  class="badge-hot">HOT</span>
+                <span v-if="!game.underUpdate && game.isNew" class="badge-new">NEW</span>
               </div>
               <p class="font-display font-semibold text-sm text-on-surface leading-snug">{{ game.displayName }}</p>
             </div>

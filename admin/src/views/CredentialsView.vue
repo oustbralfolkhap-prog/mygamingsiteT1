@@ -294,7 +294,9 @@
                 <input v-model="newCred.iosLink" placeholder="iOS App Download URL" class="input-field" />
               </div>
 
-              <!-- Public catalog: category + Hot/New badges shown on the site -->
+              <!-- Public catalog category shown on the site. Hot/New badges and
+                   update/maintenance status moved to the Panels screen --
+                   they're player-facing display state, not login config. -->
               <div class="space-y-xs">
                 <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Category (shown on site)</label>
                 <select v-model="newCred.category" class="input-field">
@@ -302,16 +304,6 @@
                   <option value="slots">Slots</option>
                   <option value="table">Table</option>
                 </select>
-              </div>
-              <div class="flex gap-lg pt-xs">
-                <label class="flex items-center gap-sm cursor-pointer">
-                  <input type="checkbox" v-model="newCred.isHot" class="w-4 h-4" />
-                  <span class="text-xs font-bold uppercase tracking-wider">HOT badge</span>
-                </label>
-                <label class="flex items-center gap-sm cursor-pointer">
-                  <input type="checkbox" v-model="newCred.isNewGame" class="w-4 h-4" />
-                  <span class="text-xs font-bold uppercase tracking-wider">NEW badge</span>
-                </label>
               </div>
 
               <!-- Manual Token Override (Hide for signature-based games, orion_stars, milkyway, fire_kirin, and panda_masters) -->
@@ -353,7 +345,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 const ui = useUiStore()
 
 const showAddModal = ref(false)
-const newCred = ref({ gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots', isHot: false, isNewGame: false })
+const newCred = ref({ gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots' })
 const credentials = ref([])
 const actionLoading = ref(false)
 
@@ -463,8 +455,6 @@ async function fetchCredentials() {
       token: cred.token || '',
       tokenExpiresAt: cred.tokenExpiresAt || '',
       category: cred.category || 'slots',
-      isHot: !!cred.isHot,
-      isNewGame: !!cred.isNewGame,
       updated: new Date(cred.updatedAt).toLocaleDateString()
     }))
   } catch (e) {
@@ -511,7 +501,7 @@ async function addCredential() {
   try {
     await api.post('/admin/credentials', payload)
     showAddModal.value = false
-    newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots', isHot: false, isNewGame: false }
+    newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots' }
     await fetchCredentials()
     ui.success('Credential saved!')
   } catch (e) {
@@ -522,7 +512,7 @@ async function addCredential() {
 }
 
 function openAddModal() {
-  newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots', isHot: false, isNewGame: false }
+  newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots' }
   showAddModal.value = true
 }
 
@@ -538,9 +528,7 @@ function editCredential(cred) {
     iosLink: cred.iosLink || '',
     token: cred.token || '',
     tokenExpiresAt: cred.tokenExpiresAt ? new Date(cred.tokenExpiresAt).toISOString().slice(0, 16) : '',
-    category: cred.category || 'slots',
-    isHot: !!cred.isHot,
-    isNewGame: !!cred.isNewGame
+    category: cred.category || 'slots'
   }
   showAddModal.value = true
 }

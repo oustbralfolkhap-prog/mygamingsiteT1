@@ -133,8 +133,9 @@
             
             <div class="absolute inset-x-0 bottom-0 p-lg bg-gradient-to-t from-background/95 via-background/40 to-transparent z-30">
               <div class="flex gap-1 mb-1">
-                <span v-if="game.hot"  class="badge-hot">HOT</span>
-                <span v-if="game.isNew" class="badge-new">NEW</span>
+                <span v-if="game.underUpdate" class="badge-hot">UNDER UPDATE</span>
+                <span v-else-if="game.hot"  class="badge-hot">HOT</span>
+                <span v-if="!game.underUpdate && game.isNew" class="badge-new">NEW</span>
               </div>
               <h4 class="font-display font-semibold text-lg text-primary mt-1">{{ game.displayName }}</h4>
               <p class="text-sm text-on-surface-variant leading-snug">{{ game.subtitle }}</p>
