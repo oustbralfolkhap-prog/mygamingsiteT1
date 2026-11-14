@@ -149,24 +149,6 @@
             </div>
           </div>
 
-          <!-- Token Status (Only for non-signature configured games) -->
-          <div v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName) && cred.isConfigured" class="rounded-lg p-sm sm:p-md border mb-md"
-            :class="cred.status === 'active' ? 'border-primary/20 bg-primary/5' : 'border-error/20 bg-error/5'">
-            <div class="flex justify-between items-center mb-sm gap-xs">
-              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant truncate">
-                {{ ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName) ? 'Session Cookie Status' : 'API Token Status' }}
-              </span>
-              <span class="text-xs font-bold flex-shrink-0" :class="cred.status === 'active' ? 'text-primary' : 'text-error'">
-                {{ cred.tokenExpiry }}
-              </span>
-            </div>
-            <div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
-              <div class="h-full rounded-full transition-all duration-700"
-                :class="cred.status === 'active' ? 'bg-primary' : 'bg-error'"
-                :style="`width: ${cred.tokenPercent}%`"></div>
-            </div>
-          </div>
-
           <!-- Configured Download Links Badges -->
           <div class="space-y-xs pt-xs border-t border-outline-variant/20">
             <span class="text-[10px] text-on-surface-variant uppercase tracking-wider block font-bold">Configured Play Links</span>
@@ -189,9 +171,6 @@
 
         <!-- Actions -->
         <div class="px-md pb-md sm:px-lg sm:pb-lg flex flex-col gap-sm">
-          <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(cred.gameName)" @click="refreshToken(cred)" class="w-full btn-secondary text-xs flex items-center justify-center gap-1">
-            <span class="material-symbols-outlined text-sm">refresh</span> REFRESH TOKEN
-          </button>
           <div class="flex gap-sm">
             <button @click="editCredential(cred)" class="flex-1 bg-surface-container border border-outline-variant hover:border-primary/40 hover:text-primary text-on-surface text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
               <span class="material-symbols-outlined text-sm">edit</span> EDIT
@@ -207,7 +186,7 @@
     <!-- Summary Table (Configured Gateways Only) -->
     <section v-if="configuredCredentials.length > 0" class="glass rounded-xl overflow-hidden">
       <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low">
-        <h3 class="font-display font-semibold text-xl text-on-surface">Token Summary</h3>
+        <h3 class="font-display font-semibold text-xl text-on-surface">Game Summary</h3>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left">
@@ -216,9 +195,7 @@
               <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Game</th>
               <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Game ID / Agent ID</th>
               <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Status</th>
-              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Token Expiry</th>
               <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant">Last Updated</th>
-              <th class="px-lg py-md text-xs font-bold uppercase tracking-widest text-on-surface-variant text-right">Action</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-outline-variant/20">
@@ -236,16 +213,7 @@
                   {{ cred.status }}
                 </span>
               </td>
-              <td class="px-lg py-md text-sm text-on-surface-variant">
-                {{ ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName) ? 'Dynamic Signatures (No Token)' : cred.tokenExpiry }}
-              </td>
               <td class="px-lg py-md text-sm text-on-surface-variant">{{ cred.updated }}</td>
-              <td class="px-lg py-md text-right">
-                <div class="flex gap-xs items-center justify-end">
-                  <button v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine'].includes(cred.gameName)" @click="refreshToken(cred)" class="text-primary text-xs font-bold hover:underline">Refresh</button>
-                  <span v-else class="text-on-surface-variant text-xs italic">N/A</span>
-                </div>
-              </td>
             </tr>
           </tbody>
         </table>
@@ -286,7 +254,7 @@
               <template v-if="['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(newCred.gameName)">
                 <div class="space-y-xs">
                   <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Agent ID</label>
-                  <input v-model="newCred.gameId" placeholder="Agent ID (from GameVault)" class="input-field" />
+                  <input v-model="newCred.gameId" placeholder="Agent ID" class="input-field" />
                 </div>
                 <div class="space-y-xs">
                   <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Secret Key</label>
@@ -296,10 +264,6 @@
 
               <!-- Standard fields for other games -->
               <template v-else>
-                <div class="space-y-xs">
-                  <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Game ID</label>
-                  <input v-model="newCred.gameId" placeholder="Game ID (from provider)" class="input-field" />
-                </div>
                 <div class="space-y-xs">
                   <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Login Username</label>
                   <input v-model="newCred.loginUsername" placeholder="Login Username" class="input-field" />
@@ -425,22 +389,30 @@ async function saveCloverSettings() {
 
 
 
+// gameId is a fixed, per-game constant (the real vendor-assigned ID for
+// that game), not something that varies by admin or deposit/account -- so
+// it's baked in here rather than left for whoever's configuring credentials
+// to type in free-hand each time.
 const gameOptions = [
-  { id: 'fire_kirin', displayName: 'Fire Kirin' },
-  { id: 'orion_stars', displayName: 'Orion Stars' },
-  { id: 'juwa', displayName: 'Juwa' },
-  { id: 'juwa_2', displayName: 'Juwa 2.0' },
-  { id: 'game_vault', displayName: 'Game Vault' },
-  { id: 'vegas_sweep', displayName: 'Vegas Sweep' },
-  { id: 'panda_masters', displayName: 'Panda Masters' },
-  { id: 'golden_treasure', displayName: 'Golden Treasure' },
-  { id: 'vblink', displayName: 'Vblink' },
-  { id: 'milkyway', displayName: 'Milky Way' },
-  { id: 'ultra_panda', displayName: 'Ultra Panda' },
-  { id: 'egame', displayName: 'Egame' },
-  { id: 'cash_machine', displayName: 'Cash Machine' },
-  { id: 'game_room', displayName: 'Game Room' }
+  { id: 'fire_kirin', displayName: 'Fire Kirin', gameId: 'Fire Kirin' },
+  { id: 'orion_stars', displayName: 'Orion Stars', gameId: 'Sparrow2026' },
+  { id: 'juwa', displayName: 'Juwa', gameId: '88126' },
+  { id: 'juwa_2', displayName: 'Juwa 2.0', gameId: '2859' },
+  { id: 'game_vault', displayName: 'Game Vault', gameId: '136368' },
+  { id: 'vegas_sweep', displayName: 'Vegas Sweep', gameId: '183111' },
+  { id: 'panda_masters', displayName: 'Panda Masters', gameId: 'Panda Masters' },
+  { id: 'golden_treasure', displayName: 'Golden Treasure', gameId: 'Golden Treasure' },
+  { id: 'vblink', displayName: 'Vblink', gameId: 'Vblink' },
+  { id: 'milkyway', displayName: 'Milky Way', gameId: 'Milky Way' },
+  { id: 'ultra_panda', displayName: 'Ultra Panda', gameId: 'Ultra Panda' },
+  { id: 'egame', displayName: 'Egame', gameId: 'Egame' },
+  { id: 'cash_machine', displayName: 'Cash Machine', gameId: 'Cash Machine' },
+  { id: 'game_room', displayName: 'Game Room', gameId: 'Game Room' }
 ]
+
+function getGameId(gameName) {
+  return gameOptions.find(g => g.id === gameName)?.gameId || ''
+}
 
 onMounted(async () => {
   ui.startLoading('Loading Game Credentials...')
@@ -475,100 +447,54 @@ function getGameDisplayName(gameName) {
 async function fetchCredentials() {
   try {
     const { data } = await api.get('/admin/credentials')
-    credentials.value = data.data.map(cred => {
-      let tokenPercent = 0
-      let tokenExpiry = 'EXPIRED'
-      let status = 'expired'
-      
-      if (cred.token && cred.tokenExpiresAt) {
-        const expires = new Date(cred.tokenExpiresAt)
-        const now = new Date()
-        const diffMs = expires - now
-        if (diffMs > 0) {
-          status = 'active'
-          const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
-          if (diffHours >= 24) {
-            const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
-            tokenExpiry = `Expires in ${diffDays} day${diffDays > 1 ? 's' : ''}`
-          } else {
-            const diffMins = Math.ceil(diffMs / (1000 * 60))
-            if (diffHours > 0) {
-              const remainingMins = diffMins % 60
-              tokenExpiry = `Expires in ${diffHours} hr${diffHours > 1 ? 's' : ''} ${remainingMins} min${remainingMins !== 1 ? 's' : ''}`
-            } else {
-              tokenExpiry = `Expires in ${diffMins} min${diffMins > 1 ? 's' : ''}`
-            }
-          }
-          const maxDuration = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(cred.gameName) ? (4 * 60 * 60 * 1000) : (6 * 60 * 60 * 1000)
-          tokenPercent = Math.min(100, Math.max(10, Math.round((diffMs / maxDuration) * 100)))
-        } else {
-          // Token exists but is expired. Since backend auto-renews, show as active/auto-renewing.
-          status = 'active'
-          tokenExpiry = 'Auto-renewing'
-          tokenPercent = 100
-        }
-      } else if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(cred.gameName)) {
-        // Dynamic signature authentication
-        status = 'active'
-        tokenExpiry = 'Dynamic Signature'
-        tokenPercent = 100
-      } else {
-        // No token yet, but auto-renewal handles it.
-        status = 'active'
-        tokenExpiry = 'Auto-renewing'
-        tokenPercent = 100
-      }
-      
-      return {
-        id: cred._id || cred.id,
-        gameName: cred.gameName,
-        displayName: cred.gameDisplayName,
-        gameId: cred.gameId,
-        username: cred.loginUsername,
-        password: '***',
-        status: status,
-        tokenExpiry: tokenExpiry,
-        tokenPercent: tokenPercent,
-        showPass: false,
-        apiBaseUrl: cred.apiBaseUrl || '',
-        webLink: cred.webLink || '',
-        androidLink: cred.androidLink || '',
-        iosLink: cred.iosLink || '',
-        token: cred.token || '',
-        tokenExpiresAt: cred.tokenExpiresAt || '',
-        category: cred.category || 'slots',
-        isHot: !!cred.isHot,
-        isNewGame: !!cred.isNewGame,
-        updated: new Date(cred.updatedAt).toLocaleDateString()
-      }
-    })
+    credentials.value = data.data.map(cred => ({
+      id: cred._id || cred.id,
+      gameName: cred.gameName,
+      displayName: cred.gameDisplayName,
+      gameId: cred.gameId,
+      username: cred.loginUsername,
+      password: '***',
+      status: 'active',
+      showPass: false,
+      apiBaseUrl: cred.apiBaseUrl || '',
+      webLink: cred.webLink || '',
+      androidLink: cred.androidLink || '',
+      iosLink: cred.iosLink || '',
+      token: cred.token || '',
+      tokenExpiresAt: cred.tokenExpiresAt || '',
+      category: cred.category || 'slots',
+      isHot: !!cred.isHot,
+      isNewGame: !!cred.isNewGame,
+      updated: new Date(cred.updatedAt).toLocaleDateString()
+    }))
   } catch (e) {
     console.error("Failed to fetch credentials", e)
   }
 }
 
-function copy(text) { 
+function copy(text) {
   if (!text) return
-  navigator.clipboard.writeText(text).then(() => ui.success('Copied!', 2000)) 
-}
-
-async function refreshToken(cred) {
-  try {
-    ui.info(`Token refresh check requested for ${cred.displayName}`)
-    await fetchCredentials()
-  } catch {}
+  navigator.clipboard.writeText(text).then(() => ui.success('Copied!', 2000))
 }
 
 async function addCredential() {
   if (!newCred.value.gameName) { ui.warning('Please select a game'); return }
   actionLoading.value = true
   
+  // Agent-based games (Game Vault / Vegas Sweep / Juwa / Juwa 2.0): the admin
+  // types their own Agent ID -- it's assigned per-agent-account by the game
+  // provider, not a fixed constant like the other games' Game ID.
+  const isAgentGame = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'].includes(newCred.value.gameName)
+
   // Default values to satisfy backend DB schema requirements
   const payload = {
     ...newCred.value,
+    gameId: isAgentGame ? newCred.value.gameId : getGameId(newCred.value.gameName),
     gameDisplayName: getGameDisplayName(newCred.value.gameName)
   }
-  
+
+  if (isAgentGame && !payload.gameId) { ui.warning('Please enter an Agent ID'); actionLoading.value = false; return }
+
   if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(payload.gameName)) {
     if (!['egame', 'ultra_panda', 'vblink', 'golden_treasure'].includes(payload.gameName)) {
       payload.loginUsername = payload.gameName === 'game_vault' 
