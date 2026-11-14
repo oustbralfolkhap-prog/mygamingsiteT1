@@ -293,6 +293,19 @@ router.delete('/users/:id', requirePermission('staffManagement'), async (req, re
   }
 });
 
+// Admins paste this straight from a browser address bar, which routinely
+// carries junk that silently breaks every request built from it later:
+// a hash fragment (SPA client-side routes, e.g. "https://host/#/login" --
+// everything from "#" on is never actually sent over HTTP) and/or a
+// trailing slash (produces a double "//" when a path gets appended, which
+// some vendor servers 404 on). Both have already broken a real game's
+// integration in production before this existed -- strip them once here
+// rather than relying on every call site downstream to defend against it.
+function sanitizeApiBaseUrl(url) {
+  if (!url) return url;
+  return url.trim().replace(/#.*$/, '').replace(/\/+$/, '');
+}
+
 // ─── Game Credentials ─────────────────────────────────────────────────────────
 router.get('/credentials', requirePermission('gameCredentials'), async (req, res) => {
   try {
@@ -313,7 +326,7 @@ router.post('/credentials', requirePermission('gameCredentials'), async (req, re
       gameDisplayName,
       gameId,
       loginUsername,
-      apiBaseUrl,
+      apiBaseUrl: sanitizeApiBaseUrl(apiBaseUrl),
       webLink: webLink || '',
       androidLink: androidLink || '',
       iosLink: iosLink || '',
@@ -334,7 +347,7 @@ router.post('/credentials', requirePermission('gameCredentials'), async (req, re
     if (existing) {
       const isUsernameChanged = loginUsername && loginUsername !== existing.loginUsername;
       const isPasswordChanged = loginPassword && loginPassword.trim() !== '' && loginPassword !== existing.loginPassword;
-      const isBaseUrlChanged = apiBaseUrl && apiBaseUrl !== existing.apiBaseUrl;
+      const isBaseUrlChanged = updateFields.apiBaseUrl && updateFields.apiBaseUrl !== existing.apiBaseUrl;
 
       if (isUsernameChanged || isPasswordChanged || isBaseUrlChanged) {
         console.log(`[Admin API] Credentials changed for ${gameName}. Invalidating cached session token.`);

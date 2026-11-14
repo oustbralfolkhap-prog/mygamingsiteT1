@@ -534,8 +534,28 @@ class GameOrchestrator {
   /**
    * Generates headers for Egame requests.
    */
-  static getEgameHeaders(token = null, timeMs = null) {
-    const headers = {
+  static getEgameHeaders(token = null, timeMs = null, baseUrl = null) {
+    // v2 sites (see EGAME_V2_ENCRYPTION_GAMES) are hit directly on their own
+    // branded domain rather than via a shared pko.egame99.club admin
+    // frontend, so a real browser's Origin/Referer/sec-fetch-site for them
+    // is same-origin against their own baseUrl, not the generic values
+    // below -- matches the real captured request exactly.
+    const headers = baseUrl ? {
+      'accept': 'application/json, text/plain, */*',
+      'accept-language': 'en-GB,en-US;q=0.9,en;q=0.8',
+      'content-type': 'application/json;charset=UTF-8',
+      'origin': baseUrl,
+      'referer': `${baseUrl}/`,
+      'sec-ch-ua': '"Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"',
+      'sec-ch-ua-mobile': '?0',
+      'sec-ch-ua-platform': '"macOS"',
+      'sec-fetch-dest': 'empty',
+      'sec-fetch-mode': 'cors',
+      'sec-fetch-site': 'same-origin',
+      'sec-fetch-storage-access': 'active',
+      'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
+      'x-fingerprint': '8ac07f405cae26e9d32738fe056b9174'
+    } : {
       'accept': 'application/json, text/plain, */*',
       'accept-language': 'en-GB,en-US;q=0.9,en;q=0.8',
       'content-type': 'application/json;charset=UTF-8',
@@ -563,6 +583,110 @@ class GameOrchestrator {
     return headers;
   }
 
+  // Some Egame-family deployments (confirmed on Dragon Fury) run a newer
+  // build of the same white-label platform that wraps every non-exempt
+  // request body in an additional RSA+AES envelope on top of the existing
+  // per-field AES scheme above -- reverse-engineered directly from that
+  // site's own JS bundle (app.js's axios interceptor): the client generates
+  // a random 16-char AES key per request, AES-128-ECB/Pkcs7-encrypts the
+  // signed payload (flattened to a sorted "k=v&k2=v2" query string first)
+  // as the raw request body (Content-Type: text/plain), and sends the AES
+  // key itself RSA/PKCS1-encrypted with the site's public key (served at
+  // /config.js, different per white-label brand) via an X-Encrypt-Key
+  // header, with X-Encrypt-Version: web alongside it. The response comes
+  // back encrypted with that same AES key. Gated per-game since other
+  // Egame-family sites may still be on the older (plain JSON) protocol this
+  // class already implements -- untested, so not assumed.
+  static EGAME_V2_ENCRYPTION_GAMES = ['dragon_fury'];
+
+  static _egameRsaKeyCache = new Map(); // baseUrl -> { key, fetchedAt }
+
+  static async getEgameRsaPublicKey(baseUrl) {
+    const cached = this._egameRsaKeyCache.get(baseUrl);
+    if (cached && Date.now() - cached.fetchedAt < 10 * 60 * 1000) return cached.key;
+
+    const res = await axios.get(`${baseUrl}/config.js?time=${Date.now()}`, {
+      timeout: 10000,
+      headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36' }
+    });
+    const match = String(res.data).match(/RSA_PUBLIC_KEY:\s*"([^"]+)"/);
+    if (!match) throw new Error(`Could not locate RSA_PUBLIC_KEY in ${baseUrl}/config.js`);
+    const key = match[1].replace(/\\n/g, '\n');
+    this._egameRsaKeyCache.set(baseUrl, { key, fetchedAt: Date.now() });
+    return key;
+  }
+
+  static rsaEncryptEgameKey(keyString, publicKeyPem) {
+    const buf = crypto.publicEncrypt(
+      { key: publicKeyPem, padding: crypto.constants.RSA_PKCS1_PADDING },
+      Buffer.from(String(keyString), 'utf8')
+    );
+    return buf.toString('base64');
+  }
+
+  // Must be exactly 16 ASCII (1 UTF-8 byte each) characters -- the site's
+  // own key-prep step hard-rejects anything else (AES-128 requires a
+  // 16-byte key).
+  static generateEgameRandomKey() {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const bytes = crypto.randomBytes(16);
+    let out = '';
+    for (let i = 0; i < 16; i++) out += alphabet[bytes[i] & 63];
+    return out;
+  }
+
+  static buildEgameEncryptQueryString(obj) {
+    return Object.keys(obj)
+      .sort()
+      .filter(k => obj[k] !== null && obj[k] !== undefined)
+      .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(String(obj[k]))}`)
+      .join('&');
+  }
+
+  static decryptEgameAES(base64Ciphertext, keyString) {
+    const key = Buffer.from(keyString, 'utf8');
+    const decipher = crypto.createDecipheriv('aes-128-ecb', key, null);
+    decipher.setAutoPadding(true);
+    let decrypted = decipher.update(String(base64Ciphertext).trim(), 'base64', 'utf8');
+    decrypted += decipher.final('utf8');
+    return decrypted;
+  }
+
+  /**
+   * Sends a signed Egame-family payload to `url` and returns the parsed
+   * response body, transparently handling the v2 RSA+AES envelope for
+   * EGAME_V2_ENCRYPTION_GAMES and falling back to the existing plain-JSON
+   * protocol for every other Egame-family game. `headers` should already
+   * carry whatever getEgameHeaders() produced (x-token/x-time/x-timezone
+   * included, if applicable) -- this only adds/overrides what the chosen
+   * protocol needs on top.
+   */
+  static async postEgameRequest(gameName, baseUrl, url, signedPayload, headers, timeout = 10000) {
+    if (!this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName)) {
+      const response = await axios.post(url, signedPayload, { headers, timeout });
+      return response.data || {};
+    }
+
+    const publicKey = await this.getEgameRsaPublicKey(baseUrl);
+    const aesKey = this.generateEgameRandomKey();
+    const queryString = this.buildEgameEncryptQueryString(signedPayload);
+    const body = this.encryptEgameAES(queryString, aesKey);
+    const v2Headers = {
+      ...headers,
+      'content-type': 'text/plain;charset=UTF-8',
+      'x-encrypt-version': 'web',
+      'x-encrypt-key': this.rsaEncryptEgameKey(aesKey, publicKey)
+    };
+
+    const response = await axios.post(url, body, { headers: v2Headers, timeout });
+    if (response.data && typeof response.data === 'object') return response.data;
+    try {
+      return JSON.parse(this.decryptEgameAES(response.data, aesKey));
+    } catch (e) {
+      throw new Error(`Failed to decrypt ${gameName} response: ${e.message}`);
+    }
+  }
+
   /**
    * Generates Axios request config for Egame API requests.
    */
@@ -580,10 +704,10 @@ class GameOrchestrator {
     const payload = { token, stime };
     payload.sign = this.signEgamePayload(payload, salt);
     const timeMs = Date.now();
-    const headers = this.getEgameHeaders(token, timeMs);
+    const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(credential.gameName);
+    const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
-    const response = await axios.post(`${baseUrl}/api/user/CurScore`, payload, this.getEgameRequestConfig(headers, 10000));
-    const resData = response.data || {};
+    const resData = await this.postEgameRequest(credential.gameName, baseUrl, `${baseUrl}/api/user/CurScore`, payload, headers);
     if (resData.code !== 20000) {
       throw new Error(resData.message || `Failed to fetch current panel score (code: ${resData.code})`);
     }
@@ -864,12 +988,12 @@ class GameOrchestrator {
         
         payload.sign = this.signEgamePayload(payload, salt);
         const timeMs = Date.now();
-        const headers = this.getEgameHeaders(token, timeMs);
+        const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
+        const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
         console.log(`[GameOrchestrator] Requesting ${gameName} account creation for ${requestedUsername} via Axios... (Attempt ${attempts}/${maxAttempts})`);
         try {
-          const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
-          const resData = response.data || {};
+          const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
           console.log(`[GameOrchestrator] ${gameName} Response:`, resData);
 
           if (resData.code === 20000) {
@@ -1169,11 +1293,10 @@ class GameOrchestrator {
           
           loginPayload.stime = stime;
           loginPayload.sign = this.signEgamePayload(loginPayload, salt);
-          const headers = this.getEgameHeaders();
+          const headers = this.getEgameHeaders(null, null, this.EGAME_V2_ENCRYPTION_GAMES.includes(credential.gameName) ? baseUrl : null);
           
           console.log(`[GameOrchestrator] Logging in to ${credential.gameName} via Axios... (Attempt ${attempts}/${maxAttempts})`);
-          const response = await axios.post(loginUrl, loginPayload, this.getEgameRequestConfig(headers, 10000));
-          const loginData = response.data || {};
+          const loginData = await this.postEgameRequest(credential.gameName, baseUrl, loginUrl, loginPayload, headers);
           
           if (loginData && loginData.code === 20000 && loginData.token) {
             credential.token = loginData.token;
@@ -1422,12 +1545,12 @@ class GameOrchestrator {
           
           payload.sign = this.signEgamePayload(payload, salt);
           const timeMs = Date.now();
-          const headers = this.getEgameHeaders(token, timeMs);
+          const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
+          const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
           console.log(`[GameOrchestrator] Fetching ${gameName} balance for ${username}... (Attempt ${attempts}/${maxAttempts})`);
           try {
-            const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
-            const resData = response.data || {};
+            const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
 
             if (resData.code === 20000) {
               let playerItem = null;
@@ -1790,12 +1913,12 @@ class GameOrchestrator {
           
           payload.sign = this.signEgamePayload(payload, salt);
           const timeMs = Date.now();
-          const headers = this.getEgameHeaders(token, timeMs);
+          const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
+          const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
           console.log(`[GameOrchestrator] Sending live ${gameName} recharge for ${playerAccount} (+$${amount})... (Attempt ${attempts}/${maxAttempts})`);
           try {
-            const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
-            const resData = response.data || {};
+            const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
 
             if (resData.code === 20000) {
               console.log(`[GameOrchestrator] Live ${gameName} recharge successful!`);
@@ -2017,12 +2140,12 @@ class GameOrchestrator {
           
           payload.sign = this.signEgamePayload(payload, salt);
           const timeMs = Date.now();
-          const headers = this.getEgameHeaders(token, timeMs);
+          const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
+          const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
           console.log(`[GameOrchestrator] Sending live ${gameName} withdraw for ${playerAccount} (-$${amount})... (Attempt ${attempts}/${maxAttempts})`);
           try {
-            const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
-            const resData = response.data || {};
+            const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
 
             if (resData.code === 20000) {
               console.log(`[GameOrchestrator] Live ${gameName} withdraw successful!`);
@@ -2246,12 +2369,12 @@ class GameOrchestrator {
         
         payload.sign = this.signEgamePayload(payload, salt);
         const timeMs = Date.now();
-        const headers = this.getEgameHeaders(token, timeMs);
+        const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
+        const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
         console.log(`[GameOrchestrator] Resetting ${gameName} password for ${playerAccount} via Axios... (Attempt ${attempts}/${maxAttempts})`);
         try {
-          const response = await axios.post(url, payload, this.getEgameRequestConfig(headers, 10000));
-          const resData = response.data || {};
+          const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
           if (resData.code === 20000) {
             console.log(`[GameOrchestrator] ${gameName} password reset successful!`);
             return true;
