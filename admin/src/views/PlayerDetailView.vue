@@ -705,7 +705,10 @@ const gameCatalog = [
   { id: 'game_room', name: 'Game Room' },
   { id: 'dragon_fury', name: 'Dragon Fury' },
   { id: 'ultra_thunder', name: 'Ultra Thunder' },
-  { id: 'royal_treasure', name: 'Royal Treasure' }
+  { id: 'royal_treasure', name: 'Royal Treasure' },
+  { id: 'noble_777', name: 'Noble 777' },
+  { id: 'mr_all_in_one', name: 'MRALLINONE' },
+  { id: 'mafia_panda', name: 'MAFIA Panda' }
 ]
 
 // Game Account Editing State

@@ -109,12 +109,13 @@ const loading = ref(false)
 const savingId = ref(null)
 const balances = ref({})
 
-// Only these 13 have a working agent-balance API integrated so far -- the
+// Only these 16 have a working agent-balance API integrated so far -- the
 // remaining 4 (fire_kirin, orion_stars, milkyway, panda_masters -- the
 // Orion-family games) show no balance section until that's built out too.
 const BALANCE_SUPPORTED_GAMES = [
   'game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'game_room', 'cash_machine',
-  'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury', 'ultra_thunder', 'royal_treasure'
+  'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury', 'ultra_thunder', 'royal_treasure',
+  'noble_777', 'mr_all_in_one', 'mafia_panda'
 ]
 
 function fmtMoney(v = 0) {

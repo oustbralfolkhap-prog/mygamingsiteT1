@@ -394,7 +394,10 @@ const gameOptions = [
   { id: 'game_room', displayName: 'Game Room', gameId: 'Game Room' },
   { id: 'dragon_fury', displayName: 'Dragon Fury', gameId: 'Dragon Fury' },
   { id: 'ultra_thunder', displayName: 'Ultra Thunder', gameId: 'Ultra Thunder' },
-  { id: 'royal_treasure', displayName: 'Royal Treasure', gameId: 'Royal Treasure' }
+  { id: 'royal_treasure', displayName: 'Royal Treasure', gameId: 'Royal Treasure' },
+  { id: 'noble_777', displayName: 'Noble 777', gameId: 'Noble 777' },
+  { id: 'mr_all_in_one', displayName: 'MRALLINONE', gameId: 'MRALLINONE' },
+  { id: 'mafia_panda', displayName: 'MAFIA Panda', gameId: 'MAFIA Panda' }
 ]
 
 function getGameId(gameName) {

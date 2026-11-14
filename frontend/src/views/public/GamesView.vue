@@ -91,7 +91,7 @@ const categories = [
 const gamesWithCovers = [
   'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room',
   'fire_kirin', 'cash_machine', 'panda_masters', 'vblink',
-  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure'
+  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda'
 ]
 
 function getGameCover(gameId) {
@@ -121,7 +121,10 @@ const GAME_STYLE = {
   game_room:       { icon: 'meeting_room',            color1: '#2e1a2e', color2: '#442244' },
   dragon_fury:     { icon: 'local_fire_department',   color1: '#2e0a3e', color2: '#44114d' },
   ultra_thunder:   { icon: 'bolt',                    color1: '#0a1a3e', color2: '#15206e' },
-  royal_treasure:  { icon: 'workspace_premium',       color1: '#3e2a0a', color2: '#5c3d11' }
+  royal_treasure:  { icon: 'workspace_premium',       color1: '#3e2a0a', color2: '#5c3d11' },
+  noble_777:       { icon: 'stars',                   color1: '#3e0a0a', color2: '#5c1111' },
+  mr_all_in_one:   { icon: 'casino',                   color1: '#0a3e2a', color2: '#115c3d' },
+  mafia_panda:     { icon: 'pets',                     color1: '#1a1a1a', color2: '#2e2e2e' }
 }
 const DEFAULT_STYLE = { icon: 'sports_esports', color1: '#1a0a2e', color2: '#2d1144' }
 
