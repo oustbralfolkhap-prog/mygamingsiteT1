@@ -2,7 +2,7 @@
   <AppLayout>
     <div class="mb-xl">
       <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Panels</h1>
-      <p class="text-on-surface-variant text-base md:text-lg mt-1">Toggle Hot/New badges and put a game into vendor-update maintenance mode.</p>
+      <p class="text-on-surface-variant text-base md:text-lg mt-1">Set each game's category, Hot/New badges, and vendor-update maintenance mode.</p>
     </div>
 
     <!-- Empty State -->
@@ -24,7 +24,6 @@
             </div>
             <div class="min-w-0">
               <h3 class="font-display font-semibold text-lg text-on-surface truncate">{{ panel.gameDisplayName }}</h3>
-              <p class="text-xs text-on-surface-variant uppercase tracking-wider truncate">{{ panel.category }}</p>
             </div>
           </div>
           <span v-if="panel.isUnderUpdate" class="px-2 py-1 rounded-full text-xs font-bold uppercase border border-error/30 text-error bg-error/10 flex-shrink-0">
@@ -33,6 +32,16 @@
         </div>
 
         <div class="p-md sm:p-lg space-y-md">
+          <!-- Category (shown on site) -->
+          <div class="space-y-xs">
+            <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Category (shown on site)</label>
+            <select :value="panel.category" @change="saveCategory(panel, $event.target.value)" :disabled="savingId === panel.id" class="input-field">
+              <option value="fish">Fish</option>
+              <option value="slots">Slots</option>
+              <option value="table">Table</option>
+            </select>
+          </div>
+
           <!-- Badge Toggles -->
           <div class="flex gap-sm">
             <button @click="toggleFlag(panel, 'isHot')" :disabled="savingId === panel.id"
@@ -99,6 +108,21 @@ async function toggleFlag(panel, field) {
     Object.assign(panel, data.data)
     ui.success('Saved!', 1500)
   } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to save')
+  } finally {
+    savingId.value = null
+  }
+}
+
+async function saveCategory(panel, category) {
+  const previous = panel.category
+  savingId.value = panel.id
+  try {
+    const { data } = await api.patch(`/admin/panels/${panel.id}`, { category })
+    Object.assign(panel, data.data)
+    ui.success('Saved!', 1500)
+  } catch (e) {
+    panel.category = previous
     ui.error(e.response?.data?.message || 'Failed to save')
   } finally {
     savingId.value = null

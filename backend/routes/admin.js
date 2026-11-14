@@ -306,7 +306,7 @@ router.get('/credentials', requirePermission('gameCredentials'), async (req, res
 
 router.post('/credentials', requirePermission('gameCredentials'), async (req, res) => {
   try {
-    const { gameName, gameDisplayName, gameId, loginUsername, loginPassword, apiBaseUrl, webLink, androidLink, iosLink, category } = req.body;
+    const { gameName, gameDisplayName, gameId, loginUsername, loginPassword, apiBaseUrl, webLink, androidLink, iosLink } = req.body;
 
     const updateFields = {
       gameName,
@@ -321,8 +321,7 @@ router.post('/credentials', requirePermission('gameCredentials'), async (req, re
       status: 'active'
     };
 
-    if (['fish', 'slots', 'table'].includes(category)) updateFields.category = category;
-    // isHot/isNewGame/isUnderUpdate are owned by the Panels screen (see
+    // category/isHot/isNewGame/isUnderUpdate are owned by the Panels screen (see
     // /panels routes below), not this one -- deliberately not read from
     // req.body here so a Credentials save can never clobber them.
 
@@ -415,11 +414,12 @@ router.get('/panels', requirePermission('panels'), async (req, res) => {
 
 router.patch('/panels/:id', requirePermission('panels'), async (req, res) => {
   try {
-    const { isHot, isNewGame, isUnderUpdate } = req.body;
+    const { isHot, isNewGame, isUnderUpdate, category } = req.body;
     const updateFields = { updatedBy: req.user._id };
     if (isHot !== undefined) updateFields.isHot = !!isHot;
     if (isNewGame !== undefined) updateFields.isNewGame = !!isNewGame;
     if (isUnderUpdate !== undefined) updateFields.isUnderUpdate = !!isUnderUpdate;
+    if (['fish', 'slots', 'table'].includes(category)) updateFields.category = category;
 
     const cred = await GameCredential.findByIdAndUpdate(req.params.id, updateFields, { new: true })
       .select('gameName gameDisplayName category isHot isNewGame isUnderUpdate updatedAt');
@@ -431,7 +431,7 @@ router.patch('/panels/:id', requirePermission('panels'), async (req, res) => {
       action: 'UPDATE_GAME_PANEL_FLAGS',
       entityType: 'GameCredential',
       entityId: cred._id,
-      metadata: { gameName: cred.gameName, isHot, isNewGame, isUnderUpdate },
+      metadata: { gameName: cred.gameName, isHot, isNewGame, isUnderUpdate, category },
       status: 'success'
     });
 

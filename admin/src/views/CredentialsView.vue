@@ -294,17 +294,9 @@
                 <input v-model="newCred.iosLink" placeholder="iOS App Download URL" class="input-field" />
               </div>
 
-              <!-- Public catalog category shown on the site. Hot/New badges and
-                   update/maintenance status moved to the Panels screen --
-                   they're player-facing display state, not login config. -->
-              <div class="space-y-xs">
-                <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Category (shown on site)</label>
-                <select v-model="newCred.category" class="input-field">
-                  <option value="fish">Fish</option>
-                  <option value="slots">Slots</option>
-                  <option value="table">Table</option>
-                </select>
-              </div>
+              <!-- Category, Hot/New badges, and update/maintenance status all
+                   moved to the Panels screen -- they're player-facing display
+                   state, not login config. -->
 
               <!-- Manual Token Override (Hide for signature-based games, orion_stars, milkyway, fire_kirin, and panda_masters) -->
               <template v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'].includes(newCred.gameName)">
@@ -345,7 +337,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 const ui = useUiStore()
 
 const showAddModal = ref(false)
-const newCred = ref({ gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots' })
+const newCred = ref({ gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '' })
 const credentials = ref([])
 const actionLoading = ref(false)
 
@@ -454,7 +446,6 @@ async function fetchCredentials() {
       iosLink: cred.iosLink || '',
       token: cred.token || '',
       tokenExpiresAt: cred.tokenExpiresAt || '',
-      category: cred.category || 'slots',
       updated: new Date(cred.updatedAt).toLocaleDateString()
     }))
   } catch (e) {
@@ -501,7 +492,7 @@ async function addCredential() {
   try {
     await api.post('/admin/credentials', payload)
     showAddModal.value = false
-    newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots' }
+    newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '' }
     await fetchCredentials()
     ui.success('Credential saved!')
   } catch (e) {
@@ -512,7 +503,7 @@ async function addCredential() {
 }
 
 function openAddModal() {
-  newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '', category: 'slots' }
+  newCred.value = { gameName: '', gameId: '', loginUsername: '', loginPassword: '', apiBaseUrl: '', webLink: '', androidLink: '', iosLink: '', token: '', tokenExpiresAt: '' }
   showAddModal.value = true
 }
 
@@ -527,8 +518,7 @@ function editCredential(cred) {
     androidLink: cred.androidLink || '',
     iosLink: cred.iosLink || '',
     token: cred.token || '',
-    tokenExpiresAt: cred.tokenExpiresAt ? new Date(cred.tokenExpiresAt).toISOString().slice(0, 16) : '',
-    category: cred.category || 'slots'
+    tokenExpiresAt: cred.tokenExpiresAt ? new Date(cred.tokenExpiresAt).toISOString().slice(0, 16) : ''
   }
   showAddModal.value = true
 }
