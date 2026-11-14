@@ -729,7 +729,9 @@ const newAcc = ref({ username: '', nickname: '', password: '' })
 // games) so the section never looks sparse.
 const relatedGames = computed(() => {
   if (!game.value) return []
-  const others = gamesStore.games.filter(g => g.id !== game.value.id)
+  // This section's whole point is "try something else" -- no reason to
+  // surface another game that's also blocked right now.
+  const others = gamesStore.games.filter(g => g.id !== game.value.id && !g.underUpdate)
   const sameCategory = others.filter(g => g.category === game.value.category)
   const pool = sameCategory.length >= 4
     ? sameCategory

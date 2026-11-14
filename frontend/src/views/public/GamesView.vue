@@ -23,6 +23,7 @@
       <!-- Grid -->
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-lg">
         <router-link v-for="game in filteredGames" :key="game.id" :to="`/games/${game.id}`"
+          @click="handleGameClick($event, game)"
           class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40">
           
           <!-- Game Cover Graphic -->
@@ -42,9 +43,8 @@
           <div class="p-md flex-grow flex flex-col justify-between">
             <div>
               <div class="flex gap-1 mb-1.5">
-                <span v-if="game.underUpdate" class="badge-hot">UNDER UPDATE</span>
-                <span v-else-if="game.hot"  class="badge-hot">HOT</span>
-                <span v-if="!game.underUpdate && game.isNew" class="badge-new">NEW</span>
+                <span v-if="game.hot"  class="badge-hot">HOT</span>
+                <span v-if="game.isNew" class="badge-new">NEW</span>
               </div>
               <p class="font-display font-semibold text-sm text-on-surface leading-snug">{{ game.displayName }}</p>
             </div>
@@ -66,8 +66,20 @@ import TopNav    from '@/components/layout/TopNav.vue'
 import SideNav   from '@/components/layout/SideNav.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { useGamesStore } from '@/store/games'
+import { useUiStore } from '@/store/ui'
 
 const gamesStore = useGamesStore()
+const ui = useUiStore()
+
+// No "under update" badge on the card itself -- the admin just wants it
+// invisible until someone actually tries to play it, at which point this
+// blocks the navigation and tells them via a snackbar instead.
+function handleGameClick(event, game) {
+  if (game.underUpdate) {
+    event.preventDefault()
+    ui.warning(`${game.displayName} is currently under update. Please try another game.`)
+  }
+}
 const selectedCategory = ref('all')
 const categories = [
   { value: 'all',   label: 'All Games' },
