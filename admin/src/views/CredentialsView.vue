@@ -397,7 +397,8 @@ const gameOptions = [
   { id: 'royal_treasure', displayName: 'Royal Treasure', gameId: 'Royal Treasure' },
   { id: 'noble_777', displayName: 'Noble 777', gameId: 'Noble 777' },
   { id: 'mr_all_in_one', displayName: 'MRALLINONE', gameId: 'MRALLINONE' },
-  { id: 'mafia_panda', displayName: 'MAFIA Panda', gameId: 'MAFIA Panda' }
+  { id: 'mafia_panda', displayName: 'MAFIA Panda', gameId: 'MAFIA Panda' },
+  { id: 'lucky_stars', displayName: 'Lucky Stars', gameId: 'Lucky Stars' }
 ]
 
 function getGameId(gameName) {

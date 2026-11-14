@@ -708,7 +708,8 @@ const gameCatalog = [
   { id: 'royal_treasure', name: 'Royal Treasure' },
   { id: 'noble_777', name: 'Noble 777' },
   { id: 'mr_all_in_one', name: 'MRALLINONE' },
-  { id: 'mafia_panda', name: 'MAFIA Panda' }
+  { id: 'mafia_panda', name: 'MAFIA Panda' },
+  { id: 'lucky_stars', name: 'Lucky Stars' }
 ]
 
 // Game Account Editing State

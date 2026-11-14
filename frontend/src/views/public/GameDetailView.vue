@@ -687,7 +687,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 const gamesWithCovers = [
   'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room', 
   'fire_kirin', 'cash_machine', 'panda_masters', 'vblink', 
-  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda'
+  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars'
 ]
 
 function getGameCover(gameId) {

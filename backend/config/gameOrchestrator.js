@@ -24,7 +24,7 @@ const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
 const GAMEVAULT_COMPATIBLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'];
 const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury', 'ultra_thunder', 'royal_treasure'];
 const ORION_COMPATIBLE_GAMES = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'];
-const GAMEROOM_COMPATIBLE_GAMES = ['game_room', 'cash_machine', 'noble_777', 'mr_all_in_one', 'mafia_panda'];
+const GAMEROOM_COMPATIBLE_GAMES = ['game_room', 'cash_machine', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars'];
 
 // Short-lived cache so a single request chain (e.g. fetchExternalUserDetails then
 // rechargeExternalScore for the same game) doesn't re-fetch the identical
@@ -73,7 +73,8 @@ class GameOrchestrator {
       royal_treasure: 'Royal Treasure',
       noble_777: 'Noble 777',
       mr_all_in_one: 'MRALLINONE',
-      mafia_panda: 'MAFIA Panda'
+      mafia_panda: 'MAFIA Panda',
+      lucky_stars: 'Lucky Stars'
     };
     return names[gameName] || 'GameVault';
   }
