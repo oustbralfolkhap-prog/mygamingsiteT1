@@ -10,7 +10,7 @@ const gameAccountSchema = new mongoose.Schema({
            'vegas_sweep', 'panda_masters', 'golden_treasure', 'vblink',
            'milkyway', 'ultra_panda', 'egame', 'cash_machine', 'game_room',
            'dragon_fury', 'ultra_thunder', 'royal_treasure',
-           'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars']
+           'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777']
   },
   gameDisplayName: { type: String, required: true },
   username: { type: String, required: true },

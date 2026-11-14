@@ -25,6 +25,16 @@ const GAMEVAULT_COMPATIBLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2
 const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury', 'ultra_thunder', 'royal_treasure'];
 const ORION_COMPATIBLE_GAMES = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'];
 const GAMEROOM_COMPATIBLE_GAMES = ['game_room', 'cash_machine', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars'];
+// dcat-admin (Laravel) agent panels -- a server-rendered admin UI with
+// session cookies + CSRF tokens and HTML form submissions, not a signed
+// JSON API like every other family above. Confirmed on Yolo 777's own
+// panel (reverse-engineered live): login is a plain Laravel form POST,
+// player management happens via the "Player List" screen's create form
+// and two small AJAX dialog forms (Recharge/Redeem share one form keyed
+// by `type`, Reset Password is its own). No agent-balance figure was
+// found anywhere in the panel, so that stays unsupported for this family
+// for now (see isAgentBalanceSupported).
+const DCAT_COMPATIBLE_GAMES = ['yolo_777'];
 
 // Short-lived cache so a single request chain (e.g. fetchExternalUserDetails then
 // rechargeExternalScore for the same game) doesn't re-fetch the identical
@@ -74,7 +84,8 @@ class GameOrchestrator {
       noble_777: 'Noble 777',
       mr_all_in_one: 'MRALLINONE',
       mafia_panda: 'MAFIA Panda',
-      lucky_stars: 'Lucky Stars'
+      lucky_stars: 'Lucky Stars',
+      yolo_777: 'Yolo 777'
     };
     return names[gameName] || 'GameVault';
   }
@@ -886,6 +897,221 @@ class GameOrchestrator {
     return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName) || GAMEROOM_COMPATIBLE_GAMES.includes(gameName) || EGAME_COMPATIBLE_GAMES.includes(gameName);
   }
 
+  static getDcatUserAgent() {
+    return 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36';
+  }
+
+  static getDcatHeaders(session) {
+    return {
+      'User-Agent': this.getDcatUserAgent(),
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'Cookie': session.cookie,
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-CSRF-TOKEN': session.csrfToken,
+      'Accept': 'application/json, text/javascript, */*; q=0.01'
+    };
+  }
+
+  /**
+   * Logs into a dcat-admin agent panel (plain Laravel session login, not a
+   * token API) and returns {cookie, csrfToken} for every subsequent AJAX
+   * action. Cached on the credential the same way every other family
+   * caches its session -- token/tokenExpiresAt -- just storing this pair as
+   * JSON instead of a single bearer token, since dcat-admin needs both.
+   */
+  static async getDcatSession(credential) {
+    if (credential.token && credential.tokenExpiresAt && new Date() < new Date(credential.tokenExpiresAt)) {
+      try { return JSON.parse(credential.token); } catch { /* fall through to a fresh login */ }
+    }
+
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.yolo777.game';
+    const UA = this.getDcatUserAgent();
+
+    console.log(`[GameOrchestrator] Logging in to ${credential.gameName} (dcat-admin)...`);
+    const getRes = await axios.get(`${baseUrl}/admin`, { headers: { 'User-Agent': UA }, timeout: 20000 });
+    const initialCookies = (getRes.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
+    const loginTokenMatch = String(getRes.data).match(/name="_token" value="([^"]+)"/);
+    if (!loginTokenMatch) {
+      throw new Error(`Could not find login CSRF token for ${credential.gameName}.`);
+    }
+
+    const loginRes = await axios.post(`${baseUrl}/admin/auth/login`,
+      querystring.stringify({ _token: loginTokenMatch[1], username: credential.loginUsername, password: credential.loginPassword }),
+      {
+        headers: {
+          'User-Agent': UA,
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'Cookie': initialCookies,
+          'X-Requested-With': 'XMLHttpRequest',
+          'Referer': `${baseUrl}/admin`
+        },
+        timeout: 20000,
+        validateStatus: () => true
+      });
+
+    if (!loginRes.data || loginRes.data.status !== true) {
+      throw new Error(loginRes.data?.data?.message || loginRes.data?.message || `${credential.gameName} login failed.`);
+    }
+
+    // Merge the fresh auth cookies (new session id, rotated XSRF-TOKEN) over
+    // the pre-login ones rather than just using one or the other.
+    const cookieMap = Object.fromEntries(initialCookies.split('; ').filter(Boolean).map(c => {
+      const i = c.indexOf('=');
+      return [c.slice(0, i), c.slice(i + 1)];
+    }));
+    (loginRes.headers['set-cookie'] || []).forEach(c => {
+      const pair = c.split(';')[0];
+      const i = pair.indexOf('=');
+      cookieMap[pair.slice(0, i)] = pair.slice(i + 1);
+    });
+    const cookie = Object.entries(cookieMap).map(([k, v]) => `${k}=${v}`).join('; ');
+
+    // Every authenticated page embeds this session's live CSRF token (used
+    // as X-CSRF-TOKEN on AJAX actions) in its `CreateDcat({"token":"..."})`
+    // boot script -- distinct from the one-time login-form _token above,
+    // and only available once actually logged in.
+    const dashRes = await axios.get(`${baseUrl}/admin/dashboard`, { headers: { 'User-Agent': UA, 'Cookie': cookie }, timeout: 20000 });
+    const csrfMatch = String(dashRes.data).match(/"token":"([^"]+)"/);
+    if (!csrfMatch) {
+      throw new Error(`Could not find session CSRF token for ${credential.gameName}.`);
+    }
+
+    const session = { cookie, csrfToken: csrfMatch[1] };
+    credential.token = JSON.stringify(session);
+    // Matches the Max-Age=7200 (2 hours) the panel's own session cookie declares.
+    credential.tokenExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    await credential.save();
+    console.log(`[GameOrchestrator] ${credential.gameName} session established and cached.`);
+    return session;
+  }
+
+  // dcat-admin's player-list table has no JSON API -- this pulls the one
+  // row matching `username` out of the rendered HTML and reads off the
+  // columns confirmed live: UserID, Accounts, NickName, AgentAccount,
+  // status, Score (balance), in that order.
+  static parseDcatPlayerRow(html, username) {
+    const bodyMatch = html.match(/<tbody>([\s\S]*?)<\/tbody>/);
+    if (!bodyMatch) return null;
+    const rows = bodyMatch[1].split(/<tr\s*>/).slice(1);
+    for (const row of rows) {
+      const cells = row.split(/<td[^>]*>/).slice(1).map(cell => {
+        const text = cell.split('</td>')[0];
+        const copyMatch = text.match(/data-content="([^"]*)"/);
+        if (copyMatch) return copyMatch[1];
+        return text.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+      });
+      if (cells[1] === username) {
+        return { userId: cells[0], score: Number(cells[5]) || 0 };
+      }
+    }
+    return null;
+  }
+
+  static async fetchExternalUserDetailsDcat(credential, username) {
+    const baseUrl = credential.apiBaseUrl || 'https://agent.yolo777.game';
+    const session = await this.getDcatSession(credential);
+    const url = `${baseUrl}/admin/player_list?Accounts=${encodeURIComponent(username)}`;
+    const res = await axios.get(url, {
+      headers: { 'User-Agent': this.getDcatUserAgent(), 'Cookie': session.cookie, 'X-Requested-With': 'XMLHttpRequest' },
+      timeout: 20000
+    });
+    const row = this.parseDcatPlayerRow(String(res.data), username);
+    if (!row) {
+      throw new Error(`Player ${username} not found on ${credential.gameName}.`);
+    }
+    return { user_id: row.userId, balance: row.score };
+  }
+
+  static async createExternalAccountDcat(credential, requestedUsername, requestedPassword) {
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.yolo777.game';
+    const session = await this.getDcatSession(credential);
+
+    const payload = {
+      Accounts: requestedUsername, NickName: requestedUsername, Recharge_Amount: '0', LogonPass: requestedPassword,
+      ChannelID: '', RegAccounts: '', AgentID: '', InsurePass: '', FaceID: '',
+      LastLogonIP: '0.0.0.0', RegisterIP: '0.0.0.0', MemberOrder: '', MemberExp: '',
+      RegisterMobile: '', RegisterMachine: '', BindAgentDate: '', Nullity: '1',
+      _previous_: `${baseUrl}/admin/player_list`
+    };
+
+    console.log(`[GameOrchestrator] Requesting ${credential.gameName} account creation for ${requestedUsername}...`);
+    const res = await axios.post(`${baseUrl}/admin/player_list`, querystring.stringify(payload), {
+      headers: this.getDcatHeaders(session),
+      timeout: 20000,
+      validateStatus: () => true
+    });
+
+    if (!res.data || res.data.status !== true) {
+      const rawMsg = res.data?.data?.message || res.data?.message || `${credential.gameName} account creation failed.`;
+      const plainMsg = String(rawMsg).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (/already|exists|taken/i.test(plainMsg)) {
+        throw new Error(`Username already exists on the ${credential.gameName} server.`);
+      }
+      throw new Error(plainMsg);
+    }
+
+    // The create response confirms success with a human-readable message,
+    // not the numeric player ID -- look that up the same way the panel's
+    // own table would show it, for use as externalId on recharge/redeem.
+    const details = await this.fetchExternalUserDetailsDcat(credential, requestedUsername);
+    return { username: requestedUsername, password: requestedPassword, externalId: details?.user_id };
+  }
+
+  static async resetExternalPasswordDcat(credential, userId, username, newPassword) {
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.yolo777.game';
+    const session = await this.getDcatSession(credential);
+
+    const payload = {
+      password: newPassword,
+      _form_: 'App\\Admin\\Actions\\ResetUserPass',
+      _current_: `${baseUrl}/admin/player_list?`,
+      _payload_: JSON.stringify({ _current_: `${baseUrl}/admin/player_list?`, userid: String(userId), username, renderable: 'App_Admin_Actions_ResetUserPass', _trans_: 'user' })
+    };
+
+    console.log(`[GameOrchestrator] Resetting ${credential.gameName} password for ${username}...`);
+    const res = await axios.post(`${baseUrl}/admin/dcat-api/form`, querystring.stringify(payload), {
+      headers: this.getDcatHeaders(session),
+      timeout: 20000,
+      validateStatus: () => true
+    });
+
+    if (!res.data || res.data.status !== true) {
+      throw new Error(res.data?.data?.message || res.data?.message || `${credential.gameName} password reset failed.`);
+    }
+    return true;
+  }
+
+  // Recharge (type 1) and Redeem (type 2) are the exact same dcat-admin
+  // dialog form/endpoint, differing only by that field -- confirmed live.
+  static async rechargeOrRedeemScoreDcat(credential, userId, username, currentScore, amount, type) {
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.yolo777.game';
+    const session = await this.getDcatSession(credential);
+
+    const payload = {
+      type: String(type), input_score: String(amount), remark: '',
+      _form_: 'App\\Admin\\Actions\\UserRecharge',
+      _current_: `${baseUrl}/admin/player_list?`,
+      _payload_: JSON.stringify({ _current_: `${baseUrl}/admin/player_list?`, UserID: String(userId), Accounts: username, Score: String(currentScore), type: String(type), renderable: 'App_Admin_Actions_UserRecharge', _trans_: 'user' })
+    };
+
+    const action = type === 1 ? 'recharge' : 'withdraw';
+    console.log(`[GameOrchestrator] Sending live ${credential.gameName} ${action} for ${username} ($${amount})...`);
+    const res = await axios.post(`${baseUrl}/admin/dcat-api/form`, querystring.stringify(payload), {
+      headers: this.getDcatHeaders(session),
+      timeout: 20000,
+      validateStatus: () => true
+    });
+
+    if (!res.data || res.data.status !== true) {
+      throw new Error(res.data?.data?.message || res.data?.message || `${credential.gameName} ${action} failed.`);
+    }
+    return true;
+  }
+
   /**
    * Provisions a player account on the external game server.
    * @param {string} gameName - Name of the game, e.g. 'game_vault' or 'vegas_sweep'
@@ -894,7 +1120,7 @@ class GameOrchestrator {
    * @param {string} requestedPassword - The player password to set
    */
   static async createExternalAccount(gameName, user, requestedUsername, requestedPassword) {
-    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES].includes(gameName)) {
+    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES, ...DCAT_COMPATIBLE_GAMES].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
@@ -902,6 +1128,10 @@ class GameOrchestrator {
     let credential = await this.getCredential(gameName);
     if (!credential) {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
+    }
+
+    if (DCAT_COMPATIBLE_GAMES.includes(gameName)) {
+      return this.createExternalAccountDcat(credential, requestedUsername, requestedPassword);
     }
 
     if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
@@ -1472,6 +1702,10 @@ class GameOrchestrator {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
 
+      if (DCAT_COMPATIBLE_GAMES.includes(gameName)) {
+        return await this.fetchExternalUserDetailsDcat(credential, username);
+      }
+
       if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
         let token = await this.getValidToken(credential);
         const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
@@ -1796,11 +2030,15 @@ class GameOrchestrator {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
 
+      if (DCAT_COMPATIBLE_GAMES.includes(gameName)) {
+        return await this.rechargeOrRedeemScoreDcat(credential, externalId, username, currentBalance, amount, 1);
+      }
+
       if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
         let token = await this.getValidToken(credential);
         const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
         const baseUrl = credential.apiBaseUrl || defaultUrl;
-        
+
         let availableBalance = '0.00';
         try {
           const moneyRes = await axios.post(`${baseUrl}/api/agent/getMoney`, {}, {
@@ -2064,6 +2302,10 @@ class GameOrchestrator {
         throw new Error(`Credentials not found for ${gameName}.`);
       }
 
+      if (DCAT_COMPATIBLE_GAMES.includes(gameName)) {
+        return await this.rechargeOrRedeemScoreDcat(credential, externalId, username, currentBalance, amount, 2);
+      }
+
       if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
         let token = await this.getValidToken(credential);
         const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
@@ -2283,7 +2525,7 @@ class GameOrchestrator {
    * Resets a player's password on the external game server.
    */
   static async resetExternalPassword(gameName, externalId, username, newPassword) {
-    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES].includes(gameName)) {
+    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES, ...DCAT_COMPATIBLE_GAMES].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
@@ -2292,12 +2534,16 @@ class GameOrchestrator {
       throw new Error(`Credentials not found for ${gameName}.`);
     }
 
+    if (DCAT_COMPATIBLE_GAMES.includes(gameName)) {
+      return this.resetExternalPasswordDcat(credential, externalId, username, newPassword);
+    }
+
     if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
       let token = await this.getValidToken(credential);
       const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
       const baseUrl = credential.apiBaseUrl || defaultUrl;
       const url = `${baseUrl}/api/player/reset`;
-      
+
       let attempts = 0;
       const maxAttempts = 3;
       while (attempts < maxAttempts) {

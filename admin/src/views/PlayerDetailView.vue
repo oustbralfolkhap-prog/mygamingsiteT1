@@ -709,7 +709,8 @@ const gameCatalog = [
   { id: 'noble_777', name: 'Noble 777' },
   { id: 'mr_all_in_one', name: 'MRALLINONE' },
   { id: 'mafia_panda', name: 'MAFIA Panda' },
-  { id: 'lucky_stars', name: 'Lucky Stars' }
+  { id: 'lucky_stars', name: 'Lucky Stars' },
+  { id: 'yolo_777', name: 'Yolo 777' }
 ]
 
 // Game Account Editing State
