@@ -294,7 +294,7 @@ const heroDepositCtaLabel = computed(() => {
 const gamesWithCovers = [
   'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room', 
   'fire_kirin', 'cash_machine', 'panda_masters', 'vblink', 
-  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder'
+  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure'
 ]
 
 function getGameCover(gameId) {
