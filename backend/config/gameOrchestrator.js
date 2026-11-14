@@ -22,7 +22,7 @@ const genAI = new GoogleGenerativeAI(rawApiKey ? rawApiKey.trim() : "");
 const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
 
 const GAMEVAULT_COMPATIBLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'];
-const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure'];
+const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury'];
 const ORION_COMPATIBLE_GAMES = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'];
 const GAMEROOM_COMPATIBLE_GAMES = ['game_room', 'cash_machine'];
 
@@ -67,7 +67,8 @@ class GameOrchestrator {
       fire_kirin: 'Fire Kirin',
       panda_masters: 'Panda Masters',
       game_room: 'Game Room',
-      cash_machine: 'Cash Machine'
+      cash_machine: 'Cash Machine',
+      dragon_fury: 'Dragon Fury'
     };
     return names[gameName] || 'GameVault';
   }

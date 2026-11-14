@@ -91,7 +91,7 @@ const categories = [
 const gamesWithCovers = [
   'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room',
   'fire_kirin', 'cash_machine', 'panda_masters', 'vblink',
-  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame'
+  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury'
 ]
 
 function getGameCover(gameId) {
@@ -118,7 +118,8 @@ const GAME_STYLE = {
   ultra_panda:     { icon: 'sports_esports',         color1: '#0a2e2e', color2: '#114444' },
   egame:           { icon: 'videogame_asset',         color1: '#2e0a2e', color2: '#441144' },
   cash_machine:    { icon: 'atm',                     color1: '#2e2e0a', color2: '#444411' },
-  game_room:       { icon: 'meeting_room',            color1: '#2e1a2e', color2: '#442244' }
+  game_room:       { icon: 'meeting_room',            color1: '#2e1a2e', color2: '#442244' },
+  dragon_fury:     { icon: 'local_fire_department',   color1: '#2e0a3e', color2: '#44114d' }
 }
 const DEFAULT_STYLE = { icon: 'sports_esports', color1: '#1a0a2e', color2: '#2d1144' }
 
