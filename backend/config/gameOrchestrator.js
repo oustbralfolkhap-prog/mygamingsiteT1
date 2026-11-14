@@ -22,7 +22,7 @@ const genAI = new GoogleGenerativeAI(rawApiKey ? rawApiKey.trim() : "");
 const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
 
 const GAMEVAULT_COMPATIBLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2'];
-const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury'];
+const EGAME_COMPATIBLE_GAMES = ['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury', 'ultra_thunder'];
 const ORION_COMPATIBLE_GAMES = ['orion_stars', 'milkyway', 'fire_kirin', 'panda_masters'];
 const GAMEROOM_COMPATIBLE_GAMES = ['game_room', 'cash_machine'];
 
@@ -68,7 +68,8 @@ class GameOrchestrator {
       panda_masters: 'Panda Masters',
       game_room: 'Game Room',
       cash_machine: 'Cash Machine',
-      dragon_fury: 'Dragon Fury'
+      dragon_fury: 'Dragon Fury',
+      ultra_thunder: 'Ultra Thunder'
     };
     return names[gameName] || 'GameVault';
   }
@@ -594,10 +595,14 @@ class GameOrchestrator {
   // key itself RSA/PKCS1-encrypted with the site's public key (served at
   // /config.js, different per white-label brand) via an X-Encrypt-Key
   // header, with X-Encrypt-Version: web alongside it. The response comes
-  // back encrypted with that same AES key. Gated per-game since other
-  // Egame-family sites may still be on the older (plain JSON) protocol this
+  // back encrypted with that same AES key. ultra_thunder added on the
+  // operator's word that it's "the same as Dragon Fury" -- not
+  // independently re-verified against its own JS bundle the way Dragon
+  // Fury was, so re-check there first if it turns out not to be exact.
+  // Gated per-game since other Egame-family sites may still be on the
+  // older (plain JSON) protocol this
   // class already implements -- untested, so not assumed.
-  static EGAME_V2_ENCRYPTION_GAMES = ['dragon_fury'];
+  static EGAME_V2_ENCRYPTION_GAMES = ['dragon_fury', 'ultra_thunder'];
 
   static _egameRsaKeyCache = new Map(); // baseUrl -> { key, fetchedAt }
 

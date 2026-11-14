@@ -299,7 +299,7 @@
                    state, not login config. -->
 
               <!-- Manual Token Override (Hide for signature-based games, orion_stars, milkyway, fire_kirin, and panda_masters) -->
-              <template v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'dragon_fury'].includes(newCred.gameName)">
+              <template v-if="!['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'dragon_fury', 'ultra_thunder'].includes(newCred.gameName)">
                 <div class="space-y-xs">
                   <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">
                     Manual API Session Token (Optional)
@@ -392,7 +392,8 @@ const gameOptions = [
   { id: 'egame', displayName: 'Egame', gameId: 'Egame' },
   { id: 'cash_machine', displayName: 'Cash Machine', gameId: 'Cash Machine' },
   { id: 'game_room', displayName: 'Game Room', gameId: 'Game Room' },
-  { id: 'dragon_fury', displayName: 'Dragon Fury', gameId: 'Dragon Fury' }
+  { id: 'dragon_fury', displayName: 'Dragon Fury', gameId: 'Dragon Fury' },
+  { id: 'ultra_thunder', displayName: 'Ultra Thunder', gameId: 'Ultra Thunder' }
 ]
 
 function getGameId(gameName) {
@@ -477,8 +478,8 @@ async function addCredential() {
 
   if (isAgentGame && !payload.gameId) { ui.warning('Please enter an Agent ID'); actionLoading.value = false; return }
 
-  if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury'].includes(payload.gameName)) {
-    if (!['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury'].includes(payload.gameName)) {
+  if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury', 'ultra_thunder'].includes(payload.gameName)) {
+    if (!['egame', 'ultra_panda', 'vblink', 'golden_treasure', 'dragon_fury', 'ultra_thunder'].includes(payload.gameName)) {
       payload.loginUsername = payload.gameName === 'game_vault' 
         ? 'gamevault_agent' 
         : (payload.gameName === 'vegas_sweep' 

@@ -192,7 +192,7 @@ function formatDate(d) {
 const gamesWithLogos = [
   'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room', 
   'fire_kirin', 'cash_machine', 'panda_masters', 'vblink', 
-  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury'
+  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder'
 ]
 
 function getGameLogo(gameName) {

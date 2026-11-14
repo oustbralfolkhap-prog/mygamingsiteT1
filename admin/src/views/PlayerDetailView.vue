@@ -703,7 +703,8 @@ const gameCatalog = [
   { id: 'egame', name: 'Egame' },
   { id: 'cash_machine', name: 'Cash Machine' },
   { id: 'game_room', name: 'Game Room' },
-  { id: 'dragon_fury', name: 'Dragon Fury' }
+  { id: 'dragon_fury', name: 'Dragon Fury' },
+  { id: 'ultra_thunder', name: 'Ultra Thunder' }
 ]
 
 // Game Account Editing State
