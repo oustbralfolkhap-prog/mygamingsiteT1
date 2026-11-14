@@ -56,8 +56,9 @@
           </div>
           <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-lg">
             <div v-for="acc in gameAccounts" :key="acc._id"
-              class="relative overflow-hidden rounded-2xl border border-outline-variant/25 bg-gradient-to-r from-surface-container-low/95 to-[#181124]/95 p-md flex gap-md items-center group cursor-pointer hover:border-primary/50 hover:shadow-gold-sm transition-all duration-300"
-              @click="$router.push('/games/' + acc.gameName)">
+              class="relative overflow-hidden rounded-2xl border border-outline-variant/25 bg-gradient-to-r from-surface-container-low/95 to-[#181124]/95 p-md flex gap-md items-center group transition-all duration-300"
+              :class="isGameLive(acc.gameName) ? 'cursor-pointer hover:border-primary/50 hover:shadow-gold-sm' : 'opacity-70'"
+              @click="handleAccountClick(acc)">
               
               <!-- Subtle ambient glow background based on game cover -->
               <div v-if="getGameLogo(acc.gameName)" class="absolute -right-16 -bottom-16 w-36 h-36 rounded-full blur-[50px] opacity-25 group-hover:opacity-40 transition-opacity pointer-events-none"
@@ -76,21 +77,26 @@
                 <div>
                   <h4 class="font-display font-bold text-lg text-white group-hover:text-primary transition-colors leading-snug">{{ acc.gameDisplayName }}</h4>
                   <div class="flex items-center gap-xs mt-1">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Account Active</span>
+                    <span class="w-2 h-2 rounded-full" :class="isGameLive(acc.gameName) ? 'bg-emerald-500 animate-pulse' : 'bg-on-surface-variant'"></span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider" :class="isGameLive(acc.gameName) ? 'text-emerald-400' : 'text-on-surface-variant'">
+                      {{ isGameLive(acc.gameName) ? 'Account Active' : 'Unavailable' }}
+                    </span>
                   </div>
                 </div>
-                
+
                 <div class="flex justify-between items-end mt-md">
                   <div>
                     <p class="text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">Balance</p>
                     <p class="font-display font-extrabold text-2xl text-primary mt-0.5">${{ fmtMoney(acc.balance) }}</p>
                   </div>
-                  
-                  <button class="btn-primary text-xs px-md py-sm flex items-center gap-1 group-hover:shadow-gold shadow-sm font-bold uppercase tracking-wider">
+
+                  <button v-if="isGameLive(acc.gameName)" class="btn-primary text-xs px-md py-sm flex items-center gap-1 group-hover:shadow-gold shadow-sm font-bold uppercase tracking-wider">
                     PLAY NOW
                     <span class="material-symbols-outlined text-xs group-hover:translate-x-0.5 transition-transform duration-300">arrow_forward</span>
                   </button>
+                  <span v-else class="bg-surface-container-highest border border-outline-variant/30 text-on-surface-variant text-xs px-md py-sm rounded-xl font-bold uppercase tracking-wider">
+                    UNAVAILABLE
+                  </span>
                 </div>
               </div>
             </div>
@@ -129,13 +135,17 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { useGamesStore } from '@/store/games'
 import api from '@/composables/useApi'
 
 const auth         = useAuthStore()
 const ui           = useUiStore()
+const router       = useRouter()
+const gamesStore   = useGamesStore()
 const gameAccounts = ref([])
 const transactions = ref([])
 
@@ -144,7 +154,8 @@ onMounted(async () => {
   try {
     const [accRes, txRes] = await Promise.all([
       api.get('/games/accounts/my'),
-      api.get('/users/transactions?limit=10')
+      api.get('/users/transactions?limit=10'),
+      gamesStore.fetchGames()
     ])
     gameAccounts.value = accRes.data.data
     transactions.value = txRes.data.data
@@ -153,6 +164,23 @@ onMounted(async () => {
     ui.stopLoading()
   }
 })
+
+// A GameAccount survives even after an admin deletes that game's
+// credentials (deleting a credential never touches existing player
+// accounts/balances) -- so "do I have an account for this game" and "is
+// this game still configured/playable" are two different questions. Only
+// the latter decides whether this card is clickable/"Active".
+function isGameLive(gameName) {
+  return gamesStore.games.some(g => g.id === gameName)
+}
+
+function handleAccountClick(acc) {
+  if (!isGameLive(acc.gameName)) {
+    ui.warning(`${acc.gameDisplayName} is no longer available. Contact support if you need help with your balance.`)
+    return
+  }
+  router.push('/games/' + acc.gameName)
+}
 
 function fmtMoney(v = 0) {
   return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
