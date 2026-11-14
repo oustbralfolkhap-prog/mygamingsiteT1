@@ -442,6 +442,28 @@ router.patch('/panels/:id', requirePermission('panels'), async (req, res) => {
   }
 });
 
+// Live agent balance lookup -- GameVault-family games only for now
+// (game_vault, vegas_sweep, juwa, juwa_2). Hits the vendor's own API on
+// every call rather than caching, since the whole point is "how much is
+// in there right now" -- a stale number here defeats the purpose.
+router.get('/panels/:id/balance', requirePermission('panels'), async (req, res) => {
+  try {
+    const cred = await GameCredential.findById(req.params.id).select('gameName').lean();
+    if (!cred) return res.status(404).json({ success: false, message: 'Game not found' });
+
+    const GameOrchestrator = require('../config/gameOrchestrator');
+    if (!GameOrchestrator.isAgentBalanceSupported(cred.gameName)) {
+      return res.status(400).json({ success: false, message: `Agent balance lookup is not yet supported for ${cred.gameName}.` });
+    }
+
+    const balance = await GameOrchestrator.getAgentBalance(cred.gameName);
+    res.json({ success: true, data: { balance } });
+  } catch (error) {
+    console.error(`[Admin API] Agent balance lookup failed:`, error.message);
+    res.status(400).json({ success: false, message: error.message || 'Failed to fetch agent balance.' });
+  }
+});
+
 // ─── Clover (Card Payments) Credentials ────────────────────────────────────────
 // Same admin screen, same permission as game credentials -- but a single
 // settings document rather than a per-game list. privateToken/webhookSecret

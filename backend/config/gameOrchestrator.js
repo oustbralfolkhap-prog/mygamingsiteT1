@@ -649,6 +649,56 @@ class GameOrchestrator {
   }
 
   /**
+   * Fetches the agent's own live credit balance on the vendor panel (how
+   * much is left to recharge players with) -- GameVault-family games only
+   * (game_vault, vegas_sweep, juwa, juwa_2) for now.
+   */
+  static async getAgentBalance(gameName) {
+    if (!GAMEVAULT_COMPATIBLE_GAMES.includes(gameName)) {
+      throw new Error(`Agent balance lookup is not yet supported for '${gameName}'.`);
+    }
+
+    const credential = await this.getCredential(gameName);
+    if (!credential) {
+      throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
+    }
+
+    const fallbackUrl = gameName === 'vegas_sweep'
+      ? 'https://agent.lasvegassweeps.com'
+      : (['juwa', 'juwa_2'].includes(gameName)
+        ? 'https://agent.juwa999.com'
+        : 'https://agent.gamevault999.com');
+    const baseUrl = credential.apiBaseUrl || fallbackUrl;
+    const url = `${baseUrl}/api/external/agentBalance`;
+    const authParams = this.getGameVaultAuthParams(credential);
+
+    const formData = new FormData();
+    formData.append('agent_id', authParams.agent_id);
+    formData.append('timestamp', authParams.timestamp);
+    formData.append('token', authParams.token);
+
+    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
+    const requestConfig = {
+      headers: {
+        'Accept': 'application/json, text/plain, */*',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36'
+      },
+      timeout: 15000
+    };
+    const response = await axios.post(url, formData, requestConfig);
+
+    const resData = response.data || {};
+    if ((resData.code === 0 || resData.msg === 'Success') && resData.data && resData.data.agent_balance !== undefined) {
+      return Number(resData.data.agent_balance);
+    }
+    throw new Error(resData.msg || `Failed to fetch agent balance (code: ${resData.code})`);
+  }
+
+  static isAgentBalanceSupported(gameName) {
+    return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName);
+  }
+
+  /**
    * Provisions a player account on the external game server.
    * @param {string} gameName - Name of the game, e.g. 'game_vault' or 'vegas_sweep'
    * @param {object} user - The platform user model

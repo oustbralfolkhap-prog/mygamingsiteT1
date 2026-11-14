@@ -56,6 +56,27 @@
             </button>
           </div>
 
+          <!-- Agent Balance -- GameVault-family games only (game_vault,
+               vegas_sweep, juwa, juwa_2) for now; everything else doesn't
+               have a working balance-check API integrated yet. -->
+          <div v-if="BALANCE_SUPPORTED_GAMES.includes(panel.gameName)" class="rounded-lg border border-outline-variant p-md space-y-xs">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Agent Balance</span>
+              <button @click="fetchBalance(panel)" :disabled="balances[panel.id]?.loading"
+                class="text-primary text-xs font-bold hover:underline disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 bg-transparent border-0 cursor-pointer p-0">
+                <span class="material-symbols-outlined text-sm" :class="{ 'animate-spin': balances[panel.id]?.loading }">refresh</span>
+                {{ balances[panel.id]?.loading ? 'CHECKING...' : 'CHECK' }}
+              </button>
+            </div>
+            <p v-if="balances[panel.id]?.value !== undefined && balances[panel.id]?.value !== null" class="font-display font-extrabold text-2xl text-primary">
+              ${{ fmtMoney(balances[panel.id].value) }}
+            </p>
+            <p v-else-if="balances[panel.id]?.error" class="text-xs text-error leading-relaxed">
+              {{ balances[panel.id].error }}
+            </p>
+            <p v-else class="text-xs text-on-surface-variant italic">Not checked yet</p>
+          </div>
+
           <!-- Update / Mark Active Toggle -->
           <button @click="toggleFlag(panel, 'isUnderUpdate')" :disabled="savingId === panel.id"
             class="w-full py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -86,6 +107,16 @@ const ui = useUiStore()
 const panels = ref([])
 const loading = ref(false)
 const savingId = ref(null)
+const balances = ref({})
+
+// Only these 4 have a working agent-balance API integrated so far -- the
+// other 10 games show no balance section at all until that's built out
+// per-vendor later.
+const BALANCE_SUPPORTED_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2']
+
+function fmtMoney(v = 0) {
+  return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
 
 async function fetchPanels() {
   loading.value = true
@@ -126,6 +157,16 @@ async function saveCategory(panel, category) {
     ui.error(e.response?.data?.message || 'Failed to save')
   } finally {
     savingId.value = null
+  }
+}
+
+async function fetchBalance(panel) {
+  balances.value = { ...balances.value, [panel.id]: { loading: true, value: null, error: null } }
+  try {
+    const { data } = await api.get(`/admin/panels/${panel.id}/balance`)
+    balances.value = { ...balances.value, [panel.id]: { loading: false, value: data.data.balance, error: null } }
+  } catch (e) {
+    balances.value = { ...balances.value, [panel.id]: { loading: false, value: null, error: e.response?.data?.message || 'Failed to fetch balance' } }
   }
 }
 
