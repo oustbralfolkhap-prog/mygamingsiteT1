@@ -663,6 +663,9 @@ class GameOrchestrator {
     if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
       return this.getGameRoomAgentBalance(gameName);
     }
+    if (EGAME_COMPATIBLE_GAMES.includes(gameName)) {
+      return this.getEgameAgentBalance(gameName);
+    }
     throw new Error(`Agent balance lookup is not yet supported for '${gameName}'.`);
   }
 
@@ -733,8 +736,19 @@ class GameOrchestrator {
     throw new Error(resData.message || `Failed to fetch agent balance (status_code: ${resData.status_code})`);
   }
 
+  static async getEgameAgentBalance(gameName) {
+    const credential = await this.getCredential(gameName);
+    if (!credential) {
+      throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
+    }
+
+    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
+    const token = await this.getValidToken(credential);
+    return this.getEgameCurrentScore(credential, token);
+  }
+
   static isAgentBalanceSupported(gameName) {
-    return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName) || GAMEROOM_COMPATIBLE_GAMES.includes(gameName);
+    return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName) || GAMEROOM_COMPATIBLE_GAMES.includes(gameName) || EGAME_COMPATIBLE_GAMES.includes(gameName);
   }
 
   /**
