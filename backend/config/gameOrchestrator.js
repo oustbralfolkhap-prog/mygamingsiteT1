@@ -650,14 +650,22 @@ class GameOrchestrator {
 
   /**
    * Fetches the agent's own live credit balance on the vendor panel (how
-   * much is left to recharge players with) -- GameVault-family games only
-   * (game_vault, vegas_sweep, juwa, juwa_2) for now.
+   * much is left to recharge players with). Dispatches per game family --
+   * GameVault-family (game_vault, vegas_sweep, juwa, juwa_2) and
+   * GameRoom-family (game_room, cash_machine) have different vendor APIs
+   * for this. Everything else isn't integrated yet.
    */
   static async getAgentBalance(gameName) {
-    if (!GAMEVAULT_COMPATIBLE_GAMES.includes(gameName)) {
-      throw new Error(`Agent balance lookup is not yet supported for '${gameName}'.`);
+    if (GAMEVAULT_COMPATIBLE_GAMES.includes(gameName)) {
+      return this.getGameVaultAgentBalance(gameName);
     }
+    if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
+      return this.getGameRoomAgentBalance(gameName);
+    }
+    throw new Error(`Agent balance lookup is not yet supported for '${gameName}'.`);
+  }
 
+  static async getGameVaultAgentBalance(gameName) {
     const credential = await this.getCredential(gameName);
     if (!credential) {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
@@ -694,8 +702,38 @@ class GameOrchestrator {
     throw new Error(resData.msg || `Failed to fetch agent balance (code: ${resData.code})`);
   }
 
+  static async getGameRoomAgentBalance(gameName) {
+    const credential = await this.getCredential(gameName);
+    if (!credential) {
+      throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
+    }
+
+    const token = await this.getValidToken(credential);
+    const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
+    const baseUrl = credential.apiBaseUrl || defaultUrl;
+    const url = `${baseUrl}/api/agent/getMoney`;
+
+    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
+    const response = await axios.post(url, {}, {
+      headers: {
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+        'Authorization': `Bearer ${token}`,
+        'Origin': baseUrl,
+        'Referer': `${baseUrl}/admin/player/recharge`
+      },
+      timeout: 15000
+    });
+
+    const resData = response.data || {};
+    if (resData.status_code === 200 && resData.data !== undefined) {
+      return Number(resData.data);
+    }
+    throw new Error(resData.message || `Failed to fetch agent balance (status_code: ${resData.status_code})`);
+  }
+
   static isAgentBalanceSupported(gameName) {
-    return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName);
+    return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName) || GAMEROOM_COMPATIBLE_GAMES.includes(gameName);
   }
 
   /**

@@ -109,10 +109,10 @@ const loading = ref(false)
 const savingId = ref(null)
 const balances = ref({})
 
-// Only these 4 have a working agent-balance API integrated so far -- the
-// other 10 games show no balance section at all until that's built out
+// Only these 6 have a working agent-balance API integrated so far -- the
+// other 8 games show no balance section at all until that's built out
 // per-vendor later.
-const BALANCE_SUPPORTED_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2']
+const BALANCE_SUPPORTED_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'game_room', 'cash_machine']
 
 function fmtMoney(v = 0) {
   return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -120,6 +120,7 @@ function fmtMoney(v = 0) {
 
 async function fetchPanels() {
   loading.value = true
+  ui.startLoading('Loading Panels...')
   try {
     const { data } = await api.get('/admin/panels')
     panels.value = data.data.map(p => ({ id: p._id || p.id, ...p }))
@@ -128,6 +129,7 @@ async function fetchPanels() {
     ui.error('Failed to load panels')
   } finally {
     loading.value = false
+    ui.stopLoading()
   }
 }
 
