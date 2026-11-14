@@ -7,7 +7,11 @@
            creation, balance management) is blocked -- vendor maintenance
            means nothing here would actually work right now. -->
       <section v-if="game?.underUpdate" class="px-margin-mobile md:px-margin-desktop py-3xl max-w-3xl mx-auto w-full text-center">
-        <span class="material-symbols-outlined text-primary text-6xl block mb-lg">build</span>
+        <div v-if="getGameCover(game.id)" class="w-32 md:w-40 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mx-auto mb-lg bg-[#171324] relative flex items-center justify-center p-1.5">
+          <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
+          <img :src="getGameCover(game.id)" class="w-full h-full object-contain z-10 relative grayscale opacity-60" />
+        </div>
+        <span v-else class="material-symbols-outlined text-primary text-6xl block mb-lg">build</span>
         <h2 class="font-display font-extrabold text-3xl md:text-5xl text-on-surface mb-md">{{ game?.displayName }} is Under Update</h2>
         <p class="text-on-surface-variant text-base md:text-lg leading-relaxed mb-xl">
           This game is currently being updated by the provider and is temporarily unavailable. Please try again later, or pick another game below.
