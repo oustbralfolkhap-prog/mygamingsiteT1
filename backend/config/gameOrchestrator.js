@@ -222,7 +222,7 @@ class GameOrchestrator {
             ? base64Captcha.split('base64,')[1] 
             : base64Captcha;
 
-          const prompt = "Extract the alphanumeric characters from this captcha image. Return only the code itself with no explanation.";
+          const prompt = "What alphanumeric text is written in this image? Return only the text itself with no explanation.";
           const imagePart = {
             inlineData: {
               data: cleanBase64,
