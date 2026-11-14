@@ -1109,40 +1109,67 @@ class GameOrchestrator {
     return true;
   }
 
-  // NOT currently dispatched to (see rechargeExternalScore/redeemExternalScore
-  // for ASPX_COMPATIBLE_GAMES) -- kept here because the request shape itself
-  // is confirmed correct (matches the panel's own JS exactly, tokens and
-  // all), but live testing showed /ashx/account/setScore.ashx returning
-  // both a false "no this account" error AND a true "successful operation"
-  // for the identical request on different attempts seconds apart, with
-  // the player's real balance (confirmed via fetchExternalUserDetailsAspx)
-  // never actually moving either way. Looks like some server-side session
-  // state this platform's legacy ASP.NET WebForms code depends on isn't
-  // being established by a plain HTTP client the way a real browser
-  // session would -- unresolved. Recharge is a positive scoreNum, redeem a
-  // negative one -- same endpoint either way, if this does get revisited.
+  // The page's own CurDateTime is NOT a timestamp -- it's rand(), a small
+  // integer up to 10,000,000 (Math.ceil(1e7*Math.random())). Sending
+  // Date.now() there instead (a 13-digit number) was the actual bug behind
+  // the earlier "no this account" failures confirmed live -- once this,
+  // the Origin header, and an exact-matching Referer (same query string as
+  // the GET that minted the tokens) are all present, a fresh account
+  // recharges successfully (confirmed against a real captured browser
+  // request). Recharge is a positive scoreNum, redeem a negative one --
+  // same endpoint either way.
+  static getAspxRand() {
+    return Math.ceil(1e7 * Math.random());
+  }
+
   static async rechargeOrRedeemScoreAspx(credential, username, signedAmount) {
     const querystring = require('querystring');
     const baseUrl = credential.apiBaseUrl || 'https://agent.bluedragon777.com';
-    const cookie = await this.getAspxSession(credential);
-
-    const { html, snd, tid } = await this.getAspxPageTokens(baseUrl, cookie, `/Work/com_SetScore.aspx?sid=${username}&action=setServerScore&tid=${Date.now()}`);
-    const maxValue = html.match(/var maxValue="([^"]+)"/)?.[1] || '0';
-
     const action = signedAmount >= 0 ? 'recharge' : 'withdraw';
-    console.log(`[GameOrchestrator] Sending live ${credential.gameName} ${action} for ${username} ($${signedAmount})...`);
-    const res = await axios.post(`${baseUrl}/ashx/account/setScore.ashx`,
-      querystring.stringify({ action: 'setServerScore', scoreNum: String(signedAmount), MaxNum: maxValue, userName: username, tid, snd, CurDateTime: Date.now() }),
-      {
-        headers: { 'User-Agent': this.getAspxUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Cookie': cookie, 'X-Requested-With': 'XMLHttpRequest', 'Referer': `${baseUrl}/Work/com_SetScore.aspx` },
-        timeout: 20000,
-        validateStatus: () => true
-      });
 
-    if (!res.data || res.data.success !== true) {
+    // A player created moments ago genuinely isn't recognized by this
+    // endpoint yet for a brief window (confirmed live: an attempt
+    // immediately after creation fails with "no this account", the exact
+    // same request 2s later on the exact same account succeeds) -- so a
+    // short retry-with-backoff here is a real fix, not papering over a
+    // request bug.
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const cookie = await this.getAspxSession(credential);
+      const setScorePath = `/Work/com_SetScore.aspx?sid=${username}&action=setServerScore&tid=${Date.now()}`;
+      const { html, snd, tid } = await this.getAspxPageTokens(baseUrl, cookie, setScorePath);
+      const maxValue = parseFloat(html.match(/var maxValue="([^"]+)"/)?.[1] || '0').toFixed(2);
+
+      console.log(`[GameOrchestrator] Sending live ${credential.gameName} ${action} for ${username} ($${signedAmount})... (Attempt ${attempt}/${maxAttempts})`);
+      const res = await axios.post(`${baseUrl}/ashx/account/setScore.ashx`,
+        querystring.stringify({ action: 'setServerScore', scoreNum: String(signedAmount), MaxNum: maxValue, userName: username, tid, snd, CurDateTime: this.getAspxRand() }),
+        {
+          headers: {
+            'User-Agent': this.getAspxUserAgent(),
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'Cookie': cookie,
+            'X-Requested-With': 'XMLHttpRequest',
+            'Origin': baseUrl,
+            'Referer': `${baseUrl}${setScorePath}`,
+            'Accept': 'application/json, text/javascript, */*; q=0.01'
+          },
+          timeout: 20000,
+          validateStatus: () => true
+        });
+
+      if (res.data?.success === true) {
+        return true;
+      }
+
+      const isTransientNotFound = /no this account/i.test(res.data?.msg || '');
+      if (isTransientNotFound && attempt < maxAttempts) {
+        console.warn(`[GameOrchestrator] ${credential.gameName} ${action} reported "${res.data?.msg}" -- likely still propagating a recent account change, retrying in 2s...`);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        continue;
+      }
+
       throw new Error(res.data?.msg || `${credential.gameName} ${action} failed.`);
     }
-    return true;
   }
 
   static async getAspxAgentBalance(gameName) {
@@ -2311,14 +2338,7 @@ class GameOrchestrator {
       }
 
       if (ASPX_COMPATIBLE_GAMES.includes(gameName)) {
-        // Deliberately not dispatched to rechargeOrRedeemScoreAspx yet --
-        // live-tested it returning BOTH a "no this account" error and a
-        // "successful operation" response for the exact same request
-        // (timing-dependent, not request-shape dependent), with the
-        // player's real balance never actually changing either way. Real
-        // money, so this stays off until that's understood -- see the
-        // comment on rechargeOrRedeemScoreAspx itself.
-        throw new Error(`Recharge is not yet reliably supported for ${gameName} -- the vendor's score-update endpoint returns inconsistent results that don't match the player's actual balance. Contact support.`);
+        return await this.rechargeOrRedeemScoreAspx(credential, externalId || username, Number(amount));
       }
 
       if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
@@ -2594,9 +2614,7 @@ class GameOrchestrator {
       }
 
       if (ASPX_COMPATIBLE_GAMES.includes(gameName)) {
-        // See the matching note in rechargeExternalScore -- same unreliable
-        // endpoint, held off for the same reason.
-        throw new Error(`Redeem is not yet reliably supported for ${gameName} -- the vendor's score-update endpoint returns inconsistent results that don't match the player's actual balance. Contact support.`);
+        return await this.rechargeOrRedeemScoreAspx(credential, externalId || username, -Number(amount));
       }
 
       if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
