@@ -35,6 +35,18 @@ const GAMEROOM_COMPATIBLE_GAMES = ['game_room', 'cash_machine', 'noble_777', 'mr
 // found anywhere in the panel, so that stays unsupported for this family
 // for now (see isAgentBalanceSupported).
 const DCAT_COMPATIBLE_GAMES = ['yolo_777'];
+// Classic ASP.NET (.ashx handlers, no SPA, no CSRF token) agent panels --
+// a third distinct platform. Confirmed live on Blue Dragon: session login
+// sets cookies only (ASP.NET_SessionId + an app auth cookie), and every
+// mutating action requires a fresh one-time token pair ("snd"/"tid")
+// minted by first GET-ing that action's own .aspx page -- there's no
+// single reusable CSRF token like dcat-admin's. Account creation is also
+// unlike every other family: the admin never picks a username -- the
+// create-player page itself reserves a server-generated numeric ID (shown
+// on the page) and a one-time ticket that must be echoed back as the
+// `userName` param to claim it, so the created account's real username
+// is whatever came back, not what was requested.
+const ASPX_COMPATIBLE_GAMES = ['blue_dragon'];
 
 // Short-lived cache so a single request chain (e.g. fetchExternalUserDetails then
 // rechargeExternalScore for the same game) doesn't re-fetch the identical
@@ -85,7 +97,8 @@ class GameOrchestrator {
       mr_all_in_one: 'MRALLINONE',
       mafia_panda: 'MAFIA Panda',
       lucky_stars: 'Lucky Stars',
-      yolo_777: 'Yolo 777'
+      yolo_777: 'Yolo 777',
+      blue_dragon: 'Blue Dragon'
     };
     return names[gameName] || 'GameVault';
   }
@@ -815,6 +828,9 @@ class GameOrchestrator {
     if (DCAT_COMPATIBLE_GAMES.includes(gameName)) {
       return this.getDcatAgentBalance(gameName);
     }
+    if (ASPX_COMPATIBLE_GAMES.includes(gameName)) {
+      return this.getAspxAgentBalance(gameName);
+    }
     throw new Error(`Agent balance lookup is not yet supported for '${gameName}'.`);
   }
 
@@ -897,7 +913,7 @@ class GameOrchestrator {
   }
 
   static isAgentBalanceSupported(gameName) {
-    return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName) || GAMEROOM_COMPATIBLE_GAMES.includes(gameName) || EGAME_COMPATIBLE_GAMES.includes(gameName) || DCAT_COMPATIBLE_GAMES.includes(gameName);
+    return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName) || GAMEROOM_COMPATIBLE_GAMES.includes(gameName) || EGAME_COMPATIBLE_GAMES.includes(gameName) || DCAT_COMPATIBLE_GAMES.includes(gameName) || ASPX_COMPATIBLE_GAMES.includes(gameName);
   }
 
   // GET /admin/refresh_score -- no JSON wrapper, just the live agent
@@ -927,6 +943,230 @@ class GameOrchestrator {
 
   static getDcatUserAgent() {
     return 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36';
+  }
+
+  static getAspxUserAgent() {
+    return 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36';
+  }
+
+  /**
+   * Logs into a classic ASP.NET agent panel (cookie-only session, no CSRF
+   * header -- the login response itself sets the real auth cookie). Cached
+   * on the credential the same way every other family does. No explicit
+   * cookie expiry was set by the server, so this uses a conservative 15
+   * minute TTL (typical ASP.NET session default) rather than assuming a
+   * long-lived session like the other families confirmed.
+   */
+  static async getAspxSession(credential) {
+    if (credential.token && credential.tokenExpiresAt && new Date() < new Date(credential.tokenExpiresAt)) {
+      return credential.token;
+    }
+
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.bluedragon777.com';
+    const UA = this.getAspxUserAgent();
+
+    console.log(`[GameOrchestrator] Logging in to ${credential.gameName} (ASP.NET)...`);
+    const getRes = await axios.get(`${baseUrl}/`, { headers: { 'User-Agent': UA }, timeout: 20000 });
+    const initialCookies = (getRes.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
+
+    const loginRes = await axios.post(`${baseUrl}/ashx/login/Login.ashx`,
+      querystring.stringify({ action: 'login', userName: credential.loginUsername, passWd: credential.loginPassword }),
+      {
+        headers: {
+          'User-Agent': UA,
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'Cookie': initialCookies,
+          'X-Requested-With': 'XMLHttpRequest',
+          'Referer': `${baseUrl}/`
+        },
+        timeout: 20000,
+        validateStatus: () => true
+      });
+
+    if (!loginRes.data || loginRes.data.success !== true) {
+      throw new Error(loginRes.data?.msg || `${credential.gameName} login failed.`);
+    }
+
+    const cookieMap = Object.fromEntries(initialCookies.split('; ').filter(Boolean).map(c => {
+      const i = c.indexOf('=');
+      return [c.slice(0, i), c.slice(i + 1)];
+    }));
+    (loginRes.headers['set-cookie'] || []).forEach(c => {
+      const pair = c.split(';')[0];
+      const i = pair.indexOf('=');
+      cookieMap[pair.slice(0, i)] = pair.slice(i + 1);
+    });
+    const cookie = Object.entries(cookieMap).map(([k, v]) => `${k}=${v}`).join('; ');
+
+    credential.token = cookie;
+    credential.tokenExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    await credential.save();
+    console.log(`[GameOrchestrator] ${credential.gameName} session established and cached.`);
+    return cookie;
+  }
+
+  // Every mutating action on this platform needs a fresh one-time
+  // "snd"/"tid" token pair minted by GET-ing that action's own .aspx page
+  // first -- there's no single reusable CSRF token like dcat-admin's.
+  static async getAspxPageTokens(baseUrl, cookie, path) {
+    const res = await axios.get(`${baseUrl}${path}`, {
+      headers: { 'User-Agent': this.getAspxUserAgent(), 'Cookie': cookie, 'Referer': `${baseUrl}/Work/com_AccountList.aspx` },
+      timeout: 20000
+    });
+    const html = String(res.data);
+    const snd = html.match(/_txt_snd="([^"]+)"/)?.[1];
+    const tid = html.match(/_txt_tm="([^"]+)"/)?.[1];
+    if (!snd || !tid) {
+      throw new Error(`Could not find action tokens on ${path}.`);
+    }
+    return { html, snd, tid };
+  }
+
+  static async fetchExternalUserDetailsAspx(credential, username) {
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.bluedragon777.com';
+    const cookie = await this.getAspxSession(credential);
+
+    const res = await axios.post(`${baseUrl}/ashx/getData/AccountList.ashx`,
+      querystring.stringify({ action: 'playerList', userName: credential.loginUsername, key: username, pageIndex: 1, pageSize: 20, CurDateTime: new Date().toISOString() }),
+      {
+        headers: { 'User-Agent': this.getAspxUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Cookie': cookie, 'X-Requested-With': 'XMLHttpRequest', 'Referer': `${baseUrl}/Work/com_AccountList.aspx` },
+        timeout: 20000
+      });
+
+    const player = res.data?.results?.find(r => r.Account === username);
+    if (!player) {
+      throw new Error(`Player ${username} not found on ${credential.gameName}.`);
+    }
+    return { user_id: player.Account, balance: Number(player.ScoreNum) || 0, name: player.Name, tel: player.Tel, memo: player.Redme };
+  }
+
+  static async createExternalAccountAspx(credential, requestedUsername, requestedPassword) {
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.bluedragon777.com';
+    const cookie = await this.getAspxSession(credential);
+
+    const { html, snd, tid } = await this.getAspxPageTokens(baseUrl, cookie, `/Work/com_AddPlayer.aspx?sid=${credential.loginUsername}&action=addPlayer&tid=${Date.now()}`);
+    const reservedUsername = html.match(/id="s_playerID"[^>]*>([^<]+)</)?.[1];
+    const reservationTicket = html.match(/getElementById\("ctl00_page_content_txt_hd"\)\.value="([^"]+)"/)?.[1];
+    if (!reservedUsername || !reservationTicket) {
+      throw new Error(`Could not reserve a player ID on ${credential.gameName}.`);
+    }
+
+    console.log(`[GameOrchestrator] Requesting ${credential.gameName} account creation (reserved ${reservedUsername})...`);
+    const res = await axios.post(`${baseUrl}/ashx/account/account.ashx`,
+      querystring.stringify({
+        action: 'addUser', agent: credential.loginUsername, userName: reservationTicket,
+        PassWd: requestedPassword, Name: requestedUsername, Tel: '0000000000', Memo: '',
+        UserType: '1', tid, snd, CurDateTime: Date.now()
+      }),
+      {
+        headers: { 'User-Agent': this.getAspxUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Cookie': cookie, 'X-Requested-With': 'XMLHttpRequest', 'Referer': `${baseUrl}/Work/com_AddPlayer.aspx` },
+        timeout: 20000,
+        validateStatus: () => true
+      });
+
+    if (!res.data || res.data.success !== true) {
+      const msg = res.data?.msg || `${credential.gameName} account creation failed.`;
+      if (/already|exists|taken/i.test(msg)) {
+        throw new Error(`Username already exists on the ${credential.gameName} server.`);
+      }
+      throw new Error(msg);
+    }
+
+    // This platform assigns its own username -- `reservedUsername` is the
+    // real login, not whatever was requested.
+    return { username: reservedUsername, password: requestedPassword, externalId: reservedUsername };
+  }
+
+  static async resetExternalPasswordAspx(credential, username, newPassword) {
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.bluedragon777.com';
+    const cookie = await this.getAspxSession(credential);
+
+    // editUser resends the whole profile, not just the password -- fetch
+    // the current Name/Tel/Memo first so they don't get blanked out.
+    const current = await this.fetchExternalUserDetailsAspx(credential, username);
+    const { snd, tid } = await this.getAspxPageTokens(baseUrl, cookie, `/Work/com_EditUser.aspx?sid=${username}&tid=${Date.now()}`);
+
+    console.log(`[GameOrchestrator] Resetting ${credential.gameName} password for ${username}...`);
+    const res = await axios.post(`${baseUrl}/ashx/account/account.ashx`,
+      querystring.stringify({
+        action: 'editUser', agent: credential.loginUsername, userName: username, flag: 0,
+        PassWd: newPassword, Name: current.name || username, Tel: current.tel || '0000000000', Memo: current.memo === 'N/A' ? '' : (current.memo || ''),
+        tid, snd, CurDateTime: Date.now()
+      }),
+      {
+        headers: { 'User-Agent': this.getAspxUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Cookie': cookie, 'X-Requested-With': 'XMLHttpRequest', 'Referer': `${baseUrl}/Work/com_EditUser.aspx` },
+        timeout: 20000,
+        validateStatus: () => true
+      });
+
+    if (!res.data || res.data.success !== true) {
+      throw new Error(res.data?.msg || `${credential.gameName} password reset failed.`);
+    }
+    return true;
+  }
+
+  // NOT currently dispatched to (see rechargeExternalScore/redeemExternalScore
+  // for ASPX_COMPATIBLE_GAMES) -- kept here because the request shape itself
+  // is confirmed correct (matches the panel's own JS exactly, tokens and
+  // all), but live testing showed /ashx/account/setScore.ashx returning
+  // both a false "no this account" error AND a true "successful operation"
+  // for the identical request on different attempts seconds apart, with
+  // the player's real balance (confirmed via fetchExternalUserDetailsAspx)
+  // never actually moving either way. Looks like some server-side session
+  // state this platform's legacy ASP.NET WebForms code depends on isn't
+  // being established by a plain HTTP client the way a real browser
+  // session would -- unresolved. Recharge is a positive scoreNum, redeem a
+  // negative one -- same endpoint either way, if this does get revisited.
+  static async rechargeOrRedeemScoreAspx(credential, username, signedAmount) {
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.bluedragon777.com';
+    const cookie = await this.getAspxSession(credential);
+
+    const { html, snd, tid } = await this.getAspxPageTokens(baseUrl, cookie, `/Work/com_SetScore.aspx?sid=${username}&action=setServerScore&tid=${Date.now()}`);
+    const maxValue = html.match(/var maxValue="([^"]+)"/)?.[1] || '0';
+
+    const action = signedAmount >= 0 ? 'recharge' : 'withdraw';
+    console.log(`[GameOrchestrator] Sending live ${credential.gameName} ${action} for ${username} ($${signedAmount})...`);
+    const res = await axios.post(`${baseUrl}/ashx/account/setScore.ashx`,
+      querystring.stringify({ action: 'setServerScore', scoreNum: String(signedAmount), MaxNum: maxValue, userName: username, tid, snd, CurDateTime: Date.now() }),
+      {
+        headers: { 'User-Agent': this.getAspxUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Cookie': cookie, 'X-Requested-With': 'XMLHttpRequest', 'Referer': `${baseUrl}/Work/com_SetScore.aspx` },
+        timeout: 20000,
+        validateStatus: () => true
+      });
+
+    if (!res.data || res.data.success !== true) {
+      throw new Error(res.data?.msg || `${credential.gameName} ${action} failed.`);
+    }
+    return true;
+  }
+
+  static async getAspxAgentBalance(gameName) {
+    const credential = await this.getCredential(gameName);
+    if (!credential) {
+      throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
+    }
+    const querystring = require('querystring');
+    const baseUrl = credential.apiBaseUrl || 'https://agent.bluedragon777.com';
+    const cookie = await this.getAspxSession(credential);
+
+    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
+    const res = await axios.post(`${baseUrl}/ashx/getData/GetCurrScore.ashx`,
+      querystring.stringify({ action: 'GetCurrScore', CurDateTime: Date.now() }),
+      {
+        headers: { 'User-Agent': this.getAspxUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Cookie': cookie, 'X-Requested-With': 'XMLHttpRequest' },
+        timeout: 20000
+      });
+
+    const value = res.data?.results?.[0]?.LimitNum;
+    if (value === undefined || value === null || isNaN(Number(value))) {
+      throw new Error(`Unexpected GetCurrScore response for ${gameName}: ${JSON.stringify(res.data).slice(0, 100)}`);
+    }
+    return Number(value);
   }
 
   static getDcatHeaders(session) {
@@ -1148,7 +1388,7 @@ class GameOrchestrator {
    * @param {string} requestedPassword - The player password to set
    */
   static async createExternalAccount(gameName, user, requestedUsername, requestedPassword) {
-    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES, ...DCAT_COMPATIBLE_GAMES].includes(gameName)) {
+    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES, ...DCAT_COMPATIBLE_GAMES, ...ASPX_COMPATIBLE_GAMES].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
@@ -1160,6 +1400,10 @@ class GameOrchestrator {
 
     if (DCAT_COMPATIBLE_GAMES.includes(gameName)) {
       return this.createExternalAccountDcat(credential, requestedUsername, requestedPassword);
+    }
+
+    if (ASPX_COMPATIBLE_GAMES.includes(gameName)) {
+      return this.createExternalAccountAspx(credential, requestedUsername, requestedPassword);
     }
 
     if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
@@ -1734,6 +1978,10 @@ class GameOrchestrator {
         return await this.fetchExternalUserDetailsDcat(credential, username);
       }
 
+      if (ASPX_COMPATIBLE_GAMES.includes(gameName)) {
+        return await this.fetchExternalUserDetailsAspx(credential, username);
+      }
+
       if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
         let token = await this.getValidToken(credential);
         const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
@@ -2062,6 +2310,17 @@ class GameOrchestrator {
         return await this.rechargeOrRedeemScoreDcat(credential, externalId, username, currentBalance, amount, 1);
       }
 
+      if (ASPX_COMPATIBLE_GAMES.includes(gameName)) {
+        // Deliberately not dispatched to rechargeOrRedeemScoreAspx yet --
+        // live-tested it returning BOTH a "no this account" error and a
+        // "successful operation" response for the exact same request
+        // (timing-dependent, not request-shape dependent), with the
+        // player's real balance never actually changing either way. Real
+        // money, so this stays off until that's understood -- see the
+        // comment on rechargeOrRedeemScoreAspx itself.
+        throw new Error(`Recharge is not yet reliably supported for ${gameName} -- the vendor's score-update endpoint returns inconsistent results that don't match the player's actual balance. Contact support.`);
+      }
+
       if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
         let token = await this.getValidToken(credential);
         const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
@@ -2334,6 +2593,12 @@ class GameOrchestrator {
         return await this.rechargeOrRedeemScoreDcat(credential, externalId, username, currentBalance, amount, 2);
       }
 
+      if (ASPX_COMPATIBLE_GAMES.includes(gameName)) {
+        // See the matching note in rechargeExternalScore -- same unreliable
+        // endpoint, held off for the same reason.
+        throw new Error(`Redeem is not yet reliably supported for ${gameName} -- the vendor's score-update endpoint returns inconsistent results that don't match the player's actual balance. Contact support.`);
+      }
+
       if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {
         let token = await this.getValidToken(credential);
         const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
@@ -2553,7 +2818,7 @@ class GameOrchestrator {
    * Resets a player's password on the external game server.
    */
   static async resetExternalPassword(gameName, externalId, username, newPassword) {
-    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES, ...DCAT_COMPATIBLE_GAMES].includes(gameName)) {
+    if (![...GAMEVAULT_COMPATIBLE_GAMES, ...EGAME_COMPATIBLE_GAMES, ...ORION_COMPATIBLE_GAMES, ...GAMEROOM_COMPATIBLE_GAMES, ...DCAT_COMPATIBLE_GAMES, ...ASPX_COMPATIBLE_GAMES].includes(gameName)) {
       throw new Error(`Game '${gameName}' integration is not yet active.`);
     }
 
@@ -2564,6 +2829,10 @@ class GameOrchestrator {
 
     if (DCAT_COMPATIBLE_GAMES.includes(gameName)) {
       return this.resetExternalPasswordDcat(credential, externalId, username, newPassword);
+    }
+
+    if (ASPX_COMPATIBLE_GAMES.includes(gameName)) {
+      return this.resetExternalPasswordAspx(credential, externalId || username, newPassword);
     }
 
     if (GAMEROOM_COMPATIBLE_GAMES.includes(gameName)) {

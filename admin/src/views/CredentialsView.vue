@@ -399,7 +399,8 @@ const gameOptions = [
   { id: 'mr_all_in_one', displayName: 'MRALLINONE', gameId: 'MRALLINONE' },
   { id: 'mafia_panda', displayName: 'MAFIA Panda', gameId: 'MAFIA Panda' },
   { id: 'lucky_stars', displayName: 'Lucky Stars', gameId: 'Lucky Stars' },
-  { id: 'yolo_777', displayName: 'Yolo 777', gameId: 'Yolo 777' }
+  { id: 'yolo_777', displayName: 'Yolo 777', gameId: 'Yolo 777' },
+  { id: 'blue_dragon', displayName: 'Blue Dragon', gameId: 'Blue Dragon' }
 ]
 
 function getGameId(gameName) {
