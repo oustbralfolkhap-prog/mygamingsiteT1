@@ -25,6 +25,24 @@
     -webkit-appearance: none;
     margin: 0;
   }
+
+  /* Every <select class="input-field"> across the admin was relying on
+     each browser's own native dropdown arrow, which Chrome/WebKit renders
+     flush against the far edge of the padding box -- looked like it was
+     floating way off to the right compared to the rest of the field.
+     Swapping in our own inset chevron (colored to match the muted
+     on-surface-variant token used everywhere else) and padding the text
+     away from it fixes every select at once, not just one screen. */
+  select.input-field {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    padding-right: 2.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d0c5af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.9rem center;
+    background-size: 1.1rem;
+  }
 }
 
 @layer components {
