@@ -1985,6 +1985,10 @@ class GameOrchestrator {
       try {
         if (ORION_COMPATIBLE_GAMES.includes(credential.gameName)) {
           await this.loginOrionWithCaptchaSolver(credential);
+        } else if (DCAT_COMPATIBLE_GAMES.includes(credential.gameName)) {
+          await this.getDcatSession(credential);
+        } else if (ASPX_COMPATIBLE_GAMES.includes(credential.gameName)) {
+          await this.getAspxSession(credential);
         } else {
           await this.loginExternalGame(credential);
         }
