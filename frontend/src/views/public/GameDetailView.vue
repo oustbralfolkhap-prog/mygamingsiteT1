@@ -677,7 +677,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TopNav    from '@/components/layout/TopNav.vue'
 import SideNav   from '@/components/layout/SideNav.vue'
@@ -807,8 +807,17 @@ const withdrawProgressPercent = computed(() => {
   return Math.min(100, Math.floor((score / target) * 100))
 })
 
-onMounted(async () => {
-  const { id } = route.params
+async function loadGame(id) {
+  // Reset state from whatever game was previously showing so none of its
+  // data (account, transactions, modals) bleeds into the new one while
+  // the new game's data is loading.
+  game.value = null
+  myAccount.value = null
+  myTransactions.value = []
+  showCreateAccount.value = false
+  showAddScore.value = false
+  showWithdrawModal.value = false
+
   gamesStore.fetchGames()
   ui.startLoading('Loading Game Details...')
   try {
@@ -840,6 +849,16 @@ onMounted(async () => {
   if (auth.isLoggedIn && myAccount.value) {
     syncLiveBalance(true)
   }
+}
+
+onMounted(() => loadGame(route.params.id))
+
+// Clicking a related-game card changes only the :id param -- Vue Router
+// reuses this same component instance rather than remounting it, so
+// onMounted alone would never fire again and the page would be stuck
+// showing the previous game.
+watch(() => route.params.id, (id, oldId) => {
+  if (id && id !== oldId) loadGame(id)
 })
 
 function playGame() {
