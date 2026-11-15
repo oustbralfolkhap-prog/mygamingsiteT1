@@ -831,6 +831,9 @@ class GameOrchestrator {
     if (ASPX_COMPATIBLE_GAMES.includes(gameName)) {
       return this.getAspxAgentBalance(gameName);
     }
+    if (ORION_COMPATIBLE_GAMES.includes(gameName)) {
+      return this.getOrionAgentBalance(gameName);
+    }
     throw new Error(`Agent balance lookup is not yet supported for '${gameName}'.`);
   }
 
@@ -912,8 +915,44 @@ class GameOrchestrator {
     return this.getEgameCurrentScore(credential, token);
   }
 
+  static async getOrionAgentBalance(gameName) {
+    const credential = await this.getCredential(gameName);
+    if (!credential) {
+      throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
+    }
+
+    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
+    let attempts = 0;
+    while (attempts < 2) {
+      attempts++;
+      try {
+        const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
+        const config = await this.getOrionRequestConfig(credential);
+        // The agent's own balance is embedded directly in this page's HTML,
+        // injected as a trailing script tag: updateBalance("Balance:495");
+        const res = await axios.get(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, config);
+        this.checkOrionResponseSession(res);
+
+        const balanceMatch = res.data.match(/updateBalance\("Balance:([\d.]+)"\)/);
+        if (!balanceMatch) {
+          throw new Error("Could not locate agent balance on Orion Stars account list page.");
+        }
+        return Number(balanceMatch[1]);
+      } catch (err) {
+        if (err.message.includes("session has expired") && attempts < 2) {
+          console.warn("[GameOrchestrator] Orion Stars session expired during balance lookup. Clearing token and retrying...");
+          credential.token = null;
+          credential.tokenExpiresAt = null;
+          await credential.save();
+          continue;
+        }
+        throw err;
+      }
+    }
+  }
+
   static isAgentBalanceSupported(gameName) {
-    return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName) || GAMEROOM_COMPATIBLE_GAMES.includes(gameName) || EGAME_COMPATIBLE_GAMES.includes(gameName) || DCAT_COMPATIBLE_GAMES.includes(gameName) || ASPX_COMPATIBLE_GAMES.includes(gameName);
+    return GAMEVAULT_COMPATIBLE_GAMES.includes(gameName) || GAMEROOM_COMPATIBLE_GAMES.includes(gameName) || EGAME_COMPATIBLE_GAMES.includes(gameName) || DCAT_COMPATIBLE_GAMES.includes(gameName) || ASPX_COMPATIBLE_GAMES.includes(gameName) || ORION_COMPATIBLE_GAMES.includes(gameName);
   }
 
   // GET /admin/refresh_score -- no JSON wrapper, just the live agent

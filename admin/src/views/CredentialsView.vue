@@ -328,7 +328,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -406,6 +406,46 @@ const gameOptions = [
 function getGameId(gameName) {
   return gameOptions.find(g => g.id === gameName)?.gameId || ''
 }
+
+// Mirrors the per-game fallback base URLs the backend (gameOrchestrator.js)
+// already uses when apiBaseUrl is left blank -- shown here just so the admin
+// sees what will actually be used instead of guessing. milkyway/fire_kirin/
+// panda_masters have no dedicated default (the backend's own fallback for
+// those is a placeholder, not a real distinct site), so they're left blank.
+const DEFAULT_BASE_URLS = {
+  orion_stars: 'https://orionstars.vip:8781',
+  game_vault: 'https://agent.gamevault999.com',
+  vegas_sweep: 'https://agent.lasvegassweeps.com',
+  juwa: 'https://agent.juwa999.com',
+  juwa_2: 'https://agent.juwa999.com',
+  egame: 'https://papi.egame99.vip',
+  ultra_panda: 'https://papi.egame99.vip',
+  vblink: 'https://papi.egame99.vip',
+  golden_treasure: 'https://papi.egame99.vip',
+  dragon_fury: 'https://papi.egame99.vip',
+  ultra_thunder: 'https://papi.egame99.vip',
+  royal_treasure: 'https://papi.egame99.vip',
+  game_room: 'https://agentserver1.gameroom777.com',
+  noble_777: 'https://agentserver1.gameroom777.com',
+  mr_all_in_one: 'https://agentserver1.gameroom777.com',
+  mafia_panda: 'https://agentserver1.gameroom777.com',
+  lucky_stars: 'https://agentserver1.gameroom777.com',
+  cash_machine: 'https://agentserver.cashmachine777.com',
+  yolo_777: 'https://agent.yolo777.game',
+  blue_dragon: 'https://agent.bluedragon777.com'
+}
+
+// Pre-fill the Base URL field with the known default the moment a game is
+// picked from the dropdown -- only while adding a new credential (never
+// while editing an existing one) and only if the admin hasn't already typed
+// something in there themselves.
+watch(() => newCred.value.gameName, (gameName) => {
+  if (isEditingConfigured.value) return
+  if (newCred.value.apiBaseUrl) return
+  if (DEFAULT_BASE_URLS[gameName]) {
+    newCred.value.apiBaseUrl = DEFAULT_BASE_URLS[gameName]
+  }
+})
 
 onMounted(async () => {
   ui.startLoading('Loading Game Credentials...')
