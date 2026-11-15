@@ -386,6 +386,15 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
     const account = await GameAccount.findOne({ _id: req.params.id, userId: req.user._id });
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
+    // Frontend only blocks this at page-load time -- a player already sitting
+    // on the page when an admin flips this flag (or a direct API call) would
+    // otherwise sail right through, same gap the account-creation route
+    // already closes.
+    const game = await GameCredential.findOne({ gameName: account.gameName }).select('gameDisplayName isUnderUpdate').lean();
+    if (game?.isUnderUpdate) {
+      return res.status(400).json({ success: false, message: `${game.gameDisplayName} is currently under update. Please try another game.` });
+    }
+
     // Sync live balance first
     if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'].includes(account.gameName)) {
       try {
@@ -395,9 +404,9 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
         await account.save();
       } catch (e) {
         console.error(`[GameAccount] Balance sync failed before add-score for ${account.gameName}:`, e.message);
-        return res.status(400).json({ 
-          success: false, 
-          message: `Failed to synchronize game balance before adding score: ${e.message || e}. Please try again.` 
+        return res.status(400).json({
+          success: false,
+          message: `Failed to synchronize game balance before adding score: ${e.message || e}. Please try again.`
         });
       }
     }
