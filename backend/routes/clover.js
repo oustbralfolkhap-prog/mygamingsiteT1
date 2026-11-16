@@ -58,29 +58,18 @@ router.post('/checkout-session', protect, financialLimiter, async (req, res) => 
     const ticketId = `TRX-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
     const amountCents = Math.round(amount * 100);
 
-    const frontendUrl = (process.env.FRONTEND_URL || '').split(',')[0].trim();
-    // Clover rejects non-HTTPS redirect URLs outright ("must be valid and
-    // https only if defined"), which plain http://localhost:5173 in local
-    // dev always fails -- so redirectUrls is only sent once FRONTEND_URL is
-    // actually https (i.e. once deployed), and simply omitted otherwise
-    // (Clover then just has no post-payment redirect for that session,
-    // which is fine for dev/testing since the webhook is the real signal
-    // anyway). Clover substitutes these literal {PLACEHOLDER} tokens itself
-    // on redirect -- see "redirecting-customers" docs. Note: if redirect
-    // URLs are also configured on the Clover Merchant Dashboard, those take
-    // precedence over what we send here.
-    const redirectUrls = frontendUrl.startsWith('https://') ? {
-      success: `${frontendUrl}/wallet?clover_result=success&session_id={CHECKOUT_SESSION_ID}`,
-      failure: `${frontendUrl}/wallet?clover_result=failure&error_code={ERROR_CODE}`
-    } : undefined;
-
+    // No redirectUrls: the payment opens in a separate tab (see WalletView.vue),
+    // and the webhook -- not this redirect -- is what actually credits the
+    // balance and notifies the player, live in their original tab or via a
+    // persisted notification if they've already closed everything. Clover's
+    // own post-payment screen on that second tab is enough; nothing in the
+    // app reads the session id this would have carried back anyway.
     const session = await createCheckoutSession({
       amountCents,
       customer: {
         email: req.user.email,
         ...splitCustomerName(req.user)
-      },
-      redirectUrls
+      }
     });
 
     await PaymentConfirmation.create({
