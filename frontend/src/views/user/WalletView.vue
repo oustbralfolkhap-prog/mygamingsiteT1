@@ -636,7 +636,7 @@ const withdrawalRequests = ref([])
 // every other deposit method -- works even if this modal/tab is closed by
 // then, and even after a refresh, since the webhook credits the balance
 // server-side regardless of what the frontend is doing.
-const CLOVER_MIN_DEPOSIT = 5
+const CLOVER_MIN_DEPOSIT = 1 // TEMP: lowered from 5 for live testing small payments -- revert before going live for real
 const CLOVER_MAX_DEPOSIT = 2000
 const showCloverModal    = ref(false)
 const cloverMethod       = ref('card') // 'google_pay' | 'apple_pay' | 'card'

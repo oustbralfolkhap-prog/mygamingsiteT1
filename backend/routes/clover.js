@@ -11,7 +11,7 @@ const router = express.Router();
 // Sane product-level bounds on a single card deposit -- independent of
 // Clover's own platform ceiling ($999,999.99 per their docs). Easy to tune;
 // not something Clover requires, just what makes sense for this site.
-const MIN_DEPOSIT_USD = 5;
+const MIN_DEPOSIT_USD = 1; // TEMP: lowered from 5 for live testing small payments -- revert before going live for real
 const MAX_DEPOSIT_USD = 2000;
 
 // firstName/lastName are optional on User (only `name` is required), so
