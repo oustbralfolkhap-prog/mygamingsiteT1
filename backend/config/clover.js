@@ -85,34 +85,4 @@ function verifyWebhookSignature(rawBody, signatureHeader, secret) {
   }
 }
 
-// Only called on the failure path (after verifyWebhookSignature already
-// returned false) to explain WHY, for server-side logs only -- never sent
-// back in the HTTP response, since the exact reason (missing secret vs.
-// malformed header vs. mismatch) is useful for us to debug but not
-// something to hand an attacker probing the endpoint.
-function diagnoseWebhookSignatureFailure(rawBody, signatureHeader, secret) {
-  if (!secret) return 'No Clover webhook secret is configured in admin settings.';
-  if (!signatureHeader) return 'Request had no clover-signature header at all.';
-
-  const parts = Object.fromEntries(
-    signatureHeader.split(',').map(p => {
-      const [k, v] = p.split('=');
-      return [(k || '').trim(), (v || '').trim()];
-    })
-  );
-  const { t, v1 } = parts;
-  if (!t || !v1) return `Malformed clover-signature header (expected "t=...,v1=..."), got: "${signatureHeader}"`;
-
-  try {
-    const bodyStr = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody || '');
-    const expectedHex = crypto.createHmac('sha256', secret).update(`${t}.${bodyStr}`).digest('hex');
-    if (expectedHex.length !== v1.length) {
-      return `Signature length mismatch (expected ${expectedHex.length} hex chars, got ${v1.length}) -- "v1" probably isn't valid hex, or a different algorithm was used.`;
-    }
-    return 'Signature is present and well-formed but does not match the expected value -- most likely the stored webhook secret does not match what Clover actually signed with (stale/mistyped secret), or the raw body was altered in transit.';
-  } catch (e) {
-    return `Error while computing the expected signature: ${e.message}`;
-  }
-}
-
-module.exports = { createCheckoutSession, verifyWebhookSignature, diagnoseWebhookSignatureFailure, getCloverCredentials };
+module.exports = { createCheckoutSession, verifyWebhookSignature, getCloverCredentials };

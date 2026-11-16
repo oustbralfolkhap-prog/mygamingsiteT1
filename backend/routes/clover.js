@@ -5,13 +5,13 @@ const financialLimiter = require('../middleware/financialLimiter');
 const { PaymentConfirmation, ScoreTransaction, BonusSettings, Referral } = require('../models/index');
 const User = require('../models/User');
 const { notifyUser } = require('../config/notifications');
-const { createCheckoutSession, verifyWebhookSignature, diagnoseWebhookSignatureFailure, getCloverCredentials } = require('../config/clover');
+const { createCheckoutSession, verifyWebhookSignature, getCloverCredentials } = require('../config/clover');
 const router = express.Router();
 
 // Sane product-level bounds on a single card deposit -- independent of
 // Clover's own platform ceiling ($999,999.99 per their docs). Easy to tune;
 // not something Clover requires, just what makes sense for this site.
-const MIN_DEPOSIT_USD = 1; // TEMP: lowered from 5 for live testing small payments -- revert before going live for real
+const MIN_DEPOSIT_USD = 5;
 const MAX_DEPOSIT_USD = 2000;
 
 // firstName/lastName are optional on User (only `name` is required), so
@@ -128,10 +128,6 @@ router.get('/pending-session', protect, async (req, res) => {
 // cheap to rule that failure mode out entirely with a no-op 200 here, since
 // it reveals nothing sensitive either way.
 router.get('/webhook', (req, res) => {
-  console.log('[CLOVER WEBHOOK] Reachability check (GET) received', {
-    userAgent: req.headers['user-agent'],
-    ip: req.ip
-  });
   res.status(200).json({ success: true });
 });
 
@@ -153,24 +149,10 @@ router.post('/webhook', async (req, res) => {
   const { webhookSecret: secret } = await getCloverCredentials();
   const signatureHeader = req.headers['clover-signature'];
 
-  // Logged unconditionally, before the signature check, so a rejected
-  // request (including Clover's own dashboard "Test" button) still leaves
-  // a full trail -- otherwise a failure would show nothing in the logs at
-  // all beyond the one-line rejection below.
-  console.log('[CLOVER WEBHOOK] Incoming request', {
-    userAgent: req.headers['user-agent'],
-    contentType: req.headers['content-type'],
-    ip: req.ip,
-    bodyLength: req.rawBody ? req.rawBody.length : 0,
-    hasSignatureHeader: !!signatureHeader,
-    hasSecretConfigured: !!secret
-  });
-
   if (!verifyWebhookSignature(req.rawBody, signatureHeader, secret)) {
-    const reason = diagnoseWebhookSignatureFailure(req.rawBody, signatureHeader, secret);
-    console.error('[CLOVER WEBHOOK] Rejected --', reason, {
-      signatureHeader: signatureHeader || null,
-      bodyPreview: (req.rawBody ? req.rawBody.toString('utf8') : '').slice(0, 500)
+    console.error('[CLOVER WEBHOOK] Rejected -- invalid or missing signature', {
+      hasSecret: !!secret,
+      hasSignatureHeader: !!signatureHeader
     });
     return res.status(401).json({ success: false, message: 'Invalid signature' });
   }

@@ -636,7 +636,7 @@ const withdrawalRequests = ref([])
 // every other deposit method -- works even if this modal/tab is closed by
 // then, and even after a refresh, since the webhook credits the balance
 // server-side regardless of what the frontend is doing.
-const CLOVER_MIN_DEPOSIT = 1 // TEMP: lowered from 5 for live testing small payments -- revert before going live for real
+const CLOVER_MIN_DEPOSIT = 5
 const CLOVER_MAX_DEPOSIT = 2000
 const showCloverModal    = ref(false)
 const cloverMethod       = ref('card') // 'google_pay' | 'apple_pay' | 'card'
@@ -825,6 +825,13 @@ watch(() => notifications.items[0], (newest) => {
   if (!newest) return
   if (newest.type.startsWith('deposit_') || newest.type.startsWith('withdrawal_')) {
     fetchMyPayments(true)
+  }
+  // The "complete your payment in the other tab" modal has nothing left to
+  // wait for once the deposit is actually resolved -- the toast from this
+  // same notification already told the player the outcome, so leaving the
+  // modal sitting open on top of it would just be redundant.
+  if (showCloverModal.value && (newest.type === 'deposit_approved' || newest.type === 'deposit_rejected')) {
+    closeCloverModal()
   }
 })
 
