@@ -6,6 +6,7 @@ const { PaymentConfirmation, ScoreTransaction, BonusSettings, Referral } = requi
 const User = require('../models/User');
 const { notifyUser } = require('../config/notifications');
 const { createCheckoutSession, verifyWebhookSignature, getCloverCredentials } = require('../config/clover');
+const { processTierDepositBonus } = require('../config/depositBonus');
 const router = express.Router();
 
 // Sane product-level bounds on a single card deposit -- independent of
@@ -251,7 +252,19 @@ async function creditCloverDeposit(payment) {
     amount: payment.amount
   });
 
-  const depositorBefore = await User.findById(payment.userId).select('hasReceivedDepositBonus referredBy').lean();
+  const depositorBefore = await User.findById(payment.userId).select('hasReceivedDepositBonus referredBy vipTier').lean();
+
+  // Tier-system bonus + auto-upgrade runs on EVERY approved deposit (unlike
+  // the first-deposit-only block below) -- see config/depositBonus.js.
+  await processTierDepositBonus({
+    userId: payment.userId,
+    paymentAmount: payment.amount,
+    method: payment.method,
+    ticketId: payment.ticketId,
+    previousVipTier: depositorBefore.vipTier,
+    isFirstDeposit: !depositorBefore.hasReceivedDepositBonus
+  });
+
   if (!depositorBefore.hasReceivedDepositBonus) {
     const bonusSettings = await BonusSettings.getSettings();
     const roundMoney = (n) => Math.round(n * 100) / 100;

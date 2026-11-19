@@ -122,9 +122,19 @@ const routes = [
       description: 'Access your active game account credentials, track real-time wins, view VIP tier milestones, and check transaction logs.'
     } 
   },
-  { 
-    path: '/spin',      
-    name: 'Spin',          
+  {
+    path: '/tiers',
+    name: 'Tiers',
+    component: lazyLoad(() => import('@/views/user/TiersView.vue')),
+    meta: {
+      requiresAuth: true,
+      title: 'VIP Tiers & Loyalty Rewards — Uptown Slots',
+      description: 'See your lifetime deposit progress and the bonuses, redeem limits, and withdrawal perks unlocked at every VIP tier.'
+    }
+  },
+  {
+    path: '/spin',
+    name: 'Spin',
     component: lazyLoad(() => import('@/views/user/SpinView.vue')),         
     meta: { 
       title: 'Daily VIP Spin Wheel — Uptown Slots',

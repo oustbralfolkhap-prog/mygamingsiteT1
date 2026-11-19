@@ -52,9 +52,19 @@ const userSchema = new mongoose.Schema({
   referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   hasReceivedDepositBonus: { type: Boolean, default: false },
 
-  // VIP
-  vipTier: { type: String, enum: ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'black_diamond'], default: 'bronze' },
+  // VIP -- deposit-based 7-tier system (see config/tiers.js for the full
+  // matrix). `vipTier` is the same field reused in place of the old
+  // points-driven 6-tier system it fully replaces; auto-upgraded by
+  // config/depositBonus.js the moment lifetimeDepositTotal crosses a new
+  // tier's threshold, never auto-downgraded (only a manual admin edit can
+  // lower it). `vipPoints` is untouched -- it's the unrelated spin-wheel
+  // points currency, no longer used for any tier display.
+  vipTier: { type: String, enum: ['bronze', 'silver', 'platinum', 'diamond', 'crown', 'ace', 'legend'], default: 'bronze' },
   vipPoints: { type: Number, default: 0 },
+  // Running total of every approved deposit's amount, lifetime. Starts at 0
+  // for every existing account (no backfill on launch) and only grows going
+  // forward -- the sole driver of vipTier auto-upgrades.
+  lifetimeDepositTotal: { type: Number, default: 0 },
 
   // Spins
   dailySpinsTotal: { type: Number, default: 5 },

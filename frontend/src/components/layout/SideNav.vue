@@ -120,6 +120,7 @@ const navItems = [
   { to: '/',          icon: 'home',              label: 'Home'      },
   { to: '/games',     icon: 'sports_esports',    label: 'Games'     },
   { to: '/dashboard', icon: 'dashboard',         label: 'Dashboard' },
+  { to: '/tiers',     icon: 'workspace_premium', label: 'VIP Tiers' },
   { to: '/wallet',    icon: 'account_balance_wallet', label: 'Wallet' },
   { to: '/kyc',       icon: 'badge',             label: 'KYC Verification' },
   { to: '/spin',      icon: 'casino',            label: 'Spin Wheel'},

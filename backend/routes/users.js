@@ -5,7 +5,29 @@ const financialLimiter = require('../middleware/financialLimiter');
 const User = require('../models/User');
 const { ScoreTransaction, AuditLog, Notification } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
+const { TIERS } = require('../config/tiers');
 const router = express.Router();
+
+// Backs the player-facing /tiers page -- the matrix itself is static
+// (config/tiers.js), bundled here with the current user's live progress so
+// the page needs exactly one request. auth.user.vipTier/lifetimeDepositTotal
+// (from GET /auth/me and the live balance_update socket snapshot) are the
+// reactive source of truth after this initial load, not this response.
+router.get('/tiers', protect, async (req, res) => {
+  try {
+    res.json({
+      success: true,
+      data: {
+        tiers: TIERS,
+        currentTier: req.user.vipTier,
+        lifetimeDepositTotal: req.user.lifetimeDepositTotal
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
 
 // Freeplay -> Deposit conversion rule: a $10 minimum freeplay stake converts
 // at a flat 10% rate (so $10 freeplay becomes $1 real/withdrawable deposit

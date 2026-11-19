@@ -14,6 +14,7 @@ const { uploadImage } = require('../config/cloudinary');
 const financialLimiter = require('../middleware/financialLimiter');
 const { notifyUser } = require('../config/notifications');
 const { getIO } = require('../config/socket');
+const { getTierConfig } = require('../config/tiers');
 const router = express.Router();
 
 // ─── Player Withdrawal Operations ───
@@ -77,6 +78,16 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
       ? await uploadImage(receiverQrUrl, 'withdrawals', true)
       : (receiverQrUrl || '');
 
+    // Tier's withdrawal fee is deducted from the PAYOUT, not the player's
+    // wallet -- depositBalance above is still debited the full
+    // requestedAmount (unchanged), feeAmount is platform revenue kept back,
+    // payoutAmount is what should actually be sent. Snapshotted now rather
+    // than recomputed at approval time so a later tier-matrix change never
+    // retroactively alters an already-submitted request's numbers.
+    const tierConfig = getTierConfig(user.vipTier);
+    const feeAmount = Number((requestedAmount * tierConfig.withdrawalFeePercent / 100).toFixed(2));
+    const payoutAmount = Number((requestedAmount - feeAmount).toFixed(2));
+
     const request = await WithdrawalRequest.create({
       userId: req.user._id,
       ticketId,
@@ -85,6 +96,10 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
       receiverTag,
       receiverName,
       receiverQrUrl: uploadedQrUrl,
+      vipTierAtRequest: user.vipTier,
+      withdrawalFeePercent: tierConfig.withdrawalFeePercent,
+      feeAmount,
+      payoutAmount,
       status: 'pending'
     });
 
@@ -366,12 +381,18 @@ router.patch('/admin/requests/:id', async (req, res) => {
       request.proofUrl = uploadedProofUrl;
       await request.save();
 
+      // payoutAmount is only populated for requests created after the tier
+      // fee feature shipped -- any request still pending from before that
+      // falls back to the simple message rather than showing a bogus $0 fee.
+      const hasFeeBreakdown = request.payoutAmount > 0;
       await notifyUser(request.userId, {
         type: 'withdrawal_approved',
         tone: 'success',
         title: 'Withdrawal Approved',
-        message: `Your withdrawal of $${request.amount.toFixed(2)} has been approved and sent.`,
-        amount: request.amount
+        message: hasFeeBreakdown
+          ? `Your withdrawal request of $${request.amount.toFixed(2)} has been approved. $${request.payoutAmount.toFixed(2)} (after a ${request.withdrawalFeePercent}% tier fee) has been sent.`
+          : `Your withdrawal of $${request.amount.toFixed(2)} has been approved and sent.`,
+        amount: hasFeeBreakdown ? request.payoutAmount : request.amount
       });
     } else if (status === 'rejected') {
       // Refund the locked amount back to the player's cash balance atomically

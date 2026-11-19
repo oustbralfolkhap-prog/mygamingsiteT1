@@ -1,0 +1,54 @@
+<template>
+  <AppLayout>
+    <div class="mb-xl">
+      <h2 class="font-display font-bold text-5xl text-on-surface">VIP Tiers</h2>
+      <p class="text-on-surface-variant text-lg mt-1">Deposit more, unlock better bonuses, higher redeem limits, and lower withdrawal fees.</p>
+    </div>
+
+    <div v-if="!loaded" class="glass rounded-xl p-xl text-center text-on-surface-variant">
+      Loading your VIP status...
+    </div>
+
+    <div v-else class="space-y-xl">
+      <CurrentStatusCard :current-tier="currentTierConfig" :progress="progress" />
+
+      <div>
+        <div class="flex flex-wrap items-center justify-between gap-sm mb-md">
+          <div>
+            <h3 class="font-display font-bold text-2xl text-on-surface">Tiers</h3>
+            <p class="text-on-surface-variant text-sm">Select and flip any card below to view full deposit method multipliers and limits.</p>
+          </div>
+          <span class="px-3 py-1.5 rounded-full text-xs font-bold bg-surface-container-highest border border-outline-variant text-on-surface-variant">
+            Click any card to flip & view full details
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-lg">
+          <TierCard v-for="tier in tiers" :key="tier.key" :tier="tier" :is-active="tier.key === auth.user?.vipTier" />
+        </div>
+      </div>
+    </div>
+  </AppLayout>
+</template>
+
+<script setup>
+import { computed, onMounted } from 'vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import CurrentStatusCard from '@/components/tiers/CurrentStatusCard.vue'
+import TierCard from '@/components/tiers/TierCard.vue'
+import { useAuthStore } from '@/store/auth'
+import { useTiers } from '@/composables/useTiers'
+
+const auth = useAuthStore()
+const { tiers, loaded, ensureTiersLoaded, computeTierProgress } = useTiers()
+
+onMounted(() => {
+  ensureTiersLoaded()
+})
+
+const currentTierConfig = computed(() => {
+  return tiers.value.find(t => t.key === auth.user?.vipTier) || tiers.value[0] || {}
+})
+
+const progress = computed(() => computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeDepositTotal || 0))
+</script>

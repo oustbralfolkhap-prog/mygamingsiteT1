@@ -175,6 +175,10 @@
           <p class="text-sm text-on-surface-variant mt-md">Loyalty Status Account</p>
           <div class="w-full bg-[#1b152a] p-md rounded-lg border border-outline-variant/30 text-left mt-lg text-xs space-y-sm">
             <div class="flex justify-between">
+              <span class="text-on-surface-variant">Lifetime Deposits:</span>
+              <span class="font-bold text-primary">${{ (auth.user?.lifetimeDepositTotal || 0).toFixed(2) }}</span>
+            </div>
+            <div class="flex justify-between">
               <span class="text-on-surface-variant">Email Provider:</span>
               <span class="font-bold text-on-surface capitalize">{{ auth.user?.authProvider }}</span>
             </div>
@@ -187,6 +191,7 @@
               <span class="font-bold text-primary capitalize">{{ auth.user?.status }}</span>
             </div>
           </div>
+          <router-link to="/tiers" class="text-primary text-xs font-bold uppercase hover:underline mt-md inline-block">View VIP Tiers &rarr;</router-link>
         </section>
 
         <!-- Card 2: Security Information -->

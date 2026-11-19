@@ -100,6 +100,10 @@ const paymentConfirmationSchema = new mongoose.Schema({
   // generic "Clover Deposit" for all three.
   method: { type: String, enum: ['chime', 'paypal', 'usdt_erc20', 'usdt_trc20', 'bitcoin', 'mastercard', 'visa', 'bank_transfer', 'clover', 'card', 'google_pay', 'apple_pay'], required: true },
   senderTag: { type: String },
+  // Optional, player-supplied -- e.g. the external app's own transaction ID,
+  // so admin reviewing the proof screenshot has something to cross-reference
+  // without having to zoom into the image. Never required.
+  referenceNote: { type: String },
   receivingAccountId: { type: mongoose.Schema.Types.ObjectId, ref: 'ReceivingAccount' },
   proofUrl: { type: String },
   status: { type: String, enum: ['pending', 'approved', 'rejected', 'under_review'], default: 'pending' },
@@ -160,11 +164,20 @@ const payoutMethodSchema = new mongoose.Schema({
 const withdrawalRequestSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   ticketId: { type: String, unique: true, required: true },
-  amount: { type: Number, required: true },
+  amount: { type: Number, required: true }, // full amount debited from depositBalance -- unchanged by the tier fee below
   method: { type: String, enum: ['chime', 'paypal'], required: true },
   receiverTag: { type: String, required: true },
   receiverName: { type: String, required: true },
   receiverQrUrl: { type: String }, // Optional Base64
+  // Tier-driven withdrawal fee, snapshotted at request time (see
+  // config/tiers.js) so a later change to the tier matrix never retroactively
+  // alters a historical request's numbers. The player's depositBalance is
+  // still debited the full `amount` above; feeAmount is platform revenue kept
+  // from the payout, payoutAmount is what should actually be sent.
+  vipTierAtRequest: { type: String },
+  withdrawalFeePercent: { type: Number, default: 0 },
+  feeAmount: { type: Number, default: 0 },
+  payoutAmount: { type: Number, default: 0 },
   status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
   proofUrl: { type: String }, // Admin payment proof Base64 uploader
   adminNotes: { type: String },

@@ -6,6 +6,7 @@ const User = require('../models/User');
 const GameOrchestrator = require('../config/gameOrchestrator');
 const financialLimiter = require('../middleware/financialLimiter');
 const { decrypt } = require('../config/encryption');
+const { getTierConfig } = require('../config/tiers');
 const router = express.Router();
 
 // GameAccount.password is encrypted at rest (see models/GameAccount.js) — this
@@ -520,13 +521,14 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
     }
 
     // Check withdrawal / redeem rules based on activeWalletSource
+    const tierConfig = getTierConfig(req.user.vipTier);
     const walletSource = account.activeWalletSource;
     if (walletSource === 'deposit') {
-      const requiredTarget = 3 * account.lastChargedAmount;
+      const requiredTarget = tierConfig.maxRedeemMultiplier * account.lastChargedAmount;
       if (account.balance < requiredTarget) {
         return res.status(400).json({
           success: false,
-          message: `Withdrawal locked. For deposits, your game score must be at least 3x the charged amount ($${requiredTarget.toFixed(2)}). Your current score is $${account.balance.toFixed(2)}.`
+          message: `Withdrawal locked. For deposits, your game score must be at least ${tierConfig.maxRedeemMultiplier}x the charged amount ($${requiredTarget.toFixed(2)}) at your ${tierConfig.label} tier. Your current score is $${account.balance.toFixed(2)}.`
         });
       }
     } else if (walletSource === 'freeplay') {
@@ -555,7 +557,9 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
     // If freeplay: only 10% is redeemable (credited to depositBalance as real cash)
     let creditAmount = amount;
     if (walletSource === 'freeplay') {
-      creditAmount = Number((amount * 0.10).toFixed(2));
+      // Tier's Max Redeem Cap applies to real-dollar cashout from bonus
+      // (freeplay) gameplay specifically -- not to deposit-sourced redeems.
+      creditAmount = Math.min(Number((amount * 0.10).toFixed(2)), tierConfig.maxRedeemCap);
     }
 
     // Call game external API redeem

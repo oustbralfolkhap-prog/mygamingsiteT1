@@ -106,12 +106,20 @@
                 <!-- Payout Target details -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
                   <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
-                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Payout Amount</p>
+                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Requested Amount</p>
                     <p class="font-bold text-sm text-error truncate">${{ selectedRequest.amount }}</p>
                   </div>
                   <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
                     <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Payout Method</p>
                     <p class="font-bold text-sm text-on-surface capitalize truncate">{{ selectedRequest.method }}</p>
+                  </div>
+                  <div v-if="selectedRequest.payoutAmount" class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
+                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Tier Fee</p>
+                    <p class="font-bold text-sm text-on-surface truncate">{{ selectedRequest.withdrawalFeePercent }}% (${{ selectedRequest.feeAmount }})</p>
+                  </div>
+                  <div v-if="selectedRequest.payoutAmount" class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
+                    <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Net Payout To Send</p>
+                    <p class="font-bold text-sm text-primary truncate">${{ selectedRequest.payoutAmount }}</p>
                   </div>
                   <div class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 sm:col-span-2 min-w-0">
                     <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Receiver Tag / Address</p>
@@ -508,7 +516,12 @@ function mapWithdrawal(w) {
     receiverName: w.receiverName,
     receiverQrUrl: w.receiverQrUrl,
     adminNotes: w.adminNotes,
-    proofUrl: w.proofUrl
+    proofUrl: w.proofUrl,
+    // Only populated for requests created after the tier fee feature shipped
+    // -- payoutAmount being falsy (0/undefined) hides the fee tiles above.
+    withdrawalFeePercent: w.withdrawalFeePercent,
+    feeAmount: w.feeAmount ? w.feeAmount.toLocaleString('en-US', { minimumFractionDigits: 2 }) : w.feeAmount,
+    payoutAmount: w.payoutAmount ? w.payoutAmount.toLocaleString('en-US', { minimumFractionDigits: 2 }) : w.payoutAmount
   }
 }
 

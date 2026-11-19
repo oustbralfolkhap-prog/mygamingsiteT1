@@ -392,15 +392,21 @@
                 <select v-model="editProfileForm.vipTier" class="input-field-dark bg-[#110e07]">
                   <option value="bronze">Bronze</option>
                   <option value="silver">Silver</option>
-                  <option value="gold">Gold</option>
                   <option value="platinum">Platinum</option>
                   <option value="diamond">Diamond</option>
-                  <option value="black_diamond">Black Diamond</option>
+                  <option value="crown">Crown</option>
+                  <option value="ace">Ace</option>
+                  <option value="legend">Legend</option>
                 </select>
               </div>
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">VIP Points</label>
                 <input v-model.number="editProfileForm.vipPoints" type="number" class="input-field-dark" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Lifetime Deposit Total ($)</label>
+                <input v-model.number="editProfileForm.lifetimeDepositTotal" type="number" step="0.01" class="input-field-dark font-mono" />
+                <p class="text-[10px] text-on-surface-variant leading-relaxed">Drives auto tier-upgrade on future deposits -- edit this too if manually downgrading VIP Tier above, or their next deposit may silently re-upgrade them.</p>
               </div>
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Deposit Cash Balance ($)</label>
@@ -670,6 +676,7 @@ const editProfileForm = ref({
   gender: '',
   vipTier: 'bronze',
   vipPoints: 0,
+  lifetimeDepositTotal: 0,
   depositBalance: 0,
   freeplayBalance: 0,
   status: 'active',
@@ -828,6 +835,7 @@ async function fetchPlayerDossier() {
         gender: dossier.value.player.gender || '',
         vipTier: dossier.value.player.vipTier || 'bronze',
         vipPoints: dossier.value.player.vipPoints || 0,
+        lifetimeDepositTotal: dossier.value.player.lifetimeDepositTotal || 0,
         depositBalance: dossier.value.player.depositBalance || 0,
         freeplayBalance: dossier.value.player.freeplayBalance || 0,
         status: dossier.value.player.status || 'active',

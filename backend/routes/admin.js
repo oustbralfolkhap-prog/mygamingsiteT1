@@ -8,6 +8,8 @@ const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
 const { decrypt } = require('../config/encryption');
 const { notifyUser, pushBalanceUpdate } = require('../config/notifications');
+const { processTierDepositBonus } = require('../config/depositBonus');
+const { TIER_ORDER } = require('../config/tiers');
 const router = express.Router();
 
 // Every admin route requires auth; which specific routes a given staff
@@ -729,7 +731,21 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
       // Both are keyed off this being the depositor's very first approved
       // deposit -- read before either flag below is touched by this same
       // request, so the check can't be skewed by what we're about to do.
-      const depositorBefore = await User.findById(payment.userId._id).select('hasReceivedDepositBonus referredBy').lean();
+      const depositorBefore = await User.findById(payment.userId._id).select('hasReceivedDepositBonus referredBy vipTier').lean();
+
+      // Tier-system bonus + auto-upgrade runs on EVERY approved deposit
+      // (unlike the first-deposit-only block below) -- see config/depositBonus.js
+      // for why this is a shared helper rather than inline logic here.
+      await processTierDepositBonus({
+        userId: payment.userId._id,
+        paymentAmount: payment.amount,
+        method: payment.method,
+        ticketId: payment.ticketId,
+        previousVipTier: depositorBefore.vipTier,
+        isFirstDeposit: !depositorBefore.hasReceivedDepositBonus,
+        processedBy: req.user._id
+      });
+
       if (!depositorBefore.hasReceivedDepositBonus) {
         const bonusSettings = await BonusSettings.getSettings();
         const roundMoney = (n) => Math.round(n * 100) / 100;
@@ -1226,11 +1242,9 @@ router.get('/players/:id', requirePermission('players'), async (req, res) => {
 });
 
 // 3. Update player details & wallet balances (NO email, NO avatar editing)
-const VIP_TIER_ORDER = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'black_diamond'];
-
 router.patch('/players/:id', requirePermission('players'), async (req, res) => {
   try {
-    const { name, firstName, lastName, age, gender, vipTier, vipPoints, depositBalance, freeplayBalance, status, password } = req.body;
+    const { name, firstName, lastName, age, gender, vipTier, vipPoints, lifetimeDepositTotal, depositBalance, freeplayBalance, status, password } = req.body;
     const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } });
 
     if (!player) {
@@ -1252,9 +1266,18 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
       player.age = parsedAge;
     }
 
-    if (gender !== undefined) player.gender = gender;
+    // An empty string means "no selection" on the admin form's blank default
+    // option -- the schema's enum only accepts the three real values, so
+    // assigning '' here would fail validation on save() for any player who's
+    // never set a gender (breaking every other field update too, not just
+    // this one).
+    if (gender !== undefined && gender !== '') player.gender = gender;
     if (vipTier !== undefined) player.vipTier = vipTier;
     if (vipPoints !== undefined) player.vipPoints = Number(vipPoints);
+    // Lets admin make a manual tier downgrade durable -- otherwise the
+    // player's next approved deposit would auto-recompute vipTier from
+    // lifetimeDepositTotal and could silently re-raise it right back up.
+    if (lifetimeDepositTotal !== undefined) player.lifetimeDepositTotal = Number(lifetimeDepositTotal);
     if (depositBalance !== undefined) player.depositBalance = Number(depositBalance);
     if (freeplayBalance !== undefined) player.freeplayBalance = Number(freeplayBalance);
     if (status !== undefined) player.status = status;
@@ -1271,7 +1294,7 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
     // VIP tier change notification -- direction (upgrade/downgrade) decided
     // by position in the tier ladder, not just "it changed".
     if (vipTier !== undefined && vipTier !== previousVipTier) {
-      const isUpgrade = VIP_TIER_ORDER.indexOf(vipTier) > VIP_TIER_ORDER.indexOf(previousVipTier);
+      const isUpgrade = TIER_ORDER.indexOf(vipTier) > TIER_ORDER.indexOf(previousVipTier);
       const tierLabel = vipTier.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
       await notifyUser(player._id, {
         type: isUpgrade ? 'vip_tier_upgraded' : 'vip_tier_downgraded',

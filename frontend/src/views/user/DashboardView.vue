@@ -106,7 +106,7 @@
         <!-- Recent Activity -->
         <div class="glass rounded-xl p-lg flex flex-col h-full">
           <h3 class="font-display font-semibold text-2xl mb-lg">Recent Activity</h3>
-          <div class="space-y-md flex-grow overflow-y-auto pr-sm max-h-[400px]">
+          <div class="space-y-md flex-grow overflow-y-auto pr-sm">
             <div v-if="transactions.length === 0" class="text-center text-on-surface-variant text-sm py-lg">
               No recent activity
             </div>
@@ -141,6 +141,7 @@ import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
 import api from '@/composables/useApi'
+import { useTiers } from '@/composables/useTiers'
 
 const auth         = useAuthStore()
 const ui           = useUiStore()
@@ -202,32 +203,17 @@ function getGameLogo(gameName) {
   return ''
 }
 
+const { ensureTiersLoaded, computeTierProgress } = useTiers()
+ensureTiersLoaded()
+
 const vipProgress = computed(() => {
-  const points = auth.user?.vipPoints || 0
-  const tier = auth.user?.vipTier || 'bronze'
-  
-  const tiers = {
-    bronze: { limit: 1000, next: 'silver' },
-    silver: { limit: 5000, next: 'gold' },
-    gold: { limit: 15000, next: 'platinum' },
-    platinum: { limit: 50000, next: 'diamond' },
-    diamond: { limit: 150000, next: 'black_diamond' },
-    black_diamond: { limit: Infinity, next: null }
+  const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeDepositTotal || 0)
+  if (progress.isMaxTier) {
+    return { pointsLabel: 'Maximum VIP Tier Reached', percent: 100 }
   }
-  
-  const currentTier = tiers[tier] || tiers.bronze
-  if (currentTier.limit === Infinity) {
-    return {
-      pointsLabel: 'Maximum VIP Level Reached',
-      percent: 100
-    }
-  }
-  
-  const remaining = currentTier.limit - points
-  const percent = Math.min(100, Math.max(0, (points / currentTier.limit) * 100))
   return {
-    pointsLabel: `${remaining.toLocaleString()} points to next tier`,
-    percent
+    pointsLabel: `$${progress.amountNeeded.toFixed(2)} deposit to ${progress.nextTier.label}`,
+    percent: progress.percent
   }
 })
 </script>
