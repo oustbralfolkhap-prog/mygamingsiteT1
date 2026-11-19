@@ -21,9 +21,14 @@ router.get('/receiving-accounts', protect, async (req, res) => {
 // Submit a new deposit confirmation (card, crypto, or P2P Chime/PayPal with proof)
 router.post('/submit', protect, financialLimiter, async (req, res) => {
   try {
-    const { amount, method, proofUrl, senderTag, receivingAccountId } = req.body;
+    const { amount, method, proofUrl, senderTag, receivingAccountId, referenceNote } = req.body;
+
+    if (!Number.isFinite(Number(amount)) || Number(amount) < 5) {
+      return res.status(400).json({ success: false, message: 'Minimum deposit amount is $5.' });
+    }
+
     const ticketId = `TRX-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
-    
+
     const uploadedProofUrl = proofUrl && proofUrl.startsWith('data:image')
       ? await uploadImage(proofUrl, 'deposits', true)
       : (proofUrl || '');
@@ -35,6 +40,7 @@ router.post('/submit', protect, financialLimiter, async (req, res) => {
       method,
       proofUrl: uploadedProofUrl,
       senderTag: senderTag || '',
+      referenceNote: referenceNote || '',
       receivingAccountId: receivingAccountId || null,
       priority: Number(amount) >= 1000 ? 'urgent' : 'standard',
       kycVerified: true

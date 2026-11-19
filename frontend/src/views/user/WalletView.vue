@@ -21,137 +21,311 @@
 
         <!-- Convert to Deposit -->
         <div class="mt-md pt-md border-t border-outline-variant/20">
-          <button v-if="!showConvertForm" @click="openConvertForm"
-            :disabled="(auth.user?.freeplayBalance || 0) < 10"
+          <button @click="submitConvert" :disabled="(auth.user?.freeplayBalance || 0) < 10 || convertingFreeplay"
             class="w-full btn-secondary text-xs py-sm rounded-xl font-bold uppercase tracking-wider flex items-center justify-center gap-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
-            <span class="material-symbols-outlined text-sm">currency_exchange</span>
-            Convert to Deposit
+            <LoadingSpinner v-if="convertingFreeplay" size="sm" color="#ffffff" />
+            <span v-else class="material-symbols-outlined text-sm">currency_exchange</span>
+            <span>{{ convertingFreeplay ? 'Converting...' : 'Convert to Deposit' }}</span>
           </button>
-          <p v-if="!showConvertForm && (auth.user?.freeplayBalance || 0) < 10" class="text-[10px] text-on-surface-variant mt-1.5 text-center">
+          <p v-if="(auth.user?.freeplayBalance || 0) < 10" class="text-[10px] text-on-surface-variant mt-1.5 text-center">
             Minimum $10 freeplay balance required to convert.
           </p>
-
-          <div v-else class="space-y-sm animate-fade-in">
-            <label class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant block">Amount to Convert (min $10)</label>
-            <div class="relative">
-              <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold text-sm">$</span>
-              <input v-model="convertAmount" type="number" min="10" :max="auth.user?.freeplayBalance"
-                class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl py-sm pl-8 pr-3 text-sm text-on-surface focus:border-secondary outline-none font-bold" />
-            </div>
-            <p class="text-[10px] text-on-surface-variant">
-              You'll receive <span class="text-secondary font-bold">${{ fmtMoney(convertPreview) }}</span> deposit balance (10% rate).
-            </p>
-            <p v-if="convertError" class="text-[10px] text-error font-semibold">{{ convertError }}</p>
-            <div class="flex gap-xs">
-              <button @click="submitConvert" :disabled="convertingFreeplay"
-                class="flex-1 btn-primary text-xs py-sm rounded-xl font-bold uppercase tracking-wider flex items-center justify-center gap-xs cursor-pointer disabled:opacity-50">
-                <LoadingSpinner v-if="convertingFreeplay" size="sm" color="#ffffff" />
-                <span>{{ convertingFreeplay ? 'Converting...' : 'Confirm' }}</span>
-              </button>
-              <button @click="closeConvertForm" :disabled="convertingFreeplay"
-                class="px-md btn-secondary text-xs py-sm rounded-xl font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50">
-                Cancel
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-xl">
       <!-- Deposit / Withdrawal Methods Panel -->
-      <div class="lg:col-span-7 glass rounded-2xl p-lg">
+      <div class="lg:col-span-7 glass rounded-2xl p-sm sm:p-lg flex flex-col h-full">
         <!-- Tabs Header -->
-        <div class="flex gap-lg border-b border-outline-variant/30 pb-md mb-lg">
+        <div class="flex gap-sm sm:gap-lg border-b border-outline-variant/30 pb-md mb-lg">
           <button @click="activeTab = 'deposit'"
             :class="activeTab === 'deposit' ? 'text-primary border-b-2 border-primary' : 'text-on-surface-variant hover:text-white'"
-            class="pb-sm font-display font-bold text-xl uppercase flex items-center gap-xs cursor-pointer transition-all">
-            <span class="material-symbols-outlined text-base">add_circle</span>
+            class="pb-sm font-display font-bold text-base sm:text-xl uppercase flex items-center gap-xs cursor-pointer transition-all">
+            <span class="material-symbols-outlined text-sm sm:text-base">add_circle</span>
             Deposit
           </button>
           <button @click="activeTab = 'withdraw'"
             :class="activeTab === 'withdraw' ? 'text-secondary border-b-2 border-secondary' : 'text-on-surface-variant hover:text-white'"
-            class="pb-sm font-display font-bold text-xl uppercase flex items-center gap-xs cursor-pointer transition-all">
-            <span class="material-symbols-outlined text-base">arrow_circle_down</span>
+            class="pb-sm font-display font-bold text-base sm:text-xl uppercase flex items-center gap-xs cursor-pointer transition-all">
+            <span class="material-symbols-outlined text-sm sm:text-base">arrow_circle_down</span>
             Withdrawal
           </button>
         </div>
 
         <!-- Tab 1: DEPOSIT FUNDS -->
-        <div v-if="activeTab === 'deposit'" class="space-y-lg animate-fade-in">
-          <!-- Deposit Methods Grid -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-lg mb-md">
-            <!-- Chime Card -->
-            <div @click="openDepositModal('chime')"
-              class="glass border border-primary/20 hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-[#112419] border border-green-500/20 flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300 p-3">
-                <img :src="chimeLogoUrl" alt="Chime Logo" class="w-full h-full object-contain" />
+        <div v-if="activeTab === 'deposit'" class="space-y-lg animate-fade-in flex-grow flex flex-col min-h-0">
+          <Transition name="expand-method" mode="out-in">
+            <!-- Deposit Methods List -->
+            <div v-if="!expandedDepositMethod" key="list" class="space-y-sm mb-md">
+              <div v-for="method in DEPOSIT_METHODS" :key="method.key" @click="method.action"
+                class="glass border border-outline-variant/30 hover:border-primary/50 rounded-2xl p-sm sm:p-md flex items-center gap-sm sm:gap-md cursor-pointer transition-all duration-300 hover:shadow-gold-sm active:scale-99">
+                <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center flex-shrink-0 p-2 sm:p-2.5" :class="method.iconBg">
+                  <template v-if="method.dualIcons">
+                    <img :src="method.dualIcons[0]" alt="Visa" class="w-1/2 h-1/2 object-contain" />
+                    <img :src="method.dualIcons[1]" alt="Mastercard" class="w-1/2 h-1/2 object-contain" />
+                  </template>
+                  <img v-else :src="method.icon" :alt="method.name" class="w-full h-full object-contain" />
+                </div>
+                <div class="flex-grow min-w-0">
+                  <h4 class="font-display font-bold text-sm sm:text-lg text-on-surface truncate">{{ method.name }}</h4>
+                  <p class="text-[10px] sm:text-xs text-on-surface-variant flex items-center gap-1 mt-0.5 truncate">
+                    <span class="material-symbols-outlined text-[10px] sm:text-xs flex-shrink-0">bolt</span>
+                    <span class="truncate">Instant Credit</span>
+                  </p>
+                </div>
+                <div class="flex items-center gap-xs sm:gap-sm flex-shrink-0">
+                  <span v-if="bonusPercentFor(method.key) > 0" class="px-1.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-[10px] sm:text-xs font-bold bg-primary/15 text-primary border border-primary/30 flex items-center gap-1 whitespace-nowrap">
+                    <span class="material-symbols-outlined text-xs hidden sm:inline">stars</span>
+                    <span>+{{ bonusPercentFor(method.key) }}%<span class="hidden sm:inline"> BONUS</span></span>
+                  </span>
+                  <span class="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center flex-shrink-0">
+                    <span class="material-symbols-outlined text-sm sm:text-base text-on-surface-variant">arrow_forward</span>
+                  </span>
+                </div>
               </div>
-              <h4 class="font-display font-bold text-lg text-on-surface">Deposit via Chime</h4>
-              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant manual credit using secure Chime tags and QR transfers.</p>
-              <span class="mt-md text-xs font-bold text-primary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
-                SELECT METHOD
-                <span class="material-symbols-outlined text-xs">arrow_forward</span>
-              </span>
             </div>
 
-            <!-- PayPal Card -->
-            <div @click="openDepositModal('paypal')"
-              class="glass border border-secondary/20 hover:border-secondary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-purple group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-[#0a152e] border border-blue-500/20 flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300 p-3">
-                <img :src="paypalLogoUrl" alt="PayPal Logo" class="w-full h-full object-contain" />
+            <!-- Expanded deposit panel (all 5 methods) -- replaces the list in
+                 place, instead of a popup, while a method is selected. -->
+            <div v-else key="expanded" class="space-y-lg flex-grow flex flex-col min-h-0">
+              <div class="flex items-center gap-sm">
+                <button @click="goBackDepositStep" class="w-9 h-9 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center flex-shrink-0 cursor-pointer hover:border-primary/50 transition-colors">
+                  <span class="material-symbols-outlined text-base text-on-surface-variant">arrow_back</span>
+                </button>
+                <template v-if="isCloverMethod">
+                  <span class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 p-1"
+                    :class="cloverMethod === 'apple_pay' ? 'bg-black' : cloverMethod === 'google_pay' ? 'bg-[#0a0e14]' : 'bg-white'">
+                    <img :src="cloverMethodLogoUrl" :alt="cloverMethodLabel" class="w-full h-full object-contain" />
+                  </span>
+                  <h3 class="font-display font-semibold text-xl text-on-surface">{{ cloverMethodLabel }}</h3>
+                </template>
+                <template v-else>
+                  <img :src="depositMethod === 'chime' ? chimeLogoUrl : paypalLogoUrl" :alt="depositMethod" class="w-6 h-6 object-contain shrink-0" />
+                  <h3 class="font-display font-semibold text-xl text-on-surface capitalize">Deposit via {{ depositMethod }}</h3>
+                </template>
               </div>
-              <h4 class="font-display font-bold text-lg text-on-surface">Deposit via PayPal</h4>
-              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Fast manual credit via PayPal tags and secure link transfers.</p>
-              <span class="mt-md text-xs font-bold text-secondary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
-                SELECT METHOD
-                <span class="material-symbols-outlined text-xs">arrow_forward</span>
-              </span>
-            </div>
 
-            <!-- Google Pay Card -->
-            <div @click="openCloverDeposit('google_pay')"
-              class="glass border border-outline-variant hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-[#0a0e14] border border-outline-variant flex items-center justify-center mb-md p-4 group-hover:scale-110 transition-transform duration-300">
-                <img :src="googlePayLogoUrl" alt="Google Pay" class="w-full h-full object-contain" />
-              </div>
-              <h4 class="font-display font-bold text-lg text-on-surface">Google Pay</h4>
-              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant card deposit via Google Pay, powered by Clover.</p>
-              <span class="mt-md text-xs font-bold text-primary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
-                SELECT METHOD
-                <span class="material-symbols-outlined text-xs">arrow_forward</span>
-              </span>
-            </div>
+              <!-- ===== Google Pay / Apple Pay / Card (Clover) ===== -->
+              <template v-if="isCloverMethod">
+                <!-- STEP 1: Amount selection -->
+                <template v-if="cloverStep === 'amount'">
+                  <div class="space-y-sm">
+                    <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Select Amount</label>
+                    <div class="grid grid-cols-4 gap-sm">
+                      <button v-for="amt in CLOVER_QUICK_AMOUNTS" :key="amt" @click="cloverAmount = String(amt)"
+                        class="py-md rounded-xl text-sm font-bold border transition-all cursor-pointer"
+                        :class="Number(cloverAmount) === amt ? 'border-primary text-primary bg-primary/10' : 'border-outline-variant text-on-surface-variant bg-[#0F0A1A] hover:border-primary/30'">
+                        ${{ amt }}
+                      </button>
+                    </div>
+                    <div class="relative">
+                      <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
+                      <input v-model="cloverAmount" type="number" placeholder="0.00"
+                        class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-primary outline-none font-bold" />
+                    </div>
+                    <p class="text-[10px] text-on-surface-variant">Min ${{ CLOVER_MIN_DEPOSIT }} &middot; Max ${{ CLOVER_MAX_DEPOSIT }}</p>
+                  </div>
 
-            <!-- Apple Pay Card -->
-            <div @click="openCloverDeposit('apple_pay')"
-              class="glass border border-outline-variant hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-black border border-outline-variant flex items-center justify-center mb-md p-4 group-hover:scale-110 transition-transform duration-300">
-                <img :src="applePayLogoUrl" alt="Apple Pay" class="w-full h-full object-contain" />
-              </div>
-              <h4 class="font-display font-bold text-lg text-on-surface">Apple Pay</h4>
-              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant card deposit via Apple Pay, powered by Clover.</p>
-              <span class="mt-md text-xs font-bold text-primary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
-                SELECT METHOD
-                <span class="material-symbols-outlined text-xs">arrow_forward</span>
-              </span>
-            </div>
+                  <div class="bg-surface-container-low rounded-xl border border-outline-variant/30 p-md space-y-xs text-sm">
+                    <div class="flex justify-between">
+                      <span class="text-on-surface-variant">Actual Deposit:</span>
+                      <span class="font-bold text-on-surface">${{ cloverAmountValid ? Number(cloverAmount).toFixed(2) : '0.00' }}</span>
+                    </div>
+                    <div v-if="cloverAmountValid && bonusPercentFor(expandedDepositMethod) > 0" class="flex justify-between">
+                      <span class="text-primary">Match Bonus (+{{ bonusPercentFor(expandedDepositMethod) }}%):</span>
+                      <span class="font-bold text-primary">+${{ (Number(cloverAmount) * bonusPercentFor(expandedDepositMethod) / 100).toFixed(2) }}</span>
+                    </div>
+                    <div class="border-t border-outline-variant/30 pt-xs flex justify-between">
+                      <span class="font-bold text-on-surface">Total:</span>
+                      <span class="font-display font-extrabold text-lg text-primary">${{ cloverAmountValid ? (Number(cloverAmount) * (1 + bonusPercentFor(expandedDepositMethod) / 100)).toFixed(2) : '0.00' }}</span>
+                    </div>
+                  </div>
 
-            <!-- Card Card -->
-            <div @click="openCloverDeposit('card')"
-              class="glass border border-outline-variant hover:border-primary/50 rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-gold group active:scale-98">
-              <div class="w-16 h-16 rounded-full bg-white border border-outline-variant flex items-center justify-center gap-1 mb-md p-2.5 group-hover:scale-110 transition-transform duration-300">
-                <img :src="visaLogoUrl" alt="Visa" class="w-1/2 h-1/2 object-contain" />
-                <img :src="mastercardLogoUrl" alt="Mastercard" class="w-1/2 h-1/2 object-contain" />
+                  <p v-if="cloverError" class="text-[11px] text-error font-semibold">{{ cloverError }}</p>
+                  <button @click="submitCloverDeposit" :disabled="cloverSubmitting || !cloverAmountValid"
+                    class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50 !mt-auto">
+                    <LoadingSpinner v-if="cloverSubmitting" size="sm" color="#ffffff" />
+                    <span>{{ cloverSubmitting ? 'Starting Payment...' : 'Pay' }}</span>
+                    <span v-if="!cloverSubmitting" class="material-symbols-outlined text-lg">arrow_forward</span>
+                  </button>
+                  <p class="text-center text-[10px] text-on-surface-variant flex items-center justify-center gap-xs">
+                    <span class="material-symbols-outlined text-xs">lock</span> 256-Bit SSL Encrypted Gateway Direct Access
+                  </p>
+                </template>
+
+                <!-- STEP 2: Payment opened in a new tab -->
+                <div v-else class="p-xl text-center space-y-md">
+                  <template v-if="cloverManualHref">
+                    <span class="material-symbols-outlined text-secondary text-5xl">open_in_new</span>
+                    <p class="font-bold text-on-surface">Your browser blocked the new tab</p>
+                    <p class="text-xs text-on-surface-variant leading-relaxed">Tap below to open your payment page manually.</p>
+                    <a :href="cloverManualHref" target="_blank" rel="noopener"
+                      class="btn-primary inline-flex px-lg py-sm rounded-xl text-xs font-bold uppercase tracking-wider">
+                      Open Payment Page
+                    </a>
+                  </template>
+                  <template v-else>
+                    <span class="material-symbols-outlined text-primary text-5xl">task_alt</span>
+                    <p class="font-bold text-on-surface">Payment page opened in a new tab</p>
+                    <p class="text-xs text-on-surface-variant leading-relaxed">
+                      Complete your ${{ cloverAmount }} payment there. You don't need to keep this window open --
+                      we'll notify you here the instant it's confirmed and your balance will update automatically.
+                    </p>
+                  </template>
+                  <button @click="closeDepositModal" class="btn-secondary px-lg py-sm rounded-xl text-xs font-bold uppercase tracking-wider">
+                    Done
+                  </button>
+                </div>
+              </template>
+
+              <!-- ===== Chime / PayPal ===== -->
+              <template v-else>
+
+              <!-- Loading state -->
+              <div v-if="loadingAccounts" class="p-xl text-center flex flex-col items-center justify-center space-y-sm">
+                <div class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                <p class="text-xs text-on-surface-variant">Loading accounts...</p>
               </div>
-              <h4 class="font-display font-bold text-lg text-on-surface">Pay with Card</h4>
-              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">Instant deposit with your debit or credit card, powered by Clover.</p>
-              <span class="mt-md text-xs font-bold text-primary flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors">
-                SELECT METHOD
-                <span class="material-symbols-outlined text-xs">arrow_forward</span>
-              </span>
+
+              <!-- STEP 1: Instructions -->
+              <template v-else-if="depositStep === 'instructions' && receivingAccounts.length > 0">
+                <div v-if="filteredAccounts.length > 1" class="space-y-xs">
+                  <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Select Receiving {{ depositMethod }} Account</label>
+                  <select v-model="selectedAccountId"
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-primary outline-none transition-all text-sm">
+                    <option v-for="acc in filteredAccounts" :key="acc._id" :value="acc._id">{{ acc.name }} ({{ acc.tag }})</option>
+                  </select>
+                </div>
+
+                <div v-if="activeReceivingAccount" class="space-y-lg flex-grow flex flex-col min-h-0">
+                  <div class="flex flex-col sm:flex-row gap-lg items-start">
+                    <!-- QR Code -->
+                    <div v-if="activeReceivingAccount.qrCodeUrl" class="flex flex-col items-center flex-shrink-0 mx-auto sm:mx-0">
+                      <div @click="openLightbox(activeReceivingAccount.qrCodeUrl, `Scan to pay via ${depositMethod === 'chime' ? 'Chime' : 'PayPal'}`, true)"
+                        class="relative bg-white rounded-2xl p-md w-[180px] h-[180px] flex items-center justify-center border border-outline-variant/30 cursor-pointer">
+                        <img :src="activeReceivingAccount.qrCodeUrl" class="w-full h-full object-contain" />
+                        <span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase text-white"
+                          :class="depositMethod === 'chime' ? 'bg-green-600' : 'bg-blue-600'">{{ depositMethod }}</span>
+                        <button @click.stop="openLightbox(activeReceivingAccount.qrCodeUrl, `Scan to pay via ${depositMethod === 'chime' ? 'Chime' : 'PayPal'}`, true)"
+                          class="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center cursor-pointer hover:border-primary/50 transition-colors shadow-lg">
+                          <span class="material-symbols-outlined text-sm text-on-surface-variant">zoom_in</span>
+                        </button>
+                      </div>
+                      <button @click="downloadQrCode(activeReceivingAccount.qrCodeUrl, activeReceivingAccount.name)"
+                        class="mt-xs text-[11px] text-on-surface-variant hover:text-primary transition-colors cursor-pointer">Scan in {{ depositMethod === 'chime' ? 'Chime' : 'PayPal' }} App</button>
+                    </div>
+
+                    <div class="flex-grow w-full space-y-md">
+                      <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
+                        <p class="text-[10px] uppercase tracking-wider text-on-surface-variant font-bold mb-1">Official {{ depositMethod }} Tag</p>
+                        <div class="flex items-center justify-between gap-sm">
+                          <span class="font-display font-bold text-xl text-primary truncate select-all">{{ activeReceivingAccount.tag }}</span>
+                          <button @click="copy(activeReceivingAccount.tag)" aria-label="Copy tag" title="Copy tag"
+                            class="btn-secondary w-9 h-9 rounded-full flex items-center justify-center cursor-pointer flex-shrink-0">
+                            <span class="material-symbols-outlined text-sm">content_copy</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
+                        <p class="text-[10px] uppercase tracking-wider text-on-surface-variant font-bold mb-1">Recipient Account Name</p>
+                        <p class="font-bold text-base text-on-surface">{{ activeReceivingAccount.name }}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 text-xs text-on-surface-variant leading-relaxed">
+                    <p class="font-bold text-on-surface mb-1 flex items-center gap-xs"><span class="material-symbols-outlined text-sm">info</span> Instructions:</p>
+                    Send your exact deposit amount via {{ depositMethod === 'chime' ? 'Chime' : 'PayPal' }} using the tag or QR code above. Once completed, proceed to submit verification proof.
+                  </div>
+
+                  <div class="bg-error/10 rounded-xl p-md border border-error/30 text-xs text-error leading-relaxed font-semibold flex items-start gap-xs">
+                    <span class="material-symbols-outlined text-sm">warning</span>
+                    <span>Minimum deposit amount is $5. Do not deposit below $5.</span>
+                  </div>
+
+                  <button @click="depositStep = 'verify'"
+                    class="w-full py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer text-on-primary !mt-auto"
+                    :class="depositMethod === 'chime' ? 'bg-gradient-to-r from-green-600 to-green-500 hover:brightness-110' : 'bg-gradient-to-r from-blue-600 to-blue-500 hover:brightness-110'">
+                    I Have Sent The Payment <span class="material-symbols-outlined text-lg">arrow_forward</span>
+                  </button>
+                </div>
+              </template>
+
+              <!-- STEP 2: Verify / submit proof -->
+              <template v-else-if="depositStep === 'verify'">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                  <div class="space-y-xs">
+                    <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Your {{ depositMethod === 'chime' ? 'Chime Tag' : 'PayPal Email/Name' }} *</label>
+                    <input v-model="senderTag" :placeholder="depositMethod === 'chime' ? 'e.g. $yourtag' : 'e.g. yourpaypal@email.com'"
+                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-sm text-on-surface focus:border-primary outline-none" />
+                  </div>
+                  <div class="space-y-xs">
+                    <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Deposit Amount Sent ($) *</label>
+                    <div class="relative">
+                      <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
+                      <input v-model="depositAmount" type="number" min="5" placeholder="0.00"
+                        class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-primary outline-none font-bold" />
+                    </div>
+                    <p v-if="Number(depositAmount) > 0 && Number(depositAmount) < 5" class="text-[11px] text-error font-semibold mt-1 flex items-center gap-xs">
+                      <span class="material-symbols-outlined text-xs">error</span>
+                      Minimum deposit amount is $5.
+                    </p>
+                    <p v-else-if="Number(depositAmount) >= 5 && bonusPercentFor(depositMethod) > 0" class="text-[11px] text-primary font-semibold mt-1 flex items-center gap-xs">
+                      <span class="material-symbols-outlined text-xs">stars</span>
+                      With +{{ bonusPercentFor(depositMethod) }}% bonus: you receive ${{ (Number(depositAmount) * (1 + bonusPercentFor(depositMethod) / 100)).toFixed(2) }} in game vault
+                    </p>
+                    <p v-else class="text-[10px] text-on-surface-variant leading-normal mt-1">
+                      Minimum deposit amount is $5.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="space-y-xs">
+                  <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Upload Screenshot / Proof of Payment *</label>
+                  <div v-if="!proofPreview" @click="triggerFileInput"
+                    class="border-2 border-dashed border-outline-variant rounded-xl p-xl text-center cursor-pointer hover:border-primary/50 transition-colors">
+                    <span class="material-symbols-outlined text-3xl text-on-surface-variant block mb-xs">photo_camera</span>
+                    <p class="text-sm font-bold text-on-surface">Browse Screenshot or Drop Receipt File</p>
+                    <p class="text-[11px] text-on-surface-variant mt-xs">Accepts PNG or JPG (Max 5MB)</p>
+                  </div>
+                  <div v-else class="flex items-center gap-md">
+                    <div class="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-primary/30 shadow flex-shrink-0">
+                      <img :src="proofPreview" class="w-full h-full object-cover" />
+                      <button @click="clearProof" class="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity text-error cursor-pointer">
+                        <span class="material-symbols-outlined text-sm font-bold">delete</span>
+                      </button>
+                    </div>
+                    <button @click="triggerFileInput" class="btn-secondary text-xs px-md py-sm flex items-center gap-xs cursor-pointer">
+                      <span class="material-symbols-outlined text-sm">photo_camera</span> Change Screenshot
+                    </button>
+                  </div>
+                  <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
+                </div>
+
+                <div class="space-y-xs">
+                  <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Transaction ID / Reference Note <span class="normal-case font-normal text-on-surface-variant/70">(optional)</span></label>
+                  <input v-model="referenceNote" placeholder="e.g. #CHM-98319-X"
+                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-sm text-on-surface focus:border-primary outline-none" />
+                </div>
+
+                <button @click="submitDeposit" :disabled="submittingDeposit || !senderTag.trim() || !depositAmount || Number(depositAmount) < 5 || !proofPreview"
+                  class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50 !mt-auto">
+                  <LoadingSpinner v-if="submittingDeposit" size="sm" color="#ffffff" />
+                  <span>{{ submittingDeposit ? 'Submitting...' : 'Submit Verification & Credit Vault' }}</span>
+                  <span v-if="!submittingDeposit" class="material-symbols-outlined text-lg">arrow_forward</span>
+                </button>
+              </template>
+
+              <!-- No receiving accounts configured -->
+              <div v-else-if="!loadingAccounts" class="p-xl text-center space-y-sm">
+                <span class="material-symbols-outlined text-on-surface-variant text-5xl">warning</span>
+                <p class="text-on-surface-variant text-sm font-semibold">No active receiving accounts found for {{ depositMethod }}.</p>
+                <p class="text-xs text-on-surface-variant">Please contact support to complete your deposit.</p>
+              </div>
+              </template>
             </div>
-          </div>
+          </Transition>
         </div>
 
         <!-- Tab 2: WITHDRAW FUNDS -->
@@ -208,7 +382,7 @@
       </div>
 
       <!-- Transaction History -->
-      <div class="lg:col-span-5 glass rounded-2xl overflow-hidden flex flex-col h-full">
+      <div class="lg:col-span-5 glass rounded-2xl overflow-hidden flex flex-col h-full max-h-[700px]">
         <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center shrink-0">
           <h3 class="font-display font-semibold text-xl text-on-surface">Transaction History</h3>
           <div class="flex gap-xs">
@@ -269,207 +443,7 @@
       </div>
     </div>
 
-    <!-- Deposit Popup Modal -->
-    <Teleport to="body">
-      <Transition name="fade">
-        <div v-if="showDepositModal" @click.self="closeDepositModal"
-          class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-md overflow-y-auto">
-          <div class="glass-gold w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl border border-primary/20 text-on-surface my-auto">
-            <!-- Modal Header -->
-            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
-              <h3 class="font-display font-semibold text-xl text-primary flex items-center gap-sm capitalize">
-                <img :src="depositMethod === 'chime' ? chimeLogoUrl : paypalLogoUrl" :alt="depositMethod" class="w-6 h-6 object-contain shrink-0" />
-                Deposit via {{ depositMethod }}
-              </h3>
-              <button @click="closeDepositModal" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
-                <span class="material-symbols-outlined text-lg">close</span>
-              </button>
-            </div>
 
-            <!-- Loading state if fetching accounts -->
-            <div v-if="loadingAccounts" class="p-xl text-center flex flex-col items-center justify-center space-y-sm bg-background/90">
-              <div class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-              <p class="text-xs text-on-surface-variant">Loading accounts...</p>
-            </div>
-
-            <!-- Main form when loaded -->
-            <div v-else-if="receivingAccounts.length > 0" class="p-lg space-y-lg max-h-[75vh] overflow-y-auto bg-background/90" style="scrollbar-width: thin;">
-              <!-- Select target receiving account -->
-              <div class="space-y-xs">
-                <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Select Receiving {{ depositMethod }} Account</label>
-                <select v-model="selectedAccountId"
-                  class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-on-surface focus:border-primary outline-none transition-all text-sm">
-                  <option v-for="acc in filteredAccounts" :key="acc._id" :value="acc._id">
-                    {{ acc.name }} ({{ acc.tag }})
-                  </option>
-                </select>
-              </div>
-
-              <!-- Display Chosen Account Details -->
-              <div v-if="activeReceivingAccount" class="bg-surface-container-low rounded-2xl p-lg border border-outline-variant/30 space-y-md">
-                <p class="text-xs font-bold uppercase tracking-wider text-primary">Receiving Account Details</p>
-                
-                <div class="flex flex-col gap-md bg-[#0F0A1A] p-lg rounded-2xl border border-outline-variant/30 items-center">
-                  <!-- QR Code Display (Massive Direct scanning frame) -->
-                  <div v-if="activeReceivingAccount.qrCodeUrl" class="flex flex-col items-center justify-center p-md bg-[#1B152A]/80 rounded-2xl border border-primary/20 w-full max-w-[280px]">
-                    <img :src="activeReceivingAccount.qrCodeUrl" class="w-56 h-56 object-contain rounded-xl border border-white/10 hover:scale-105 transition-transform duration-300" />
-                    <button @click="downloadQrCode(activeReceivingAccount.qrCodeUrl, activeReceivingAccount.name)" 
-                      class="mt-sm text-xs text-primary font-bold flex items-center gap-xs hover:text-white transition-colors cursor-pointer bg-primary/10 px-md py-2 rounded-xl w-full justify-center border border-primary/10">
-                      <span class="material-symbols-outlined text-sm">download</span> Download QR Code
-                    </button>
-                  </div>
-
-                  <!-- Details Row -->
-                  <div class="w-full space-y-md text-left border-t border-outline-variant/20 pt-md mt-xs">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
-                      <div>
-                        <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Account Name</p>
-                        <p class="font-bold text-base text-on-surface mt-0.5">{{ activeReceivingAccount.name }}</p>
-                      </div>
-                      <div>
-                        <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Account Tag / Handle</p>
-                        <div class="flex items-center justify-between gap-xs mt-1 bg-[#0F0A1A]/80 px-md py-2 rounded-xl border border-outline-variant/30">
-                          <span class="font-mono text-sm text-primary truncate select-all">{{ activeReceivingAccount.tag }}</span>
-                          <button @click="copy(activeReceivingAccount.tag)" class="text-primary hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-primary/10 rounded-lg">
-                            <span class="material-symbols-outlined text-sm">content_copy</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="text-[10px] text-on-surface-variant/80 border-t border-outline-variant/20 pt-sm leading-relaxed">
-                  📢 Please copy the tag or scan the QR code above to complete your transaction on the external {{ depositMethod === 'chime' ? 'Chime' : 'PayPal' }} app before submitting below.
-                </div>
-              </div>
-
-              <!-- User Sender Info Form -->
-              <div class="border-t border-outline-variant/30 pt-md space-y-md">
-                <p class="text-xs font-bold uppercase tracking-wider text-on-surface">Submit Payment Confirmation</p>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
-                  <div class="space-y-xs">
-                    <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Your {{ depositMethod === 'chime' ? 'Chime Tag' : 'PayPal Email/Name' }}</label>
-                    <input v-model="senderTag" :placeholder="depositMethod === 'chime' ? 'e.g. $yourtag' : 'e.g. yourpayal@email.com'"
-                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-sm text-on-surface focus:border-primary outline-none" />
-                  </div>
-                  <div class="space-y-xs">
-                    <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Amount Sent (USD)</label>
-                    <div class="relative">
-                      <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
-                      <input v-model="depositAmount" type="number" placeholder="0.00"
-                        class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-primary outline-none font-bold" />
-                    </div>
-                    <p class="text-[10px] text-primary/95 leading-normal mt-1 flex items-center gap-xs">
-                      <span class="material-symbols-outlined text-xs text-primary">info</span>
-                      Deposits under $5.00 are considered promo/free and credited as Freeplay instead of Cash upon approval.
-                    </p>
-                  </div>
-                </div>
-
-                <!-- Upload Screenshot Proof -->
-                <div class="space-y-xs">
-                  <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Upload Payment Screenshot Proof</label>
-                  <div class="flex gap-md items-center">
-                    <div v-if="proofPreview" class="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-primary/30 shadow">
-                      <img :src="proofPreview" class="w-full h-full object-cover" />
-                      <button @click="clearProof" class="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity text-error cursor-pointer">
-                        <span class="material-symbols-outlined text-sm font-bold">delete</span>
-                      </button>
-                    </div>
-                    <button @click="triggerFileInput" class="btn-secondary text-xs px-md py-sm flex items-center gap-xs cursor-pointer">
-                      <span class="material-symbols-outlined text-sm">photo_camera</span>
-                      {{ proofPreview ? 'Change Screenshot' : 'Choose File' }}
-                    </button>
-                    <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- Submit Button -->
-              <button @click="submitDeposit" :disabled="submittingDeposit || !senderTag.trim() || !depositAmount || !proofPreview"
-                class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
-                <LoadingSpinner v-if="submittingDeposit" size="sm" color="#ffffff" />
-                <span>{{ submittingDeposit ? 'Submitting Deposit...' : 'Submit Deposit Confirmation' }}</span>
-              </button>
-            </div>
-
-            <div v-else class="p-xl text-center space-y-sm bg-background/90">
-              <span class="material-symbols-outlined text-on-surface-variant text-5xl">warning</span>
-              <p class="text-on-surface-variant text-sm font-semibold">No active receiving accounts found for {{ depositMethod }}.</p>
-              <p class="text-xs text-on-surface-variant">Please contact support to complete your deposit.</p>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- Clover (Card/Google Pay/Apple Pay) Deposit Modal -->
-    <Teleport to="body">
-      <Transition name="fade">
-        <div v-if="showCloverModal" @click.self="closeCloverModal"
-          class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-md overflow-y-auto">
-          <div class="glass-gold w-full max-w-md rounded-2xl overflow-hidden shadow-2xl border border-primary/20 text-on-surface my-auto">
-            <!-- Modal Header -->
-            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
-              <h3 class="font-display font-semibold text-xl text-primary flex items-center gap-sm">
-                <span class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 p-1"
-                  :class="cloverMethod === 'apple_pay' ? 'bg-black' : cloverMethod === 'google_pay' ? 'bg-[#0a0e14]' : 'bg-white'">
-                  <img :src="cloverMethodLogoUrl" :alt="cloverMethodLabel" class="w-full h-full object-contain" />
-                </span>
-                {{ cloverMethodLabel }}
-              </h3>
-              <button @click="closeCloverModal" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
-                <span class="material-symbols-outlined text-lg">close</span>
-              </button>
-            </div>
-
-            <!-- Step 1: Amount entry -->
-            <div v-if="cloverStep === 'amount'" class="p-lg space-y-md bg-background/90">
-              <div class="space-y-xs">
-                <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Deposit Amount (USD)</label>
-                <div class="relative">
-                  <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
-                  <input v-model="cloverAmount" type="number" placeholder="0.00"
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-primary outline-none font-bold" />
-                </div>
-                <p class="text-[10px] text-on-surface-variant mt-1">Min ${{ CLOVER_MIN_DEPOSIT }} &middot; Max ${{ CLOVER_MAX_DEPOSIT }}</p>
-              </div>
-              <p v-if="cloverError" class="text-[11px] text-error font-semibold">{{ cloverError }}</p>
-              <button @click="submitCloverDeposit" :disabled="cloverSubmitting || !cloverAmountValid"
-                class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
-                <LoadingSpinner v-if="cloverSubmitting" size="sm" color="#ffffff" />
-                <span>{{ cloverSubmitting ? 'Starting Payment...' : 'Continue to Payment' }}</span>
-              </button>
-            </div>
-
-            <!-- Step 2: Payment opened in a new tab -->
-            <div v-else class="p-xl text-center space-y-md bg-background/90">
-              <template v-if="cloverManualHref">
-                <span class="material-symbols-outlined text-secondary text-5xl">open_in_new</span>
-                <p class="font-bold text-on-surface">Your browser blocked the new tab</p>
-                <p class="text-xs text-on-surface-variant leading-relaxed">Tap below to open your payment page manually.</p>
-                <a :href="cloverManualHref" target="_blank" rel="noopener"
-                  class="btn-primary inline-flex px-lg py-sm rounded-xl text-xs font-bold uppercase tracking-wider">
-                  Open Payment Page
-                </a>
-              </template>
-              <template v-else>
-                <span class="material-symbols-outlined text-primary text-5xl">task_alt</span>
-                <p class="font-bold text-on-surface">Payment page opened in a new tab</p>
-                <p class="text-xs text-on-surface-variant leading-relaxed">
-                  Complete your ${{ cloverAmount }} payment there. You don't need to keep this window open --
-                  we'll notify you here the instant it's confirmed and your balance will update automatically.
-                </p>
-              </template>
-              <button @click="closeCloverModal" class="btn-secondary px-lg py-sm rounded-xl text-xs font-bold uppercase tracking-wider">
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
 
     <!-- Withdrawal Popup Modal -->
     <Teleport to="body">
@@ -568,8 +542,8 @@
               class="absolute -top-12 right-0 cursor-pointer text-white hover:text-error transition-colors flex items-center gap-xs font-bold text-xs bg-black/40 px-sm py-1.5 rounded-lg">
               <span class="material-symbols-outlined text-sm">close</span> CLOSE
             </button>
-            <img :src="lightboxImageUrl" class="max-w-full max-h-[80vh] object-contain rounded-xl border border-white/10 shadow-2xl" />
-            <p class="text-xs text-on-surface-variant mt-sm">Admin Payment Proof Receipt</p>
+            <img :src="lightboxImageUrl" class="max-w-full max-h-[80vh] object-contain rounded-xl border border-white/10 shadow-2xl" :class="lightboxIsQr ? 'bg-white p-lg' : ''" />
+            <p class="text-xs text-on-surface-variant mt-sm">{{ lightboxCaption }}</p>
           </div>
         </div>
       </Transition>
@@ -591,6 +565,7 @@ import googlePayLogoUrl from '@/assets/googlepay.svg'
 import applePayLogoUrl from '@/assets/applepay.svg'
 import visaLogoUrl from '@/assets/visa.svg'
 import mastercardLogoUrl from '@/assets/mastercard.svg'
+import { useTiers } from '@/composables/useTiers'
 
 const auth               = useAuthStore()
 const ui                 = useUiStore()
@@ -604,13 +579,20 @@ const txFilter           = ref('All')
 const txFilters          = ['All', 'Pending', 'Approved']
 const submittingDeposit  = ref(false)
 
-const showDepositModal   = ref(false)
+// Replaces the old popup-modal flow: clicking Chime/PayPal expands this
+// inline, in place of the method list, instead of opening an overlay.
+// null = showing the method list; 'chime'/'paypal' = which method is
+// expanded. depositStep tracks which of the two screens within that
+// expanded view is showing.
+const expandedDepositMethod = ref(null)
+const depositStep        = ref('instructions') // 'instructions' | 'verify'
 const depositMethod      = ref('chime') // 'chime' or 'paypal'
 const loadingAccounts    = ref(false)
 const receivingAccounts  = ref([])
 const selectedAccountId  = ref('')
 const proofPreview       = ref(null)
 const fileInput          = ref(null)
+const referenceNote      = ref('')
 
 // Withdrawal specific refs
 const showWithdrawModal  = ref(false)
@@ -638,7 +620,7 @@ const withdrawalRequests = ref([])
 // server-side regardless of what the frontend is doing.
 const CLOVER_MIN_DEPOSIT = 5
 const CLOVER_MAX_DEPOSIT = 2000
-const showCloverModal    = ref(false)
+const CLOVER_QUICK_AMOUNTS = [25, 50, 100, 250]
 const cloverMethod       = ref('card') // 'google_pay' | 'apple_pay' | 'card'
 const cloverStep         = ref('amount') // 'amount' | 'opened'
 const cloverAmount       = ref('')
@@ -657,6 +639,9 @@ const cloverAmountValid = computed(() => {
   const amt = Number(cloverAmount.value)
   return Number.isFinite(amt) && amt >= CLOVER_MIN_DEPOSIT && amt <= CLOVER_MAX_DEPOSIT
 })
+// All three Clover-routed methods now expand inline the same way Chime/
+// PayPal do (see expandedDepositMethod), rather than their own popup.
+const isCloverMethod = computed(() => ['google_pay', 'apple_pay', 'card'].includes(expandedDepositMethod.value))
 
 function openCloverDeposit(method) {
   cloverMethod.value = method
@@ -664,11 +649,11 @@ function openCloverDeposit(method) {
   cloverError.value = ''
   cloverManualHref.value = ''
   cloverStep.value = 'amount'
-  showCloverModal.value = true
+  expandedDepositMethod.value = method
 }
 
 function closeCloverModal() {
-  showCloverModal.value = false
+  expandedDepositMethod.value = null
 }
 
 async function submitCloverDeposit() {
@@ -728,15 +713,7 @@ async function submitCloverDeposit() {
 }
 
 // Freeplay -> Deposit conversion
-const showConvertForm    = ref(false)
-const convertAmount      = ref('')
 const convertingFreeplay = ref(false)
-const convertError       = ref('')
-
-const convertPreview = computed(() => {
-  const amt = Number(convertAmount.value)
-  return Number.isFinite(amt) && amt > 0 ? amt * 0.10 : 0
-})
 
 const filteredAccounts = computed(() => {
   return receivingAccounts.value.filter(acc => acc.type === depositMethod.value)
@@ -785,10 +762,14 @@ let isWalletPolling         = false
 const activePayoutMethods   = ref([])
 const showLightbox          = ref(false)
 const lightboxImageUrl      = ref('')
+const lightboxCaption       = ref('Admin Payment Proof Receipt')
+const lightboxIsQr          = ref(false)
 
-function openLightbox(url) {
+function openLightbox(url, caption = 'Admin Payment Proof Receipt', isQr = false) {
   if (!url) return
   lightboxImageUrl.value = url
+  lightboxCaption.value = caption
+  lightboxIsQr.value = isQr
   showLightbox.value = true
 }
 
@@ -826,11 +807,14 @@ watch(() => notifications.items[0], (newest) => {
   if (newest.type.startsWith('deposit_') || newest.type.startsWith('withdrawal_')) {
     fetchMyPayments(true)
   }
-  // The "complete your payment in the other tab" modal has nothing left to
+  // The "complete your payment in the other tab" panel has nothing left to
   // wait for once the deposit is actually resolved -- the toast from this
-  // same notification already told the player the outcome, so leaving the
-  // modal sitting open on top of it would just be redundant.
-  if (showCloverModal.value && (newest.type === 'deposit_approved' || newest.type === 'deposit_rejected')) {
+  // same notification already told the player the outcome, so leaving it
+  // expanded would just be redundant. Scoped to the Clover methods only --
+  // Chime/PayPal's instructions/verify steps are an active, unsubmitted
+  // form, not a "waiting on an external webhook" state, so an unrelated
+  // deposit resolving shouldn't collapse a form the player is mid-filling.
+  if (isCloverMethod.value && (newest.type === 'deposit_approved' || newest.type === 'deposit_rejected')) {
     closeCloverModal()
   }
 })
@@ -860,7 +844,38 @@ const handleWalletVisibility = () => {
   else startWalletPolling()
 }
 
+// Bonus rate shown against each deposit method in the list below: the
+// user's very first deposit ever uses the flat admin-configured global rate
+// (same for every method), every deposit after that uses the tier-based
+// rate (Chime gets its own rate, every other method shares the "other
+// gateway" rate) -- see config/tiers.js and config/depositBonus.js on the
+// backend, which this mirrors for display purposes only.
+const bonusSettings = ref({ depositBonusEnabled: false, depositBonusPercent: 0 })
+const { tiers: tierList, ensureTiersLoaded } = useTiers()
+
+const currentTierConfig = computed(() => {
+  return tierList.value.find(t => t.key === auth.user?.vipTier) || tierList.value[0] || null
+})
+
+function bonusPercentFor(methodKey) {
+  if (!auth.user?.hasReceivedDepositBonus) {
+    return bonusSettings.value.depositBonusEnabled ? bonusSettings.value.depositBonusPercent : 0
+  }
+  if (!currentTierConfig.value) return 0
+  return methodKey === 'chime' ? currentTierConfig.value.chimeBonusPercent : currentTierConfig.value.otherGatewayBonusPercent
+}
+
+const DEPOSIT_METHODS = [
+  { key: 'chime', name: 'Chime', icon: chimeLogoUrl, iconBg: 'bg-[#112419] border border-green-500/20', action: () => openDepositModal('chime') },
+  { key: 'paypal', name: 'PayPal', icon: paypalLogoUrl, iconBg: 'bg-[#0a152e] border border-blue-500/20', action: () => openDepositModal('paypal') },
+  { key: 'google_pay', name: 'Google Pay', icon: googlePayLogoUrl, iconBg: 'bg-[#0a0e14] border border-outline-variant', action: () => openCloverDeposit('google_pay') },
+  { key: 'apple_pay', name: 'Apple Pay', icon: applePayLogoUrl, iconBg: 'bg-black border border-outline-variant', action: () => openCloverDeposit('apple_pay') },
+  { key: 'card', name: 'Pay with Card', icon: null, dualIcons: [visaLogoUrl, mastercardLogoUrl], iconBg: 'bg-white border border-outline-variant', action: () => openCloverDeposit('card') }
+]
+
 onMounted(async () => {
+  ensureTiersLoaded()
+  api.get('/bonuses/public-settings').then(({ data }) => { bonusSettings.value = data.data }).catch(() => {})
   await fetchMyPayments(false)
   startWalletPolling()
   document.addEventListener('visibilitychange', handleWalletVisibility)
@@ -873,13 +888,15 @@ onUnmounted(() => {
 
 async function openDepositModal(method) {
   depositMethod.value = method
-  showDepositModal.value = true
+  expandedDepositMethod.value = method
+  depositStep.value = 'instructions'
   loadingAccounts.value = true
   senderTag.value = ''
   depositAmount.value = ''
   proofPreview.value = null
+  referenceNote.value = ''
   selectedAccountId.value = ''
-  
+
   try {
     const { data } = await api.get('/payments/receiving-accounts')
     receivingAccounts.value = data.data
@@ -895,7 +912,26 @@ async function openDepositModal(method) {
 }
 
 function closeDepositModal() {
-  showDepositModal.value = false
+  expandedDepositMethod.value = null
+}
+
+// Back arrow inside the expanded panel: steps back one screen (verify ->
+// instructions, or opened -> amount), or collapses to the method list if
+// already on the first screen.
+function goBackDepositStep() {
+  if (isCloverMethod.value) {
+    if (cloverStep.value === 'opened') {
+      cloverStep.value = 'amount'
+    } else {
+      closeDepositModal()
+    }
+    return
+  }
+  if (depositStep.value === 'verify') {
+    depositStep.value = 'instructions'
+  } else {
+    closeDepositModal()
+  }
 }
 
 function triggerFileInput() {
@@ -939,6 +975,9 @@ async function submitDeposit() {
   if (!depositAmount.value || Number(depositAmount.value) <= 0) {
     ui.warning('Please enter a valid amount.'); return
   }
+  if (Number(depositAmount.value) < 5) {
+    ui.warning('Minimum deposit amount is $5.'); return
+  }
   if (!senderTag.value.trim()) {
     ui.warning('Please enter your sender tag.'); return
   }
@@ -953,12 +992,14 @@ async function submitDeposit() {
       method: depositMethod.value,
       proofUrl: proofPreview.value,
       senderTag: senderTag.value.trim(),
+      referenceNote: referenceNote.value.trim(),
       receivingAccountId: selectedAccountId.value
     })
     payments.value.unshift(data.data)
-    showDepositModal.value = false
+    closeDepositModal()
     depositAmount.value = ''
     senderTag.value = ''
+    referenceNote.value = ''
     proofPreview.value = null
     ui.success(`Deposit submitted successfully! Ticket ID: ${data.data.ticketId}`)
   } catch (e) {
@@ -1047,30 +1088,9 @@ async function submitWithdrawal() {
   }
 }
 
-function openConvertForm() {
-  convertError.value = ''
-  convertAmount.value = String(auth.user?.freeplayBalance ? Math.floor(auth.user.freeplayBalance) : 10)
-  showConvertForm.value = true
-}
-
-function closeConvertForm() {
-  showConvertForm.value = false
-  convertAmount.value = ''
-  convertError.value = ''
-}
-
 async function submitConvert() {
-  const amt = Number(convertAmount.value)
-  convertError.value = ''
-
-  if (!Number.isFinite(amt) || amt < 10) {
-    convertError.value = 'Minimum $10 freeplay balance required to convert.'
-    return
-  }
-  if (amt > (auth.user?.freeplayBalance || 0)) {
-    convertError.value = 'Amount exceeds your available freeplay balance.'
-    return
-  }
+  const amt = Number(auth.user?.freeplayBalance || 0)
+  if (!Number.isFinite(amt) || amt < 10) return
 
   convertingFreeplay.value = true
   try {
@@ -1079,10 +1099,9 @@ async function submitConvert() {
       auth.user.depositBalance = data.data.depositBalance
       auth.user.freeplayBalance = data.data.freeplayBalance
     }
-    closeConvertForm()
     ui.success(`Converted! $${fmtMoney(data.data.creditedAmount)} added to your deposit balance.`)
   } catch (e) {
-    convertError.value = e.response?.data?.message || 'Failed to convert freeplay balance.'
+    ui.error(e.response?.data?.message || 'Failed to convert freeplay balance.')
   } finally {
     convertingFreeplay.value = false
   }
@@ -1096,6 +1115,11 @@ function formatDate(d) { return new Date(d).toLocaleDateString('en-US', { month:
 <style scoped>
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+/* Deposit method list <-> expanded panel, in place of the old popup modal */
+.expand-method-enter-active, .expand-method-leave-active { transition: opacity 0.25s ease, transform 0.25s ease; }
+.expand-method-enter-from { opacity: 0; transform: scale(0.98) translateY(8px); }
+.expand-method-leave-to { opacity: 0; transform: scale(0.98) translateY(-8px); }
 
 .glass-gold {
   background: rgba(30, 25, 45, 0.95);

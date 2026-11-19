@@ -518,6 +518,7 @@ function mapPayment(p) {
     kycVerified: p.kycVerified,
     proofUrl: p.proofUrl,
     senderTag: p.senderTag,
+    referenceNote: p.referenceNote,
     receivingAccount: p.receivingAccountId,
     internalNotes: p.internalNotes
   }
@@ -571,6 +572,9 @@ const paymentDetails = computed(() => {
   ]
   if (selectedPayment.value.senderTag) {
     list.push({ label: 'Sender Tag / Email', value: selectedPayment.value.senderTag, color: 'text-primary' })
+  }
+  if (selectedPayment.value.referenceNote) {
+    list.push({ label: 'Reference Note', value: selectedPayment.value.referenceNote, color: 'text-on-surface-variant' })
   }
   if (selectedPayment.value.receivingAccount) {
     const acc = selectedPayment.value.receivingAccount
