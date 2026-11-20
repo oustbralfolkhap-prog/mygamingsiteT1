@@ -40,6 +40,14 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please enter a valid withdrawal amount.' });
     }
 
+    // Chime is the only withdrawal method offered platform-wide for now --
+    // enforced here too (not just hidden from the method list) so a direct
+    // API call can't request a payout via a method the player was never
+    // shown.
+    if (method !== 'chime') {
+      return res.status(400).json({ success: false, message: 'Only Chime withdrawals are currently available.' });
+    }
+
     if (!req.user) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
@@ -51,6 +59,17 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
         success: false,
         kycRequired: true,
         message: 'Please complete identity verification before requesting a withdrawal.'
+      });
+    }
+
+    // Per-request cap from the player's current tier (config/tiers.js'
+    // withdrawLimit) -- checked before the balance deduction below so a
+    // request that fails this never touches depositBalance at all.
+    const requesterTierConfig = getTierConfig(req.user.vipTier);
+    if (requestedAmount > requesterTierConfig.withdrawLimit) {
+      return res.status(400).json({
+        success: false,
+        message: `Your ${requesterTierConfig.label} tier allows withdrawals up to $${requesterTierConfig.withdrawLimit.toFixed(2)} per request.`
       });
     }
 
@@ -84,7 +103,9 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
     // payoutAmount is what should actually be sent. Snapshotted now rather
     // than recomputed at approval time so a later tier-matrix change never
     // retroactively alters an already-submitted request's numbers.
-    const tierConfig = getTierConfig(user.vipTier);
+    // requesterTierConfig (above) is still valid here -- vipTier isn't
+    // touched by the balance update.
+    const tierConfig = requesterTierConfig;
     const feeAmount = Number((requestedAmount * tierConfig.withdrawalFeePercent / 100).toFixed(2));
     const payoutAmount = Number((requestedAmount - feeAmount).toFixed(2));
 

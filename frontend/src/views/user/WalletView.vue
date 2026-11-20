@@ -329,7 +329,7 @@
         </div>
 
         <!-- Tab 2: WITHDRAW FUNDS -->
-        <div v-else class="space-y-lg animate-fade-in">
+        <div v-else class="space-y-lg animate-fade-in flex-grow flex flex-col min-h-0">
           <!-- KYC Gate -->
           <div v-if="auth.user?.kycStatus !== 'approved'" class="text-center p-xl glass rounded-2xl border border-secondary/20">
             <span class="material-symbols-outlined text-secondary text-5xl mb-sm block">badge</span>
@@ -349,34 +349,117 @@
             </router-link>
           </div>
 
-          <!-- Withdrawal Methods Grid -->
-          <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-lg mb-md">
-            <!-- Dynamic Payout Card -->
-            <div v-for="method in activePayoutMethods" :key="method._id || method.id"
-              @click="openWithdrawModal(method.type)"
-              class="glass border rounded-2xl p-lg flex flex-col items-center text-center cursor-pointer transition-all duration-300 hover:shadow-lg group active:scale-98"
-              :class="method.type === 'chime' ? 'border-green-500/20 hover:border-green-500/50 hover:shadow-green-500/15' : 'border-blue-500/20 hover:border-blue-500/50 hover:shadow-blue-500/15'">
-              <div class="w-16 h-16 rounded-full flex items-center justify-center mb-md group-hover:scale-110 transition-transform duration-300 p-3"
-                :class="method.type === 'chime' ? 'bg-[#112419] border border-green-500/20' : 'bg-[#0a152e] border border-blue-500/20'">
-                <img :src="method.type === 'chime' ? chimeLogoUrl : paypalLogoUrl" :alt="method.name" class="w-full h-full object-contain" />
+          <!-- Withdrawal Methods: list + inline expand (Chime only, for now) -->
+          <div v-else class="flex-grow flex flex-col min-h-0">
+            <Transition name="expand-method" mode="out-in">
+              <!-- List (single Chime row) -->
+              <div v-if="!expandedWithdrawMethod" key="wd-list" class="space-y-sm">
+                <div @click="openChimeWithdraw"
+                  class="glass border border-outline-variant/30 hover:border-primary/50 rounded-2xl p-sm sm:p-md flex items-center gap-sm sm:gap-md cursor-pointer transition-all duration-300 hover:shadow-gold-sm active:scale-99">
+                  <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center flex-shrink-0 p-2 sm:p-2.5 bg-[#112419] border border-green-500/20">
+                    <img :src="chimeLogoUrl" alt="Chime" class="w-full h-full object-contain" />
+                  </div>
+                  <div class="flex-grow min-w-0">
+                    <h4 class="font-display font-bold text-sm sm:text-lg text-on-surface truncate">Chime</h4>
+                    <p class="text-[10px] sm:text-xs text-on-surface-variant flex items-center gap-1 mt-0.5 truncate">
+                      <span class="material-symbols-outlined text-[10px] sm:text-xs flex-shrink-0">account_balance_wallet</span>
+                      <span class="truncate">Up to ${{ withdrawTierLimit.toFixed(2) }} per request</span>
+                    </p>
+                  </div>
+                  <span class="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center flex-shrink-0">
+                    <span class="material-symbols-outlined text-sm sm:text-base text-on-surface-variant">arrow_forward</span>
+                  </span>
+                </div>
               </div>
-              <h4 class="font-display font-bold text-lg text-on-surface capitalize">Payout to {{ method.name }}</h4>
-              <p class="text-xs text-on-surface-variant mt-sm leading-relaxed">
-                Secure manual payout direct to your {{ method.name }} details.
-              </p>
-              <span class="mt-md text-xs font-bold flex items-center gap-xs uppercase tracking-wider group-hover:text-white transition-colors"
-                :class="method.type === 'chime' ? 'text-green-400' : 'text-blue-400'">
-                REQUEST WITHDRAWAL
-                <span class="material-symbols-outlined text-xs">arrow_forward</span>
-              </span>
-            </div>
 
-            <!-- Fallback if no withdrawal methods are enabled -->
-            <div v-if="activePayoutMethods.length === 0" class="col-span-2 text-center p-xl glass rounded-2xl border border-outline-variant/20">
-              <span class="material-symbols-outlined text-on-surface-variant text-5xl mb-sm block">money_off</span>
-              <p class="text-on-surface font-bold">No payout methods currently available</p>
-              <p class="text-xs text-on-surface-variant mt-xs">Please contact support or check back later.</p>
-            </div>
+              <!-- Expanded Chime withdrawal panel -->
+              <div v-else key="wd-expanded" class="space-y-lg flex-grow flex flex-col min-h-0">
+                <div class="flex items-center gap-sm">
+                  <button @click="expandedWithdrawMethod = null" class="w-9 h-9 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center flex-shrink-0 cursor-pointer hover:border-primary/50 transition-colors">
+                    <span class="material-symbols-outlined text-base text-on-surface-variant">arrow_back</span>
+                  </button>
+                  <img :src="chimeLogoUrl" alt="Chime" class="w-6 h-6 object-contain shrink-0" />
+                  <h3 class="font-display font-semibold text-xl text-on-surface">Withdraw via Chime</h3>
+                </div>
+
+                <!-- Tier limits -->
+                <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 grid grid-cols-2 gap-sm text-center">
+                  <div>
+                    <p class="text-[10px] uppercase tracking-wider text-on-surface-variant font-bold">Withdrawal Limit</p>
+                    <p class="font-display font-bold text-lg text-primary mt-0.5">${{ withdrawTierLimit.toFixed(2) }}</p>
+                    <p class="text-[9px] text-on-surface-variant mt-0.5">Per request &middot; {{ currentTierConfig?.label }} Tier</p>
+                  </div>
+                  <div>
+                    <p class="text-[10px] uppercase tracking-wider text-on-surface-variant font-bold">Max Redeem</p>
+                    <p class="font-display font-bold text-lg text-primary mt-0.5">{{ currentTierConfig?.maxRedeemMultiplier }}X</p>
+                    <p class="text-[9px] text-on-surface-variant mt-0.5">Up to ${{ currentTierConfig?.maxRedeemCap }} cap</p>
+                  </div>
+                </div>
+
+                <!-- Available Balance Guide Box -->
+                <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 text-center">
+                  <p class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider">Available Deposit Wallet Balance</p>
+                  <p class="font-display font-black text-2xl text-secondary mt-1">${{ fmtMoney(auth.user?.depositBalance) }}</p>
+                </div>
+
+                <!-- Inputs -->
+                <div class="space-y-md">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                    <div class="space-y-xs">
+                      <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Your Chime Tag</label>
+                      <input v-model="receiverTag" placeholder="e.g. $yourtag"
+                        class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-sm text-on-surface focus:border-secondary outline-none font-bold" />
+                    </div>
+                    <div class="space-y-xs">
+                      <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Account Holder Name</label>
+                      <input v-model="receiverName" placeholder="e.g. Hammad Maqsood"
+                        class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-sm text-on-surface focus:border-secondary outline-none font-bold" />
+                    </div>
+                  </div>
+
+                  <div class="space-y-xs">
+                    <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Withdrawal Amount (USD)</label>
+                    <div class="relative">
+                      <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
+                      <input v-model="withdrawAmount" type="number" placeholder="0.00" :max="Math.min(auth.user?.depositBalance || 0, withdrawTierLimit)"
+                        class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-secondary outline-none font-bold" />
+                    </div>
+                    <p v-if="Number(withdrawAmount) > (auth.user?.depositBalance || 0)" class="text-[10px] text-error font-semibold mt-1">
+                      Requested amount exceeds your available deposit balance.
+                    </p>
+                    <p v-else-if="Number(withdrawAmount) > withdrawTierLimit" class="text-[10px] text-error font-semibold mt-1">
+                      Your {{ currentTierConfig?.label }} tier allows withdrawals up to ${{ withdrawTierLimit.toFixed(2) }} per request.
+                    </p>
+                  </div>
+
+                  <!-- User QR Code screenshot (optional) -->
+                  <div class="space-y-xs">
+                    <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Your Payment QR Code (Optional)</label>
+                    <div class="flex gap-md items-center">
+                      <div v-if="receiverQrPreview" class="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-secondary/30 shadow">
+                        <img :src="receiverQrPreview" class="w-full h-full object-cover" />
+                        <button @click="clearWithdrawQr" class="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity text-error cursor-pointer">
+                          <span class="material-symbols-outlined text-sm font-bold">delete</span>
+                        </button>
+                      </div>
+                      <button @click="triggerWithdrawQrInput" class="btn-secondary text-xs px-md py-sm flex items-center gap-xs cursor-pointer">
+                        <span class="material-symbols-outlined text-sm">qr_code_scanner</span>
+                        {{ receiverQrPreview ? 'Change QR Image' : 'Upload payout QR' }}
+                      </button>
+                      <input type="file" ref="withdrawQrInput" class="hidden" accept="image/*" @change="onWithdrawQrSelected" />
+                    </div>
+                    <p class="text-[9px] text-on-surface-variant/80 mt-1">Uploading your QR screenshot speeds up manual payout processing!</p>
+                  </div>
+                </div>
+
+                <button @click="submitWithdrawal"
+                  :disabled="submittingWithdraw || !receiverTag.trim() || !receiverName.trim() || !withdrawAmount || Number(withdrawAmount) <= 0 || Number(withdrawAmount) > (auth.user?.depositBalance || 0) || Number(withdrawAmount) > withdrawTierLimit"
+                  class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50 !mt-auto">
+                  <LoadingSpinner v-if="submittingWithdraw" size="sm" color="#ffffff" />
+                  <span>{{ submittingWithdraw ? 'Submitting Request...' : 'Submit Payout Request' }}</span>
+                </button>
+              </div>
+            </Transition>
           </div>
         </div>
       </div>
@@ -445,92 +528,6 @@
 
 
 
-    <!-- Withdrawal Popup Modal -->
-    <Teleport to="body">
-      <Transition name="fade">
-        <div v-if="showWithdrawModal" @click.self="closeWithdrawModal"
-          class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-md overflow-y-auto">
-          <div class="glass-gold w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl border border-primary/20 text-on-surface my-auto">
-            <!-- Modal Header -->
-            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
-              <h3 class="font-display font-semibold text-xl text-secondary flex items-center gap-sm capitalize">
-                <img :src="withdrawMethod === 'chime' ? chimeLogoUrl : paypalLogoUrl" :alt="withdrawMethod" class="w-6 h-6 object-contain shrink-0" />
-                Withdraw to {{ withdrawMethod }}
-              </h3>
-              <button @click="closeWithdrawModal" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
-                <span class="material-symbols-outlined text-lg">close</span>
-              </button>
-            </div>
-
-            <!-- Withdrawal Form -->
-            <div class="p-lg space-y-lg max-h-[75vh] overflow-y-auto bg-background/90" style="scrollbar-width: thin;">
-              
-              <!-- Available Balance Guide Box -->
-              <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 text-center">
-                <p class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider">Available Deposit Wallet Balance</p>
-                <p class="font-display font-black text-2xl text-secondary mt-1">${{ fmtMoney(auth.user?.depositBalance) }}</p>
-              </div>
-
-              <!-- Inputs -->
-              <div class="space-y-md">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
-                  <div class="space-y-xs">
-                    <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Your {{ withdrawMethod === 'chime' ? 'Chime Tag' : 'PayPal Email/Name' }}</label>
-                    <input v-model="receiverTag" :placeholder="withdrawMethod === 'chime' ? 'e.g. $yourtag' : 'e.g. yourpaypal@email.com'"
-                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-sm text-on-surface focus:border-secondary outline-none font-bold" />
-                  </div>
-                  <div class="space-y-xs">
-                    <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Account Holder Name</label>
-                    <input v-model="receiverName" placeholder="e.g. Hammad Maqsood"
-                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-sm text-on-surface focus:border-secondary outline-none font-bold" />
-                  </div>
-                </div>
-
-                <div class="space-y-xs">
-                  <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Withdrawal Amount (USD)</label>
-                  <div class="relative">
-                    <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
-                    <input v-model="withdrawAmount" type="number" placeholder="0.00" :max="auth.user?.depositBalance"
-                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-secondary outline-none font-bold" />
-                  </div>
-                  <p v-if="Number(withdrawAmount) > (auth.user?.depositBalance || 0)" class="text-[10px] text-error font-semibold mt-1">
-                    ❌ Requested amount exceeds your available deposit balance.
-                  </p>
-                </div>
-
-                <!-- User QR Code screenshot (optional) -->
-                <div class="space-y-xs">
-                  <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Your Payment QR Code (Optional)</label>
-                  <div class="flex gap-md items-center">
-                    <div v-if="receiverQrPreview" class="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-secondary/30 shadow">
-                      <img :src="receiverQrPreview" class="w-full h-full object-cover" />
-                      <button @click="clearWithdrawQr" class="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity text-error cursor-pointer">
-                        <span class="material-symbols-outlined text-sm font-bold">delete</span>
-                      </button>
-                    </div>
-                    <button @click="triggerWithdrawQrInput" class="btn-secondary text-xs px-md py-sm flex items-center gap-xs cursor-pointer">
-                      <span class="material-symbols-outlined text-sm">qr_code_scanner</span>
-                      {{ receiverQrPreview ? 'Change QR Image' : 'Upload payout QR' }}
-                    </button>
-                    <input type="file" ref="withdrawQrInput" class="hidden" accept="image/*" @change="onWithdrawQrSelected" />
-                  </div>
-                  <p class="text-[9px] text-on-surface-variant/80 mt-1">Uploading your QR screenshot speeds up manual payout processing!</p>
-                </div>
-              </div>
-
-              <!-- Submit button -->
-              <button @click="submitWithdrawal" 
-                :disabled="submittingWithdraw || !receiverTag.trim() || !receiverName.trim() || !withdrawAmount || Number(withdrawAmount) <= 0 || Number(withdrawAmount) > (auth.user?.depositBalance || 0)"
-                class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
-                <LoadingSpinner v-if="submittingWithdraw" size="sm" color="#ffffff" />
-                <span>{{ submittingWithdraw ? 'Submitting Request...' : 'Submit Payout Request' }}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
     <!-- Image Lightbox Modal -->
     <Teleport to="body">
       <Transition name="fade">
@@ -594,9 +591,11 @@ const proofPreview       = ref(null)
 const fileInput          = ref(null)
 const referenceNote      = ref('')
 
-// Withdrawal specific refs
-const showWithdrawModal  = ref(false)
-const withdrawMethod     = ref('chime') // 'chime' or 'paypal'
+// Withdrawal specific refs -- Chime is the only withdrawal method offered
+// platform-wide right now. expandedWithdrawMethod mirrors the deposit flow's
+// expandedDepositMethod: null shows the method list (one row), 'chime'
+// replaces it in place with the inline form (same animation, no popup).
+const expandedWithdrawMethod = ref(null)
 const withdrawAmount     = ref('')
 const receiverTag        = ref('')
 const receiverName       = ref('')
@@ -759,7 +758,6 @@ const unifiedTransactions = computed(() => {
 
 const pollingInterval       = ref(null)
 let isWalletPolling         = false
-const activePayoutMethods   = ref([])
 const showLightbox          = ref(false)
 const lightboxImageUrl      = ref('')
 const lightboxCaption       = ref('Admin Payment Proof Receipt')
@@ -781,14 +779,12 @@ function closeLightbox() {
 async function fetchMyPayments(silent = false) {
   if (!silent) ui.startLoading('Loading history...')
   try {
-    const [depRes, wdRes, payoutRes] = await Promise.all([
+    const [depRes, wdRes] = await Promise.all([
       api.get('/payments/my'),
-      api.get('/withdrawals/my'),
-      api.get('/withdrawals/payout-methods')
+      api.get('/withdrawals/my')
     ])
     payments.value = depRes.data.data
     withdrawalRequests.value = wdRes.data.data
-    activePayoutMethods.value = payoutRes.data.data
     await auth.fetchMe()
   } catch {}
   finally {
@@ -856,6 +852,11 @@ const { tiers: tierList, ensureTiersLoaded } = useTiers()
 const currentTierConfig = computed(() => {
   return tierList.value.find(t => t.key === auth.user?.vipTier) || tierList.value[0] || null
 })
+
+// Per-request withdrawal cap for the player's current tier (0 until the
+// tier matrix has loaded) -- mirrors config/tiers.js' withdrawLimit, which
+// POST /withdrawals/request also enforces server-side.
+const withdrawTierLimit = computed(() => currentTierConfig.value?.withdrawLimit || 0)
 
 function bonusPercentFor(methodKey) {
   if (!auth.user?.hasReceivedDepositBonus) {
@@ -1009,17 +1010,12 @@ async function submitDeposit() {
   }
 }
 
-function openWithdrawModal(method) {
-  withdrawMethod.value = method
-  showWithdrawModal.value = true
+function openChimeWithdraw() {
+  expandedWithdrawMethod.value = 'chime'
   withdrawAmount.value = ''
   receiverTag.value = ''
   receiverName.value = ''
   receiverQrPreview.value = null
-}
-
-function closeWithdrawModal() {
-  showWithdrawModal.value = false
 }
 
 function triggerWithdrawQrInput() {
@@ -1057,6 +1053,9 @@ async function submitWithdrawal() {
   if (amt > (auth.user?.depositBalance || 0)) {
     ui.warning('Insufficient deposit balance.'); return
   }
+  if (amt > withdrawTierLimit.value) {
+    ui.warning(`Your ${currentTierConfig.value?.label || ''} tier allows withdrawals up to $${withdrawTierLimit.value.toFixed(2)} per request.`); return
+  }
   if (!receiverTag.value.trim()) {
     ui.warning('Please enter your payout destination tag.'); return
   }
@@ -1068,18 +1067,18 @@ async function submitWithdrawal() {
   try {
     const { data } = await api.post('/withdrawals/request', {
       amount: amt,
-      method: withdrawMethod.value,
+      method: 'chime',
       receiverTag: receiverTag.value.trim(),
       receiverName: receiverName.value.trim(),
       receiverQrUrl: receiverQrPreview.value || ''
     })
-    
+
     withdrawalRequests.value.unshift(data.data)
     if (auth.user) {
       auth.user.depositBalance = data.currentBalance
     }
-    
-    showWithdrawModal.value = false
+
+    expandedWithdrawMethod.value = null
     ui.success(`Withdrawal request submitted! Ticket ID: ${data.data.ticketId}`)
   } catch (e) {
     ui.error(e.response?.data?.message || 'Failed to submit withdrawal request')
