@@ -9,35 +9,99 @@
         <p class="text-on-surface-variant text-lg mt-1">The tables are hot tonight. Ready for the next win?</p>
       </div>
 
-      <!-- Bento Grid: Wallet + VIP -->
+      <!-- Bento Grid: Wallet + Referral -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg">
-        <!-- Wallet -->
-        <div class="lg:col-span-8 glass rounded-xl p-lg relative overflow-hidden min-h-[200px] flex flex-col justify-between">
-          <div class="absolute top-0 right-0 p-lg opacity-10">
-            <span class="material-symbols-outlined text-[120px]">payments</span>
-          </div>
-          <div>
-            <span class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">AVAILABLE BALANCE</span>
-            <div class="flex items-baseline gap-sm mt-1">
-              <span class="font-display font-bold text-6xl text-primary">${{ fmtMoney(auth.user?.depositBalance) }}</span>
+        <!-- Balance + Tier, stacked -->
+        <div class="lg:col-span-6 flex flex-col gap-lg">
+          <!-- Balance -->
+          <div class="glass rounded-xl p-lg relative overflow-hidden min-h-[200px] flex flex-col justify-between flex-grow">
+            <div class="absolute top-0 right-0 p-lg opacity-10">
+              <span class="material-symbols-outlined text-[120px]">payments</span>
+            </div>
+            <div class="relative">
+              <span class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">AVAILABLE BALANCE</span>
+              <div class="flex items-baseline gap-sm mt-1">
+                <span class="font-display font-bold text-6xl text-primary">${{ fmtMoney(auth.user?.depositBalance) }}</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-md mt-lg relative">
+              <router-link to="/wallet" class="btn-primary text-sm">DEPOSIT</router-link>
+              <router-link to="/wallet" class="btn-ghost text-sm">WITHDRAW</router-link>
             </div>
           </div>
-          <div class="flex flex-wrap gap-md mt-lg">
-            <router-link to="/wallet" class="btn-primary text-sm">DEPOSIT</router-link>
-            <router-link to="/wallet" class="btn-ghost text-sm">WITHDRAW</router-link>
+
+          <!-- Tier -->
+          <div class="glass rounded-xl p-lg flex items-center gap-lg relative overflow-hidden">
+            <div class="animate-shimmer absolute inset-0 opacity-20 pointer-events-none"></div>
+            <div class="w-16 h-16 gold-gradient rounded-full flex items-center justify-center shadow-gold flex-shrink-0 relative">
+              <span class="material-symbols-outlined text-on-primary text-3xl" style="font-variation-settings:'FILL' 1">workspace_premium</span>
+            </div>
+            <div class="flex-grow min-w-0 relative">
+              <h3 class="font-display font-bold text-xl text-primary uppercase">{{ auth.user?.vipTier?.replace('_',' ') }}</h3>
+              <p class="text-xs text-on-surface-variant mt-0.5">{{ vipProgress.pointsLabel }}</p>
+              <div class="w-full bg-surface-container-highest h-2 rounded-full mt-sm border border-outline-variant overflow-hidden">
+                <div class="bg-primary h-full shadow-gold" :style="`width: ${vipProgress.percent}%`"></div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- VIP -->
-        <div class="lg:col-span-4 glass rounded-xl p-lg flex flex-col items-center justify-center text-center relative overflow-hidden">
-          <div class="animate-shimmer absolute inset-0 opacity-20 pointer-events-none"></div>
-          <div class="w-20 h-20 gold-gradient rounded-full flex items-center justify-center mb-md shadow-gold">
-            <span class="material-symbols-outlined text-on-primary text-4xl" style="font-variation-settings:'FILL' 1">workspace_premium</span>
+        <!-- Referral Bonus -->
+        <div class="lg:col-span-6 glass rounded-xl p-lg flex flex-col border border-primary/20 shadow-gold-sm relative overflow-hidden">
+          <div class="animate-shimmer absolute inset-0 opacity-10 pointer-events-none"></div>
+          <div class="flex items-center gap-sm mb-md relative">
+            <span class="material-symbols-outlined text-primary text-2xl">group_add</span>
+            <h3 class="font-display font-bold text-2xl text-on-surface">Referral Bonus</h3>
           </div>
-          <h3 class="font-display font-bold text-2xl text-primary uppercase">{{ auth.user?.vipTier?.replace('_',' ') }}</h3>
-          <p class="text-sm text-on-surface-variant mt-1">{{ vipProgress.pointsLabel }}</p>
-          <div class="w-full bg-surface-container-highest h-2 rounded-full mt-lg border border-outline-variant overflow-hidden">
-            <div class="bg-primary h-full shadow-gold" :style="`width: ${vipProgress.percent}%`"></div>
+
+          <div v-if="referralLoading" class="flex-grow flex items-center justify-center py-xl">
+            <span class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
+          </div>
+
+          <div v-else class="flex flex-col gap-md flex-grow relative">
+            <div class="bg-surface-container rounded-xl p-md space-y-xs border border-outline-variant/30">
+              <p class="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-xs">
+                <span class="material-symbols-outlined text-sm">info</span>
+                How It Works
+              </p>
+              <ul class="text-xs text-on-surface-variant leading-relaxed space-y-1 list-disc list-inside">
+                <li>Share your referral link with a friend.</li>
+                <li>They sign up using your link.</li>
+                <li>When their <strong class="text-on-surface">first deposit</strong> is approved, you earn
+                  <strong class="text-primary">{{ referralData.referralBonusPercent }}%</strong> of that deposit amount, credited straight to your wallet.</li>
+              </ul>
+              <p v-if="!referralData.referralBonusEnabled" class="text-[10px] text-error font-bold pt-xs">
+                Referral bonuses are temporarily paused by the house -- your link still works, but bonus payouts are on hold.
+              </p>
+            </div>
+
+            <div class="space-y-xs">
+              <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Your Referral Link</label>
+              <div class="flex gap-sm">
+                <input :value="referralLink" readonly
+                  class="flex-1 min-w-0 bg-[#0F0A1A] border border-outline-variant rounded-lg p-md text-on-surface text-xs font-mono outline-none" />
+                <button @click="copyReferralLink"
+                  class="shrink-0 btn-primary px-md rounded-lg font-bold text-xs uppercase flex items-center gap-xs active:scale-95 transition-all cursor-pointer">
+                  <span class="material-symbols-outlined text-sm">{{ copied ? 'check' : 'content_copy' }}</span>
+                  {{ copied ? 'Copied' : 'Copy' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-sm text-center mt-auto">
+              <div class="bg-surface-container rounded-lg p-sm">
+                <p class="font-display font-bold text-xl text-on-surface">{{ referralData.totalReferred }}</p>
+                <p class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mt-1">Referred</p>
+              </div>
+              <div class="bg-surface-container rounded-lg p-sm">
+                <p class="font-display font-bold text-xl text-primary">{{ referralData.totalCompleted }}</p>
+                <p class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mt-1">Completed</p>
+              </div>
+              <div class="bg-surface-container rounded-lg p-sm">
+                <p class="font-display font-bold text-xl text-primary">${{ referralData.totalEarned.toFixed(2) }}</p>
+                <p class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mt-1">Earned</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -122,8 +186,8 @@
                 <p class="font-medium text-on-surface capitalize">{{ tx.type }}</p>
                 <p class="text-xs text-on-surface-variant">{{ formatDate(tx.createdAt) }}</p>
               </div>
-              <span class="font-bold" :class="['win','deposit','bonus'].includes(tx.type) ? 'text-primary' : 'text-on-surface-variant'">
-                {{ ['win','deposit','bonus'].includes(tx.type) ? '+' : '-' }}${{ fmtMoney(tx.amount) }}
+              <span class="font-bold" :class="tx.type === 'withdrawal' || tx.type === 'loss' ? 'text-on-surface-variant' : 'text-primary'">
+                {{ tx.type === 'withdrawal' || tx.type === 'loss' ? '-' : '+' }}${{ fmtMoney(tx.amount) }}
               </span>
             </div>
           </div>
@@ -150,7 +214,39 @@ const gamesStore   = useGamesStore()
 const gameAccounts = ref([])
 const transactions = ref([])
 
+const referralLoading = ref(true)
+const copied = ref(false)
+const referralData = ref({
+  referralCode: '',
+  referralBonusEnabled: true,
+  referralBonusPercent: 0,
+  totalReferred: 0,
+  totalCompleted: 0,
+  totalEarned: 0
+})
+const referralLink = computed(() => referralData.value.referralCode
+  ? `${window.location.origin}/register?ref=${referralData.value.referralCode}`
+  : '')
+
+async function copyReferralLink() {
+  try {
+    await navigator.clipboard.writeText(referralLink.value)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 2000)
+  } catch (e) {
+    ui.error('Failed to copy link -- please copy it manually.')
+  }
+}
+
 onMounted(async () => {
+  // Fetched independently of the main dashboard payload below (not part of
+  // that Promise.all/startLoading pair) so a slow referral lookup never
+  // delays the rest of the page from appearing.
+  api.get('/bonuses/my-referral')
+    .then(({ data }) => { referralData.value = data.data })
+    .catch(() => { ui.error('Failed to load your referral info') })
+    .finally(() => { referralLoading.value = false })
+
   ui.startLoading('Loading Dashboard Data...')
   try {
     const [accRes, txRes] = await Promise.all([
@@ -208,8 +304,12 @@ ensureTiersLoaded()
 
 const vipProgress = computed(() => {
   const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeDepositTotal || 0)
-  if (progress.isMaxTier) {
-    return { pointsLabel: 'Maximum VIP Tier Reached', percent: 100 }
+  // computeTierProgress's own "tier matrix hasn't loaded yet" early-return
+  // sets isMaxTier: false alongside nextTier: null -- guard both here so
+  // that brief window (before ensureTiersLoaded() resolves) renders as a
+  // harmless 0% bar instead of crashing on nextTier.label.
+  if (progress.isMaxTier || !progress.nextTier) {
+    return { pointsLabel: progress.isMaxTier ? 'Maximum VIP Tier Reached' : '', percent: progress.percent }
   }
   return {
     pointsLabel: `$${progress.amountNeeded.toFixed(2)} deposit to ${progress.nextTier.label}`,

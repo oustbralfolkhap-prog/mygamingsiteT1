@@ -273,11 +273,9 @@ onMounted(async () => {
 })
 
 function handleReferClick() {
-  if (auth.isLoggedIn) {
-    ui.openReferralModal()
-  } else {
-    router.push('/register')
-  }
+  // Referral details (link, stats, how-it-works) moved into the player
+  // Dashboard -- there's no modal to open here anymore.
+  router.push(auth.isLoggedIn ? '/dashboard' : '/register')
 }
 
 // Three states: a guest is pitched the signup bonus, a logged-in player who
