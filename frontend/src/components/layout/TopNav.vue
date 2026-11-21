@@ -2,48 +2,49 @@
   <header class="fixed top-[var(--install-banner-h)] w-full md:left-64 md:w-[calc(100%-16rem)] z-40 bg-background/80 backdrop-blur-xl border-b border-outline-variant shadow-md transition-[top] duration-300">
       <div class="flex justify-between items-center px-sm py-sm md:px-gutter md:py-md">
       <!-- Logo & Mobile Drawer Trigger -->
-      <div class="flex items-center gap-xs sm:gap-sm">
+      <div class="flex items-center gap-[2px] sm:gap-sm shrink-0">
         <!-- Mobile Hamburger -->
-        <button @click="ui.toggleSidebar()" class="md:hidden p-1 text-on-surface-variant hover:text-primary transition-colors cursor-pointer mr-xs flex items-center justify-center">
-          <span class="material-symbols-outlined text-2xl">menu</span>
+        <button @click="ui.toggleSidebar()" class="md:hidden p-1 text-on-surface-variant hover:text-primary transition-colors cursor-pointer mr-[2px] flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-xl sm:text-2xl">menu</span>
         </button>
-        
-        <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer md:hidden flex items-center gap-xs no-underline">
-          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-9 w-9 object-contain" />
+
+        <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer md:hidden flex items-center gap-[2px] no-underline shrink-0">
+          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-7 w-7 sm:h-9 sm:w-9 object-contain" />
           <div class="flex flex-col leading-none">
-            <span class="text-sm font-bold text-primary">Uptown</span>
-            <span class="text-[9px] font-bold text-secondary uppercase tracking-wider mt-0.5">Slots</span>
+            <span class="text-xs sm:text-sm font-bold text-primary">Uptown</span>
+            <span class="text-[8px] sm:text-[9px] font-bold text-secondary uppercase tracking-wider mt-0.5">Slots</span>
           </div>
         </router-link>
       </div>
 
       <!-- Right Side -->
-      <div class="flex items-center gap-xs sm:gap-md">
+      <div class="flex items-center gap-[2px] sm:gap-md">
         <template v-if="auth.isLoggedIn">
           <!-- Balances (Deposit Cash and Freeplay Promo credit) -->
-          <div class="flex items-center gap-xs sm:gap-md">
+          <div class="flex items-center gap-[3px] sm:gap-md">
             <!-- Deposit Cash Wallet -->
-            <div class="flex items-center gap-xs bg-[#1f1b13] px-2 py-1 sm:px-md sm:py-2 rounded-lg sm:rounded-xl border border-primary/25 shadow-gold-sm hover:scale-102 transition-transform duration-300">
-              <span class="material-symbols-outlined text-primary text-xs sm:text-base" style="font-variation-settings:'FILL' 1">payments</span>
+            <router-link to="/wallet" class="flex items-center gap-[2px] bg-[#1f1b13] px-1.5 py-1 sm:px-md sm:py-2 rounded-lg sm:rounded-xl border border-primary/25 shadow-gold-sm hover:scale-102 transition-transform duration-300 no-underline">
+              <span class="material-symbols-outlined text-primary text-[10px] sm:text-base" style="font-variation-settings:'FILL' 1">payments</span>
               <div class="flex flex-col leading-none">
-                <span class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5 hidden sm:block">Deposit</span>
-                <span class="text-xs sm:text-sm font-black text-primary">${{ formatBalance(auth.user?.depositBalance) }}</span>
+                <span class="text-[6px] sm:text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Deposit</span>
+                <span class="text-[10px] sm:text-sm font-black text-primary">${{ formatBalance(auth.user?.depositBalance) }}</span>
               </div>
-            </div>
+            </router-link>
             <!-- Freeplay Wallet -->
-            <div class="flex items-center gap-xs bg-[#190a2e] px-2 py-1 sm:px-md sm:py-2 rounded-lg sm:rounded-xl border border-secondary/25 shadow-purple hover:scale-102 transition-transform duration-300">
-              <span class="material-symbols-outlined text-secondary text-xs sm:text-base" style="font-variation-settings:'FILL' 1">stars</span>
+            <div class="flex items-center gap-[2px] bg-[#190a2e] px-1.5 py-1 sm:px-md sm:py-2 rounded-lg sm:rounded-xl border border-secondary/25 shadow-purple hover:scale-102 transition-transform duration-300">
+              <span class="material-symbols-outlined text-secondary text-[10px] sm:text-base" style="font-variation-settings:'FILL' 1">stars</span>
               <div class="flex flex-col leading-none">
-                <span class="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5 hidden sm:block">Freeplay</span>
-                <span class="text-xs sm:text-sm font-black text-secondary">${{ formatBalance(auth.user?.freeplayBalance) }}</span>
+                <span class="text-[6px] sm:text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Freeplay</span>
+                <span class="text-[10px] sm:text-sm font-black text-secondary">${{ formatBalance(auth.user?.freeplayBalance) }}</span>
               </div>
             </div>
           </div>
 
-          <!-- Deposit Button -->
+          <!-- Deposit Button: icon-only below 430px, full text button from 430px up -->
           <router-link to="/wallet"
-            class="hidden sm:flex gold-gradient text-on-primary px-md py-2 rounded-lg font-bold text-xs uppercase active:scale-95 transition-transform cursor-pointer shadow-gold hover:brightness-110">
-            DEPOSIT
+            class="flex items-center justify-center gold-gradient text-on-primary w-6 h-6 shrink-0 min-[430px]:w-auto min-[430px]:h-auto min-[430px]:px-md min-[430px]:py-2 rounded-full min-[430px]:rounded-lg font-bold text-xs uppercase active:scale-95 transition-transform cursor-pointer shadow-gold hover:brightness-110">
+            <span class="material-symbols-outlined text-sm min-[430px]:hidden">add</span>
+            <span class="hidden min-[430px]:inline">DEPOSIT</span>
           </router-link>
 
           <!-- Notifications -->
