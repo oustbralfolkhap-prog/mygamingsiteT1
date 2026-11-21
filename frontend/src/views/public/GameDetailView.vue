@@ -7,9 +7,8 @@
            creation, balance management) is blocked -- vendor maintenance
            means nothing here would actually work right now. -->
       <section v-if="game?.underUpdate" class="px-margin-mobile md:px-margin-desktop py-3xl max-w-3xl mx-auto w-full text-center">
-        <div v-if="getGameCover(game.id)" class="w-32 md:w-40 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mx-auto mb-lg bg-[#171324] relative flex items-center justify-center p-1.5">
-          <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
-          <img :src="getGameCover(game.id)" class="w-full h-full object-contain z-10 relative grayscale opacity-60" />
+        <div v-if="getGameCover(game.id)" class="w-32 md:w-40 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mx-auto mb-lg bg-[#171324] relative">
+          <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover grayscale opacity-60" />
         </div>
         <span v-else class="material-symbols-outlined text-primary text-6xl block mb-lg">build</span>
         <h2 class="font-display font-extrabold text-3xl md:text-5xl text-on-surface mb-md">{{ game?.displayName }} is Under Update</h2>
@@ -36,11 +35,8 @@
 
         <div class="relative z-10 h-full flex flex-col sm:flex-row items-end px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
           <!-- Game Cover Card on Left -->
-          <div v-if="game && getGameCover(game.id)" class="w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mr-xl flex-shrink-0 hidden sm:block transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative flex items-center justify-center p-1.5">
-            <!-- Blurred ambient background -->
-            <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
-            <!-- Crisp centered cover -->
-            <img :src="getGameCover(game.id)" class="w-full h-full object-contain z-10 relative" />
+          <div v-if="game && getGameCover(game.id)" class="w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mr-xl flex-shrink-0 hidden sm:block transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative">
+            <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover" />
           </div>
           
           <div class="flex-grow flex flex-col justify-end z-10">
@@ -347,9 +343,8 @@
           <router-link v-for="rg in relatedGames" :key="rg.id" :to="`/games/${rg.id}`"
             class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40">
 
-            <div v-if="getGameCover(rg.id)" class="aspect-[143/209] w-full overflow-hidden flex items-center justify-center bg-[#171324] relative p-2">
-              <img :src="getGameCover(rg.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-30 pointer-events-none" />
-              <img :src="getGameCover(rg.id)" loading="lazy" class="w-full h-full object-contain z-10 group-hover:scale-105 transition-transform duration-500 relative" />
+            <div v-if="getGameCover(rg.id)" class="aspect-[143/209] w-full overflow-hidden relative bg-[#171324]">
+              <img :src="getGameCover(rg.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
             </div>
             <div v-else class="aspect-[143/209] w-full flex flex-col items-center justify-center p-lg relative"
