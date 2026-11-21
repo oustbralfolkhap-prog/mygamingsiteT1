@@ -155,11 +155,17 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
 // Get player's personal withdrawal request logs
 router.get('/my', protect, async (req, res) => {
   try {
-    const requests = await WithdrawalRequest.find({ userId: req.user._id })
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .lean();
-    res.json({ success: true, data: requests });
+    const { page = 1, limit = 20 } = req.query;
+    const query = { userId: req.user._id };
+    const [requests, total] = await Promise.all([
+      WithdrawalRequest.find(query)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .lean(),
+      WithdrawalRequest.countDocuments(query)
+    ]);
+    res.json({ success: true, data: requests, pagination: { page: Number(page), limit: Number(limit), total } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

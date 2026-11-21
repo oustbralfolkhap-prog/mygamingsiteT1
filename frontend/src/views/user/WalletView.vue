@@ -475,7 +475,7 @@
               class="px-md py-xs rounded-full text-xs font-bold uppercase transition-all">{{ f }}</button>
           </div>
         </div>
-        <div class="flex-1 overflow-y-auto min-h-[300px]" style="scrollbar-width: thin;">
+        <div class="flex-1 overflow-y-auto min-h-[300px]" style="scrollbar-width: thin;" @scroll="onTransactionHistoryScroll">
           <div v-if="unifiedTransactions.length === 0" class="p-xl text-center">
             <span class="material-symbols-outlined text-on-surface-variant text-5xl block mb-sm">receipt_long</span>
             <p class="text-on-surface-variant">No transactions yet</p>
@@ -522,6 +522,13 @@
                 }">{{ tx.displayStatus }}</span>
             </div>
           </div>
+
+          <div v-if="loadingMoreTx" class="p-md flex justify-center">
+            <LoadingSpinner size="sm" />
+          </div>
+          <p v-else-if="!hasMoreTransactions && unifiedTransactions.length > 0" class="p-md text-center text-[10px] text-on-surface-variant/70">
+            No more transactions
+          </p>
         </div>
       </div>
     </div>
@@ -575,6 +582,23 @@ const payments           = ref([])
 const txFilter           = ref('All')
 const txFilters          = ['All', 'Pending', 'Approved']
 const submittingDeposit  = ref(false)
+
+// Transaction History pagination -- both /payments/my and /withdrawals/my
+// are real paginated endpoints now (page+limit+total), but rather than
+// tracking separate page cursors for two collections that get merged into
+// one list, it's simpler and just as cheap at this scale to keep a single
+// growing "how many of each am I currently showing" window and always
+// refetch page 1 at that window size. That one mechanism also doubles as
+// the silent-refresh path (poll/notification-triggered) picking up status
+// changes without losing whatever depth the user already scrolled to.
+const paymentsLimit      = ref(20)
+const withdrawalsLimit   = ref(20)
+const paymentsTotal      = ref(0)
+const withdrawalsTotal   = ref(0)
+const loadingMoreTx      = ref(false)
+const hasMoreTransactions = computed(() =>
+  payments.value.length < paymentsTotal.value || withdrawalRequests.value.length < withdrawalsTotal.value
+)
 
 // Replaces the old popup-modal flow: clicking Chime/PayPal expands this
 // inline, in place of the method list, instead of opening an overlay.
@@ -780,15 +804,42 @@ async function fetchMyPayments(silent = false) {
   if (!silent) ui.startLoading('Loading history...')
   try {
     const [depRes, wdRes] = await Promise.all([
-      api.get('/payments/my'),
-      api.get('/withdrawals/my')
+      api.get(`/payments/my?page=1&limit=${paymentsLimit.value}`),
+      api.get(`/withdrawals/my?page=1&limit=${withdrawalsLimit.value}`)
     ])
     payments.value = depRes.data.data
+    paymentsTotal.value = depRes.data.pagination?.total ?? depRes.data.data.length
     withdrawalRequests.value = wdRes.data.data
+    withdrawalsTotal.value = wdRes.data.pagination?.total ?? wdRes.data.data.length
     await auth.fetchMe()
   } catch {}
   finally {
     if (!silent) ui.stopLoading()
+  }
+}
+
+// Scroll-triggered: grows the "window" size for whichever source(s) still
+// have more left, then refetches page 1 at that new size via
+// fetchMyPayments -- see its definition for why this reuses the same
+// refresh path instead of true cursor-based pagination.
+async function loadMoreTransactions() {
+  if (loadingMoreTx.value || !hasMoreTransactions.value) return
+  loadingMoreTx.value = true
+  try {
+    if (payments.value.length < paymentsTotal.value) paymentsLimit.value += 20
+    if (withdrawalRequests.value.length < withdrawalsTotal.value) withdrawalsLimit.value += 20
+    await fetchMyPayments(true)
+  } finally {
+    loadingMoreTx.value = false
+  }
+}
+
+// Fires on the Transaction History panel's own scroll container -- loads
+// the next window once the user nears the bottom.
+function onTransactionHistoryScroll(event) {
+  const el = event.target
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 150) {
+    loadMoreTransactions()
   }
 }
 

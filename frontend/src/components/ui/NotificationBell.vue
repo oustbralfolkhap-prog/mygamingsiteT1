@@ -12,7 +12,7 @@
     <div v-if="open" @click="open = false" class="fixed inset-0 z-[55]"></div>
 
     <Transition name="fade">
-      <div v-if="open"
+      <div v-if="open" @scroll="onScroll"
         class="absolute right-0 top-full mt-sm w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto glass-purple rounded-2xl shadow-2xl border border-outline-variant/30 z-[56]">
         <div class="px-lg py-md border-b border-outline-variant/30 sticky top-0 bg-surface-container/95 backdrop-blur-sm">
           <p class="font-display font-bold text-sm text-on-surface">Notifications</p>
@@ -37,6 +37,13 @@
               <p class="text-[10px] text-on-surface-variant/70 mt-1">{{ formatTime(n.createdAt) }}</p>
             </div>
           </div>
+
+          <div v-if="notifications.loadingMore" class="p-md flex justify-center">
+            <span class="material-symbols-outlined animate-spin text-on-surface-variant text-lg">progress_activity</span>
+          </div>
+          <p v-else-if="!notifications.hasMore" class="p-md text-center text-[10px] text-on-surface-variant/70">
+            No more notifications
+          </p>
         </div>
       </div>
     </Transition>
@@ -57,6 +64,13 @@ onMounted(() => {
 function toggle() {
   open.value = !open.value
   if (open.value) notifications.markAllRead()
+}
+
+function onScroll(event) {
+  const el = event.target
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 100) {
+    notifications.loadMoreNotifications()
+  }
 }
 
 function toneClass(tone) {

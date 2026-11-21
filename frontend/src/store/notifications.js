@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
 
@@ -15,15 +15,41 @@ export const useNotificationsStore = defineStore('notifications', () => {
   const items = ref([])
   const unreadCount = ref(0)
   const loaded = ref(false)
+  const page = ref(1)
+  const total = ref(0)
+  const loadingMore = ref(false)
+  const hasMore = computed(() => items.value.length < total.value)
 
   async function fetchNotifications() {
     try {
-      const { data } = await api.get('/users/notifications')
+      const { data } = await api.get('/users/notifications?page=1&limit=20')
       items.value = data.data
       unreadCount.value = data.unreadCount
+      total.value = data.pagination?.total ?? data.data.length
+      page.value = 1
       loaded.value = true
     } catch (e) {
       console.error('Failed to load notifications', e)
+    }
+  }
+
+  // Scroll-triggered from the bell dropdown -- appends the next page rather
+  // than replacing items.value, since (unlike Wallet's transaction list)
+  // nothing here needs to be refreshed in place: new notifications only ever
+  // arrive live via the socket (prepended by handleIncoming below), never by
+  // mutating an already-loaded one.
+  async function loadMoreNotifications() {
+    if (loadingMore.value || !hasMore.value) return
+    loadingMore.value = true
+    try {
+      const nextPage = page.value + 1
+      const { data } = await api.get(`/users/notifications?page=${nextPage}&limit=20`)
+      items.value.push(...data.data)
+      page.value = nextPage
+    } catch (e) {
+      console.error('Failed to load more notifications', e)
+    } finally {
+      loadingMore.value = false
     }
   }
 
@@ -48,6 +74,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
   function handleIncoming(notification) {
     items.value.unshift(notification)
     unreadCount.value += 1
+    total.value += 1
 
     if (notification.type === 'chat_reply') return
 
@@ -63,5 +90,6 @@ export const useNotificationsStore = defineStore('notifications', () => {
     bellSound.play().catch(() => {})
   }
 
-  return { items, unreadCount, loaded, fetchNotifications, markAllRead, handleIncoming }
+  return { items, unreadCount, loaded, hasMore, loadingMore,
+           fetchNotifications, loadMoreNotifications, markAllRead, handleIncoming }
 })

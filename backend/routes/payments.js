@@ -79,11 +79,17 @@ router.post('/submit', protect, financialLimiter, async (req, res) => {
 // Get user's personal payment confirmation history
 router.get('/my', protect, async (req, res) => {
   try {
-    const payments = await PaymentConfirmation.find({ userId: req.user._id })
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .lean();
-    res.json({ success: true, data: payments });
+    const { page = 1, limit = 20 } = req.query;
+    const query = { userId: req.user._id };
+    const [payments, total] = await Promise.all([
+      PaymentConfirmation.find(query)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .lean(),
+      PaymentConfirmation.countDocuments(query)
+    ]);
+    res.json({ success: true, data: payments, pagination: { page: Number(page), limit: Number(limit), total } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

@@ -223,15 +223,19 @@ router.get('/transactions', protect, async (req, res) => {
 router.get('/notifications', protect, async (req, res) => {
   try {
     const { page = 1, limit = 20 } = req.query;
-    const [notifications, unreadCount] = await Promise.all([
+    const [notifications, unreadCount, total] = await Promise.all([
       Notification.find({ userId: req.user._id })
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(Number(limit))
         .lean(),
-      Notification.countDocuments({ userId: req.user._id, isRead: false })
+      Notification.countDocuments({ userId: req.user._id, isRead: false }),
+      // Total (read + unread) -- separate from unreadCount above (which
+      // drives the bell badge) and needed so the dropdown knows whether
+      // there's another page left to load on scroll.
+      Notification.countDocuments({ userId: req.user._id })
     ]);
-    res.json({ success: true, data: notifications, unreadCount });
+    res.json({ success: true, data: notifications, unreadCount, pagination: { page: Number(page), limit: Number(limit), total } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
