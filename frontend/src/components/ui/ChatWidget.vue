@@ -197,31 +197,61 @@ async function ensureChatSession() {
   }
 }
 
+// ChatWidget mounts globally in App.vue as a sibling of <router-view>, so on
+// a fresh page load it races the router guard's auth.fetchMe() instead of
+// waiting on it. A valid token is already in auth.token synchronously (read
+// from localStorage at store creation), but auth.isLoggedIn also requires
+// auth.user, which only arrives once fetchMe() resolves -- so without this
+// wait, every already-logged-in page load would initialize chat as a guest
+// first (wasted /support/guest + /support/active + .../messages calls),
+// then immediately re-initialize for real the moment auth.isLoggedIn flips
+// true, doubling the widget's network cost on every page. Resolves
+// immediately (no wait) for a genuine logged-out visitor, who has no token
+// to resolve in the first place.
+function waitForAuthResolved(timeoutMs = 4000) {
+  return new Promise((resolve) => {
+    if (auth.user || !auth.token) { resolve(); return }
+    const stop = watch(() => [auth.user, auth.token], () => {
+      if (auth.user || !auth.token) {
+        stop()
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+    const timer = setTimeout(() => { stop(); resolve() }, timeoutMs)
+  })
+}
+
 // Initialize widget features for whoever is here -- a real session or a
 // freshly-minted guest one.
 onMounted(async () => {
+  if (auth.token && !auth.user) {
+    await waitForAuthResolved()
+  }
   if (await ensureChatSession()) {
     initWidget()
   }
+
+  // Registered only now (after the initial resolution above), so this only
+  // reacts to a genuine LATER login/logout while the widget is already
+  // mounted -- never to auth.isLoggedIn's initial settling, which the wait
+  // above already accounted for.
+  watch(() => auth.isLoggedIn, async () => {
+    disconnectSocket()
+    activeThread.value = null
+    selectedMessages.value = []
+    hasUnread.value = false
+    // Logging in consumes/merges the guest token server-side (see
+    // routes/auth.js) and the login views already clear it locally; logging
+    // out just needs a fresh guest session so chat keeps working.
+    if (await ensureChatSession()) {
+      initWidget()
+    }
+  })
 })
 
 onUnmounted(() => {
   disconnectSocket()
-})
-
-// Monitor authentication state changes (login/logout happening elsewhere in
-// the app while the widget is already mounted).
-watch(() => auth.isLoggedIn, async (newVal) => {
-  disconnectSocket()
-  activeThread.value = null
-  selectedMessages.value = []
-  hasUnread.value = false
-  // Logging in consumes/merges the guest token server-side (see
-  // routes/auth.js) and the login views already clear it locally; logging
-  // out just needs a fresh guest session so chat keeps working.
-  if (await ensureChatSession()) {
-    initWidget()
-  }
 })
 
 // Watch the open state.
