@@ -1,16 +1,12 @@
 <template>
   <div class="min-h-screen bg-background flex items-center justify-center overflow-hidden relative">
-    <!-- Atmospheric Background: a blurred, dark-overlaid collage of the same
-         game cover art shown elsewhere on the site -- thematic texture, not
-         a distraction from the form (see getGameCover callers in Home/Games/
-         GameDetailView for the same asset source). -->
+    <!-- Atmospheric Background: a single pre-composed mosaic image (built
+         from our own game cover art, see src/assets/auth-background.jpg)
+         instead of a live CSS grid -- no per-tile aspect-ratio/crop logic
+         to fight with, it's just one static image. -->
     <div class="fixed inset-0 z-0 overflow-hidden">
-      <div class="w-full h-full" style="background: radial-gradient(ellipse at center, #1A122B 0%, #16130B 70%)"></div>
-      <div class="absolute inset-0 grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1 scale-110" style="filter: blur(18px);">
-        <img v-for="(id, i) in collageCovers" :key="i" :src="getGameCover(id)" loading="lazy" alt=""
-          class="w-full aspect-square object-cover" />
-      </div>
-      <div class="absolute inset-0" style="background: radial-gradient(ellipse at center, rgba(15,10,26,0.80) 0%, rgba(15,10,26,0.94) 55%, #0F0A1A 100%)"></div>
+      <img :src="authBackground" alt="" class="absolute inset-0 w-full h-full object-cover" />
+      <div class="absolute inset-0 bg-[#16130B]/50"></div>
     </div>
     <div class="fixed top-1/4 left-1/4 w-64 h-64 bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
     <div class="fixed bottom-1/4 right-1/4 w-96 h-96 bg-secondary/10 rounded-full blur-[120px] pointer-events-none"></div>
@@ -26,26 +22,36 @@
     <!-- Modal Card -->
     <main class="relative z-10 w-full max-w-lg px-md my-8">
       <div class="glass-gold rounded-xl overflow-hidden shadow-2xl">
+        <!-- Gold top accent -->
+        <div class="h-1 gold-gradient w-full opacity-70"></div>
         <!-- Branding Header -->
-        <div class="p-lg flex flex-col items-center justify-center border-b border-outline-variant/30 bg-surface-container-low/40">
-          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-24 w-24 object-contain mb-sm" />
-          <h1 class="font-display font-bold text-4xl text-primary tracking-tighter mb-xs">Uptown Slots</h1>
+        <div class="p-sm flex flex-col items-center justify-center border-b border-outline-variant/30 bg-transparent">
+          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="w-12 h-12 object-contain mb-1" />
+          <h1 class="font-display font-extrabold text-xl tracking-tight mb-0.5">
+            <span class="text-on-surface">UPTOWN</span> <span class="text-primary">SLOTS</span>
+          </h1>
           <p class="text-[10px] uppercase tracking-widest text-on-surface-variant">Elite Nightlife Gaming</p>
         </div>
 
         <!-- Content -->
-        <div class="p-lg md:p-xl space-y-lg">
-          
-          <div class="text-center" v-if="viewMode === 'login'">
-            <h2 class="font-display font-bold text-2xl text-secondary uppercase tracking-wider mb-sm">Sign In to Lounge</h2>
-            <p class="text-xs text-on-surface-variant">Log in to your elite profile and access your wallet</p>
+        <div class="p-md space-y-sm">
+
+          <!-- Sign In / Create Account tabs -->
+          <div class="flex bg-surface-container-low/60 rounded-xl p-1 gap-1">
+            <span class="flex-1 text-center py-sm rounded-lg font-bold text-sm gold-gradient text-on-primary shadow-gold-sm">
+              Sign In
+            </span>
+            <router-link :to="{ path: '/register', query: route.query }"
+              class="flex-1 text-center py-sm rounded-lg font-bold text-sm transition-all no-underline text-on-surface-variant hover:text-white">
+              Create Account
+            </router-link>
           </div>
 
           <!-- Google OAuth (Always present in Login mode) -->
-          <div v-if="viewMode === 'login'" class="space-y-md animate-fade-in">
+          <div v-if="viewMode === 'login'" class="space-y-sm animate-fade-in">
             <button @click="loginGoogle"
               :disabled="loading"
-              class="w-full bg-white text-[#1F1F1F] py-md px-lg rounded-xl font-medium flex items-center justify-center gap-md border border-[#747775]
+              class="w-full bg-white text-[#1F1F1F] py-sm px-lg rounded-xl font-medium flex items-center justify-center gap-md border border-[#747775]
                      hover:bg-[#f8f8f8] active:scale-95 transition-all shadow-sm disabled:opacity-50 cursor-pointer">
               <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M23.52 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.44c-.28 1.48-1.13 2.73-2.4 3.58v2.84h3.86c2.26-2.08 3.62-5.16 3.62-8.66z"/>
@@ -54,19 +60,19 @@
                 <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.63l3.98 3.1c.95-2.85 3.6-4.98 6.73-4.98z"/>
               </svg>
               <span class="text-base font-medium">
-                Sign in with Google
+                Continue with Google
               </span>
             </button>
 
             <div class="relative flex items-center py-xs">
               <div class="flex-grow border-t border-outline-variant/20"></div>
-              <span class="flex-shrink mx-md text-[10px] uppercase tracking-widest text-on-surface-variant">OR SIGN IN WITH EMAIL</span>
+              <span class="flex-shrink mx-md text-[10px] uppercase tracking-widest text-on-surface-variant">OR EMAIL LOGIN</span>
               <div class="flex-grow border-t border-outline-variant/20"></div>
             </div>
           </div>
 
           <!-- Forms -->
-          <form @submit.prevent="handleSubmit" novalidate class="space-y-md">
+          <form @submit.prevent="handleSubmit" novalidate class="space-y-sm">
             <!-- General Error Block -->
             <div v-if="formErrors.general" class="bg-error-container/20 border border-error/30 text-error p-md rounded-xl text-xs flex items-center gap-sm animate-fade-in text-left">
               <span class="material-symbols-outlined text-lg shrink-0">error</span>
@@ -130,13 +136,15 @@
             </div>
 
             <!-- Login View -->
-            <div v-else-if="viewMode === 'login'" class="space-y-md animate-fade-in">
-              <!-- Email Input -->
+            <div v-else-if="viewMode === 'login'" class="space-y-sm animate-fade-in">
+              <!-- Email/Username Input -->
               <div>
+                <label class="text-xs font-bold text-on-surface uppercase tracking-wider block mb-1">Email</label>
                 <div class="relative">
-                  <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">mail</span>
-                  <input v-model="emailInput" type="email" placeholder="Email Address" required
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                  <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">alternate_email</span>
+                  <input v-model="emailInput" type="text" placeholder="Email" required
+                    :class="formErrors.email ? 'border-error' : 'border-outline-variant'"
+                    class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                 </div>
                 <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center text-left gap-xs">
                   <span>⚠️ {{ formErrors.email }}</span>
@@ -145,10 +153,12 @@
 
               <!-- Password Input -->
               <div>
+                <label class="text-xs font-bold text-on-surface uppercase tracking-wider block mb-1">Password</label>
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
                   <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="Password" required
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                    :class="formErrors.password ? 'border-error' : 'border-outline-variant'"
+                    class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
                   <button @click="showPassword = !showPassword" type="button"
                     class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                     <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
@@ -160,7 +170,7 @@
               </div>
 
               <!-- Forgot Password link -->
-              <div class="text-right -mt-sm animate-fade-in">
+              <div class="text-right animate-fade-in">
                 <button @click="viewMode = 'forgot'; passwordInput = ''; confirmPasswordInput = ''; formErrors = { email: '', password: '', confirmPassword: '', otp: '', general: '' }" type="button"
                   class="text-[10px] text-primary font-bold hover:underline cursor-pointer bg-transparent border-none p-0 inline">
                   Forgot Password?
@@ -169,9 +179,9 @@
 
               <!-- Submit Login -->
               <button type="submit" :disabled="loading"
-                class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
+                class="w-full btn-primary py-md rounded-xl font-display font-bold flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
-                <span>{{ loading ? 'Signing In...' : 'Sign In with Email' }}</span>
+                <span>{{ loading ? 'Signing In...' : 'Login' }}</span>
                 <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
             </div>
@@ -194,7 +204,8 @@
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">mail</span>
                   <input v-model="emailInput" type="email" placeholder="Registered Email" required
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                    :class="formErrors.email ? 'border-error' : 'border-outline-variant'"
+                    class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                 </div>
                 <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ {{ formErrors.email }}</span>
@@ -246,7 +257,8 @@
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
                   <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="New Password (min. 6 characters)" required
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                    :class="formErrors.password ? 'border-error' : 'border-outline-variant'"
+                    class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
                   <button @click="showPassword = !showPassword" type="button"
                     class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                     <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
@@ -262,7 +274,8 @@
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
                   <input v-model="confirmPasswordInput" :type="showPassword ? 'text' : 'password'" placeholder="Confirm Password" required
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                    :class="(formErrors.confirmPassword || (passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput)) ? 'border-error' : 'border-outline-variant'"
+                    class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
                   <button @click="showPassword = !showPassword" type="button"
                     class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                     <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
@@ -306,34 +319,7 @@
               </div>
             </div>
           </form>
-
-          <!-- Create VIP Account link -->
-          <div v-if="viewMode === 'login'" class="text-center pt-md border-t border-outline-variant/10">
-            <span class="text-xs text-on-surface-variant mr-xs">New to Uptown Slots?</span>
-            <router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
-              Create Account
-            </router-link>
-          </div>
-
-          <p class="text-center text-[10px] text-on-surface-variant">
-            By continuing, you confirm you are 18+ and agree to our Terms of Service.
-            <br/><span class="font-bold text-secondary uppercase tracking-wider">Play Responsibly.</span>
-          </p>
         </div>
-        <!-- Gold accent bar -->
-        <div class="h-1 gold-gradient w-full opacity-50"></div>
-      </div>
-
-      <!-- Trust badges -- only claims we can actually back (real TLS
-           encryption); no fabricated player counts. -->
-      <div class="flex items-center justify-center gap-md mt-lg text-[10px] text-on-surface-variant">
-        <span class="flex items-center gap-xs">
-          <span class="material-symbols-outlined text-sm text-primary">verified_user</span> 256-Bit SSL Encrypted
-        </span>
-        <span class="w-1 h-1 rounded-full bg-on-surface-variant/40"></span>
-        <span class="flex items-center gap-xs">
-          <span class="material-symbols-outlined text-sm text-primary">shield</span> Play Responsibly
-        </span>
       </div>
     </main>
   </div>
@@ -347,22 +333,9 @@ import { useUiStore } from '@/store/ui'
 import api, { getGuestToken, clearGuestToken } from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import OtpInput from '@/components/ui/OtpInput.vue'
+import authBackground from '@/assets/auth-background.jpg'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// Background collage: same Cloudinary cover assets used on Home/Games/
-// GameDetailView, tiled + blurred behind the form (see the atmospheric
-// background block above). Repeated a few times since there are only 14
-// unique covers but the grid needs more tiles to fill a large screen.
-const GAMES_WITH_COVERS = [
-  'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room',
-  'fire_kirin', 'cash_machine', 'panda_masters', 'vblink',
-  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'
-]
-const collageCovers = Array(3).fill(GAMES_WITH_COVERS).flat()
-function getGameCover(gameId) {
-  return `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
-}
 
 const route         = useRoute()
 const router        = useRouter()

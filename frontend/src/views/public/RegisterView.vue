@@ -1,16 +1,12 @@
 <template>
   <div class="min-h-screen bg-background flex items-center justify-center overflow-hidden relative">
-    <!-- Atmospheric Background: a blurred, dark-overlaid collage of the same
-         game cover art shown elsewhere on the site -- thematic texture, not
-         a distraction from the form (see getGameCover callers in Home/Games/
-         GameDetailView for the same asset source). -->
+    <!-- Atmospheric Background: a single pre-composed mosaic image (built
+         from our own game cover art, see src/assets/auth-background.jpg)
+         instead of a live CSS grid -- no per-tile aspect-ratio/crop logic
+         to fight with, it's just one static image. -->
     <div class="fixed inset-0 z-0 overflow-hidden">
-      <div class="w-full h-full" style="background: radial-gradient(ellipse at center, #1A122B 0%, #16130B 70%)"></div>
-      <div class="absolute inset-0 grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1 scale-110" style="filter: blur(18px);">
-        <img v-for="(id, i) in collageCovers" :key="i" :src="getGameCover(id)" loading="lazy" alt=""
-          class="w-full aspect-square object-cover" />
-      </div>
-      <div class="absolute inset-0" style="background: radial-gradient(ellipse at center, rgba(15,10,26,0.80) 0%, rgba(15,10,26,0.94) 55%, #0F0A1A 100%)"></div>
+      <img :src="authBackground" alt="" class="absolute inset-0 w-full h-full object-cover" />
+      <div class="absolute inset-0 bg-[#16130B]/50"></div>
     </div>
     <div class="fixed top-1/4 left-1/4 w-64 h-64 bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
     <div class="fixed bottom-1/4 right-1/4 w-96 h-96 bg-secondary/10 rounded-full blur-[120px] pointer-events-none"></div>
@@ -26,44 +22,36 @@
     <!-- Modal Card -->
     <main class="relative z-10 w-full max-w-lg px-md my-8">
       <div class="glass-gold rounded-xl overflow-hidden shadow-2xl">
+        <!-- Gold top accent -->
+        <div class="h-1 gold-gradient w-full opacity-70"></div>
         <!-- Branding Header -->
-        <div class="p-lg flex flex-col items-center justify-center border-b border-outline-variant/30 bg-surface-container-low/40">
-          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-24 w-24 object-contain mb-sm" />
-          <h1 class="font-display font-bold text-4xl text-primary tracking-tighter mb-xs">Uptown Slots</h1>
+        <div class="p-sm flex flex-col items-center justify-center border-b border-outline-variant/30 bg-transparent">
+          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="w-12 h-12 object-contain mb-1" />
+          <h1 class="font-display font-extrabold text-xl tracking-tight mb-0.5">
+            <span class="text-on-surface">UPTOWN</span> <span class="text-primary">SLOTS</span>
+          </h1>
           <p class="text-[10px] uppercase tracking-widest text-on-surface-variant">Elite Nightlife Gaming</p>
         </div>
 
         <!-- Content -->
-        <div class="p-lg md:p-xl space-y-lg">
-          
-          <div class="text-center">
-            <h2 class="font-display font-bold text-2xl text-secondary uppercase tracking-wider mb-sm">Create Account</h2>
-            <p class="text-xs text-on-surface-variant">Establish your elite player profile and start winning</p>
-          </div>
+        <div class="p-md space-y-sm">
 
-          <!-- Feature Grid -->
-          <div class="grid grid-cols-2 gap-sm animate-fade-in">
-            <div class="bg-surface-container-low/30 p-sm rounded-lg border border-outline-variant/20 flex flex-col items-center text-center">
-              <div class="w-8 h-8 rounded-full bg-primary/15 flex items-center justify-center mb-xs">
-                <span class="material-symbols-outlined text-primary text-lg" style="font-variation-settings:'FILL' 1">redeem</span>
-              </div>
-              <span class="text-[10px] font-bold text-primary uppercase tracking-wider">FREE SPINS</span>
-              <p class="text-[10px] text-on-surface-variant mt-xs">On registration</p>
-            </div>
-            <div class="bg-surface-container-low/30 p-sm rounded-lg border border-outline-variant/20 flex flex-col items-center text-center">
-              <div class="w-8 h-8 rounded-full bg-secondary/15 flex items-center justify-center mb-xs">
-                <span class="material-symbols-outlined text-secondary text-lg" style="font-variation-settings:'FILL' 1">leaderboard</span>
-              </div>
-              <span class="text-[10px] font-bold text-secondary uppercase tracking-wider">GLOBAL STATS</span>
-              <p class="text-[10px] text-on-surface-variant mt-xs">Track every win</p>
-            </div>
+          <!-- Sign In / Create Account tabs -->
+          <div class="flex bg-surface-container-low/60 rounded-xl p-1 gap-1">
+            <router-link :to="{ path: '/login', query: { redirect: route.query.redirect } }"
+              class="flex-1 text-center py-sm rounded-lg font-bold text-sm transition-all no-underline text-on-surface-variant hover:text-white">
+              Sign In
+            </router-link>
+            <span class="flex-1 text-center py-sm rounded-lg font-bold text-sm gold-gradient text-on-primary shadow-gold-sm">
+              Create Account
+            </span>
           </div>
 
           <!-- Google OAuth (Always present in Register modes) -->
-          <div v-if="viewMode !== 'verify'" class="space-y-md animate-fade-in">
+          <div v-if="viewMode !== 'verify'" class="space-y-sm animate-fade-in">
             <button @click="loginGoogle"
               :disabled="loading"
-              class="w-full bg-white text-[#1F1F1F] py-md px-lg rounded-xl font-medium flex items-center justify-center gap-md border border-[#747775]
+              class="w-full bg-white text-[#1F1F1F] py-sm px-lg rounded-xl font-medium flex items-center justify-center gap-md border border-[#747775]
                      hover:bg-[#f8f8f8] active:scale-95 transition-all shadow-sm disabled:opacity-50 cursor-pointer">
               <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M23.52 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.44c-.28 1.48-1.13 2.73-2.4 3.58v2.84h3.86c2.26-2.08 3.62-5.16 3.62-8.66z"/>
@@ -72,19 +60,19 @@
                 <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.63l3.98 3.1c.95-2.85 3.6-4.98 6.73-4.98z"/>
               </svg>
               <span class="text-base font-medium">
-                Sign up with Google
+                Continue with Google
               </span>
             </button>
 
             <div class="relative flex items-center py-xs">
               <div class="flex-grow border-t border-outline-variant/20"></div>
-              <span class="flex-shrink mx-md text-[10px] uppercase tracking-widest text-on-surface-variant">OR REGISTER WITH EMAIL</span>
+              <span class="flex-shrink mx-md text-[10px] uppercase tracking-widest text-on-surface-variant">OR EMAIL REGISTRATION</span>
               <div class="flex-grow border-t border-outline-variant/20"></div>
             </div>
           </div>
 
           <!-- Forms -->
-          <form @submit.prevent="handleSubmit" novalidate class="space-y-md">
+          <form @submit.prevent="handleSubmit" novalidate class="space-y-sm">
             <!-- General Error Block -->
             <div v-if="formErrors.general" class="bg-error-container/20 border border-error/30 text-error p-md rounded-xl text-xs flex items-center gap-sm animate-fade-in text-left">
               <span class="material-symbols-outlined text-lg shrink-0">error</span>
@@ -147,66 +135,15 @@
             </div>
 
             <!-- Register View -->
-            <div v-else class="space-y-md animate-fade-in">
-              <!-- First & Last Name Grid -->
-              <div class="grid grid-cols-2 gap-md">
-                <div>
-                  <div class="relative">
-                    <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">person</span>
-                    <input v-model="firstNameInput" type="text" placeholder="First Name" required
-                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
-                  </div>
-                  <p v-if="formErrors.firstName" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                    <span>⚠️ {{ formErrors.firstName }}</span>
-                  </p>
-                </div>
-                <div>
-                  <div class="relative">
-                    <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">person</span>
-                    <input v-model="lastNameInput" type="text" placeholder="Last Name" required
-                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
-                  </div>
-                  <p v-if="formErrors.lastName" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                    <span>⚠️ {{ formErrors.lastName }}</span>
-                  </p>
-                </div>
-              </div>
-
-              <!-- Age & Gender Grid -->
-              <div class="grid grid-cols-2 gap-md">
-                <div>
-                  <div class="relative">
-                    <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">calendar_today</span>
-                    <input v-model.number="ageInput" type="number" min="18" max="99" placeholder="Age" required
-                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
-                  </div>
-                  <p v-if="formErrors.age" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                    <span>⚠️ {{ formErrors.age }}</span>
-                  </p>
-                </div>
-                <div>
-                  <div class="relative">
-                    <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">wc</span>
-                    <select v-model="genderInput" required
-                      class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm appearance-none cursor-pointer">
-                      <option value="" disabled selected>Select Gender</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Prefer Not To Say">Prefer Not To Say</option>
-                    </select>
-                  </div>
-                  <p v-if="formErrors.gender" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                    <span>⚠️ {{ formErrors.gender }}</span>
-                  </p>
-                </div>
-              </div>
-
+            <div v-else class="space-y-sm animate-fade-in">
               <!-- Username Input -->
               <div>
+                <label class="text-xs font-bold text-on-surface uppercase tracking-wider block mb-1">Username</label>
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">alternate_email</span>
                   <input v-model="usernameInput" type="text" placeholder="Username" required
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                    :class="formErrors.username ? 'border-error' : 'border-outline-variant'"
+                    class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                 </div>
                 <p v-if="formErrors.username" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ {{ formErrors.username }}</span>
@@ -215,10 +152,12 @@
 
               <!-- Email Input -->
               <div>
+                <label class="text-xs font-bold text-on-surface uppercase tracking-wider block mb-1">Email Address</label>
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">mail</span>
                   <input v-model="emailInput" type="email" placeholder="Email Address" required
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
+                    :class="formErrors.email ? 'border-error' : 'border-outline-variant'"
+                    class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
                 </div>
                 <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ {{ formErrors.email }}</span>
@@ -227,10 +166,12 @@
 
               <!-- Password Input -->
               <div>
+                <label class="text-xs font-bold text-on-surface uppercase tracking-wider block mb-1">Password</label>
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
-                  <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="Password (min. 6 characters)" required
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                  <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="Password" required
+                    :class="formErrors.password ? 'border-error' : 'border-outline-variant'"
+                    class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
                   <button @click="showPassword = !showPassword" type="button"
                     class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
                     <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
@@ -243,10 +184,12 @@
 
               <!-- Confirm Password Input -->
               <div>
+                <label class="text-xs font-bold text-on-surface uppercase tracking-wider block mb-1">Confirm Password</label>
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
                   <input v-model="confirmPasswordInput" :type="showPassword ? 'text' : 'password'" placeholder="Confirm Password" required
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                    :class="(formErrors.confirmPassword || (passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput)) ? 'border-error' : 'border-outline-variant'"
+                    class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
                 </div>
                 <p v-if="formErrors.confirmPassword" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ {{ formErrors.confirmPassword }}</span>
@@ -264,42 +207,17 @@
               </label>
 
               <!-- Submit Register -->
-              <button type="submit" :disabled="loading || (passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput)"
-                class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
+              <button type="submit" :disabled="loading || !!(passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput)"
+                class="w-full btn-primary py-md rounded-xl font-display font-bold flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
-                <span>{{ loading ? 'Creating Account...' : 'Claim Spins & Create Account' }}</span>
+                <span>{{ loading ? 'Creating Account...' : 'Register' }}</span>
                 <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
             </div>
           </form>
-
-          <!-- Back to Login -->
-          <div v-if="viewMode !== 'verify'" class="text-center pt-md border-t border-outline-variant/10">
-            <span class="text-xs text-on-surface-variant mr-xs">Already a member?</span>
-            <router-link :to="{ path: '/login', query: { redirect: route.query.redirect } }" class="text-xs text-primary font-bold hover:underline no-underline uppercase tracking-wider">
-              Sign In
-            </router-link>
-          </div>
-
-          <p class="text-center text-[10px] text-on-surface-variant">
-            By continuing, you confirm you are 18+ and agree to our Terms of Service.
-            <br/><span class="font-bold text-secondary uppercase tracking-wider">Play Responsibly.</span>
-          </p>
         </div>
         <!-- Gold accent bar -->
         <div class="h-1 gold-gradient w-full opacity-50"></div>
-      </div>
-
-      <!-- Trust badges -- only claims we can actually back (real TLS
-           encryption); no fabricated player counts. -->
-      <div class="flex items-center justify-center gap-md mt-lg text-[10px] text-on-surface-variant">
-        <span class="flex items-center gap-xs">
-          <span class="material-symbols-outlined text-sm text-primary">verified_user</span> 256-Bit SSL Encrypted
-        </span>
-        <span class="w-1 h-1 rounded-full bg-on-surface-variant/40"></span>
-        <span class="flex items-center gap-xs">
-          <span class="material-symbols-outlined text-sm text-primary">shield</span> Play Responsibly
-        </span>
       </div>
     </main>
   </div>
@@ -313,22 +231,9 @@ import { useUiStore } from '@/store/ui'
 import api, { getGuestToken, clearGuestToken } from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import OtpInput from '@/components/ui/OtpInput.vue'
+import authBackground from '@/assets/auth-background.jpg'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// Background collage: same Cloudinary cover assets used on Home/Games/
-// GameDetailView, tiled + blurred behind the form (see the atmospheric
-// background block above). Repeated a few times since there are only 14
-// unique covers but the grid needs more tiles to fill a large screen.
-const GAMES_WITH_COVERS = [
-  'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room',
-  'fire_kirin', 'cash_machine', 'panda_masters', 'vblink',
-  'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'
-]
-const collageCovers = Array(3).fill(GAMES_WITH_COVERS).flat()
-function getGameCover(gameId) {
-  return `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
-}
 
 const route         = useRoute()
 const router        = useRouter()
@@ -342,10 +247,6 @@ const showPassword  = ref(false)
 const viewMode      = ref('register') // 'register' | 'verify'
 
 // Form Fields
-const firstNameInput        = ref('')
-const lastNameInput         = ref('')
-const ageInput              = ref('')
-const genderInput           = ref('')
 const usernameInput         = ref('')
 const emailInput            = ref('')
 const passwordInput         = ref('')
@@ -354,10 +255,6 @@ const otpInput              = ref('')
 const termsAccepted         = ref(false)
 
 const formErrors = ref({
-  firstName: '',
-  lastName: '',
-  age: '',
-  gender: '',
   username: '',
   email: '',
   password: '',
@@ -392,10 +289,6 @@ async function handleSubmit() {
 async function registerEmail() {
   // Reset errors
   formErrors.value = {
-    firstName: '',
-    lastName: '',
-    age: '',
-    gender: '',
     username: '',
     email: '',
     password: '',
@@ -406,28 +299,6 @@ async function registerEmail() {
 
   let hasErrors = false
 
-  if (!firstNameInput.value.trim()) {
-    formErrors.value.firstName = 'First name is required.'
-    hasErrors = true
-  }
-  if (!lastNameInput.value.trim()) {
-    formErrors.value.lastName = 'Last name is required.'
-    hasErrors = true
-  }
-  if (ageInput.value === undefined || ageInput.value === null || ageInput.value === '') {
-    formErrors.value.age = 'Age is required.'
-    hasErrors = true
-  } else {
-    const age = parseInt(ageInput.value)
-    if (isNaN(age) || age < 18 || age >= 100) {
-      formErrors.value.age = 'Age must be 18 years or older and less than 100.'
-      hasErrors = true
-    }
-  }
-  if (!genderInput.value) {
-    formErrors.value.gender = 'Gender is required.'
-    hasErrors = true
-  }
   if (!usernameInput.value.trim()) {
     formErrors.value.username = 'Username is required.'
     hasErrors = true
@@ -461,12 +332,7 @@ async function registerEmail() {
 
   loading.value = true
   try {
-    const age = parseInt(ageInput.value)
     const { data } = await api.post('/auth/register', {
-      firstName: firstNameInput.value.trim(),
-      lastName: lastNameInput.value.trim(),
-      age: age,
-      gender: genderInput.value,
       username: usernameInput.value.trim(),
       email: emailInput.value.trim(),
       password: passwordInput.value,
@@ -485,8 +351,6 @@ async function registerEmail() {
       formErrors.value.username = errMsg
     } else if (errMsg.toLowerCase().includes('email')) {
       formErrors.value.email = errMsg
-    } else if (errMsg.toLowerCase().includes('age')) {
-      formErrors.value.age = errMsg
     } else if (errMsg.toLowerCase().includes('password')) {
       formErrors.value.password = errMsg
     } else {

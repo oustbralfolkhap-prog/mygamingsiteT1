@@ -109,25 +109,8 @@ router.get('/test-smtp', protect, requireRole('superadmin'), async (req, res) =>
 // ─── Register with Email & Password ──────────────────────────────────────────
 router.post('/register', async (req, res) => {
   try {
-    const { firstName, lastName, age, gender, username, email, password, confirmPassword, referralCode } = req.body;
+    const { username, email, password, confirmPassword, referralCode } = req.body;
 
-    if (!firstName || !firstName.trim()) {
-      return res.status(400).json({ success: false, message: 'First name is required.' });
-    }
-    if (!lastName || !lastName.trim()) {
-      return res.status(400).json({ success: false, message: 'Last name is required.' });
-    }
-    if (age === undefined || age === null || isNaN(age)) {
-      return res.status(400).json({ success: false, message: 'Age is required.' });
-    }
-    const parsedAge = parseInt(age);
-    if (parsedAge < 18 || parsedAge >= 100) {
-      return res.status(400).json({ success: false, message: 'Age must be 18 years or older and less than 100.' });
-    }
-    const validGenders = ['Male', 'Female', 'Prefer Not To Say'];
-    if (!gender || !validGenders.includes(gender)) {
-      return res.status(400).json({ success: false, message: 'Please select a valid gender.' });
-    }
     if (!username || !username.trim()) {
       return res.status(400).json({ success: false, message: 'Username is required.' });
     }
@@ -159,11 +142,7 @@ router.post('/register', async (req, res) => {
 
     // Create the unverified user
     const user = new User({
-      name: `${firstName.trim()} ${lastName.trim()}`,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      age: parsedAge,
-      gender,
+      name: username.trim(),
       username: trimmedUsername,
       email: trimmedEmail,
       password, // hashed dynamically in User.js pre-save hook
