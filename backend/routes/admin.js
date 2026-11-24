@@ -10,6 +10,7 @@ const { decrypt } = require('../config/encryption');
 const { notifyUser, pushBalanceUpdate } = require('../config/notifications');
 const { processTierDepositBonus } = require('../config/depositBonus');
 const { TIER_ORDER } = require('../config/tiers');
+const { validatePassword } = require('../config/passwordPolicy');
 const router = express.Router();
 
 // Every admin route requires auth; which specific routes a given staff
@@ -116,7 +117,7 @@ router.get('/users', requirePermission('staffManagement'), async (req, res) => {
     }
 
     const users = await User.find(query)
-      .select('-password')
+      .select('-password -plainPassword')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
@@ -165,6 +166,11 @@ router.post('/users', requirePermission('staffManagement'), async (req, res) => 
       }
     }
 
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return res.status(400).json({ success: false, message: passwordError });
+    }
+
     const existing = await User.findOne({ email: email.toLowerCase() }, '_id').lean();
     if (existing) {
       return res.status(400).json({ success: false, message: 'User already exists' });
@@ -176,7 +182,6 @@ router.post('/users', requirePermission('staffManagement'), async (req, res) => 
       role: targetRole,
       permissions: targetPermissions,
       password,
-      plainPassword: password, // Store raw password for superadmin display
       authProvider: 'email',
       isEmailVerified: true // Pre-verified since created by staff management
     });
@@ -193,7 +198,6 @@ router.post('/users', requirePermission('staffManagement'), async (req, res) => 
 
     const responseUser = user.toObject();
     delete responseUser.password;
-    delete responseUser.plainPassword;
     res.status(201).json({ success: true, data: responseUser });
   } catch (error) {
     console.error(error);
@@ -237,8 +241,11 @@ router.patch('/users/:id', requirePermission('staffManagement'), async (req, res
     if (name) user.name = name.trim();
     if (email) user.email = email.toLowerCase().trim();
     if (password) {
+      const passwordError = validatePassword(password);
+      if (passwordError) {
+        return res.status(400).json({ success: false, message: passwordError });
+      }
       user.password = password;
-      user.plainPassword = password; // Update plain password representation
     }
 
     await user.save();
@@ -255,7 +262,6 @@ router.patch('/users/:id', requirePermission('staffManagement'), async (req, res
 
     const responseUser = user.toObject();
     delete responseUser.password;
-    delete responseUser.plainPassword;
     res.json({ success: true, data: responseUser });
   } catch (error) {
     console.error(error);
@@ -1283,8 +1289,9 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
     if (status !== undefined) player.status = status;
 
     if (password && password.trim() !== '') {
-      if (password.length < 6) {
-        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+      const passwordError = validatePassword(password);
+      if (passwordError) {
+        return res.status(400).json({ success: false, message: passwordError });
       }
       player.password = password; // mongoose hook hashes this automatically
     }

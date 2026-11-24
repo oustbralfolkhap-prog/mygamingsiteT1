@@ -96,7 +96,7 @@
               </div>
               <div>
                 <label class="text-xs font-bold uppercase tracking-widest text-primary block mb-xs">Initial Password</label>
-                <input v-model="newUser.password" type="password" class="input-field" placeholder="Min. 6 characters" />
+                <input v-model="newUser.password" type="password" class="input-field" placeholder="8+ chars, a letter, a number, a symbol" />
               </div>
 
               <div v-if="auth.isSuperAdmin" class="flex items-center gap-sm p-md rounded-lg border border-outline-variant/30 bg-surface-container-high">
@@ -258,7 +258,6 @@ async function fetchStaff() {
       name: u.name,
       email: u.email,
       role: u.role,
-      plainPassword: u.plainPassword || '',
       permissions: u.permissions || []
     }))
   } catch (e) {

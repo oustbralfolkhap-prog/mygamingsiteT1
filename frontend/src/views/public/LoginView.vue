@@ -256,7 +256,7 @@
               <div class="text-left">
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
-                  <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="New Password (min. 6 characters)" required
+                  <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="New Password" required
                     :class="formErrors.password ? 'border-error' : 'border-outline-variant'"
                     class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
                   <button @click="showPassword = !showPassword" type="button"
@@ -266,6 +266,9 @@
                 </div>
                 <p v-if="formErrors.password" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ {{ formErrors.password }}</span>
+                </p>
+                <p v-else class="text-[10px] text-on-surface-variant mt-1 px-xs">
+                  8+ characters, with a letter, a number, and a symbol
                 </p>
               </div>
 
@@ -291,7 +294,7 @@
               </div>
 
               <!-- Submit Reset -->
-              <button type="submit" :disabled="loading || otpInput.trim().length !== 6 || passwordInput.length < 6 || passwordInput !== confirmPasswordInput"
+              <button type="submit" :disabled="loading || otpInput.trim().length !== 6 || !!validatePasswordComplexity(passwordInput) || passwordInput !== confirmPasswordInput"
                 class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
                 <span>{{ loading ? 'Updating Password...' : 'Save New Password' }}</span>
@@ -336,6 +339,17 @@ import OtpInput from '@/components/ui/OtpInput.vue'
 import authBackground from '@/assets/auth-background.jpg'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Only used when SETTING a password (reset flow) -- logging in with an
+// existing password must accept whatever policy was in effect when that
+// password was originally created, so this is never applied there.
+function validatePasswordComplexity(password) {
+  if (password.length < 8) return 'Password must be at least 8 characters long.'
+  if (!/[a-zA-Z]/.test(password)) return 'Password must contain at least one letter.'
+  if (!/[0-9]/.test(password)) return 'Password must contain at least one number.'
+  if (!/[^A-Za-z0-9]/.test(password)) return 'Password must contain at least one special character.'
+  return null
+}
 
 const route         = useRoute()
 const router        = useRouter()
@@ -571,9 +585,15 @@ async function handleResetPassword() {
     formErrors.value.otp = 'Please enter the 6-digit verification code.'
     hasErrors = true
   }
-  if (!passwordInput.value || passwordInput.value.length < 6) {
-    formErrors.value.password = 'Password must be at least 6 characters.'
+  if (!passwordInput.value) {
+    formErrors.value.password = 'Password is required.'
     hasErrors = true
+  } else {
+    const passwordError = validatePasswordComplexity(passwordInput.value)
+    if (passwordError) {
+      formErrors.value.password = passwordError
+      hasErrors = true
+    }
   }
   if (passwordInput.value !== confirmPasswordInput.value) {
     formErrors.value.confirmPassword = 'Passwords do not match.'
@@ -589,7 +609,8 @@ async function handleResetPassword() {
     const { data } = await api.post('/auth/reset-password', {
       email: emailInput.value.trim(),
       otp: otpInput.value.trim(),
-      password: passwordInput.value
+      password: passwordInput.value,
+      confirmPassword: confirmPasswordInput.value
     })
     ui.success(data.message || 'Password reset successfully!')
     viewMode.value = 'login'

@@ -426,7 +426,7 @@
               </div>
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Reset Platform Password</label>
-                <input v-model="editProfileForm.password" type="password" placeholder="Enter new password to change" class="input-field-dark" />
+                <input v-model="editProfileForm.password" type="password" placeholder="8+ chars, a letter, a number, a symbol" class="input-field-dark" />
               </div>
 
               <div class="md:col-span-2 pt-4 flex flex-col sm:flex-row gap-3">

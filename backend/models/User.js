@@ -11,7 +11,6 @@ const userSchema = new mongoose.Schema({
   username: { type: String, unique: true, sparse: true },
   email: { type: String, required: true, unique: true, lowercase: true },
   password: { type: String },
-  plainPassword: { type: String },
   isEmailVerified: { type: Boolean, default: false },
   emailOtp: { type: String },
   emailOtpExpires: { type: Date },

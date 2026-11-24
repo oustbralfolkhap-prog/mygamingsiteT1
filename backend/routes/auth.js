@@ -6,6 +6,8 @@ const { AuditLog, ChatThread, ChatMessage } = require('../models/index');
 const User = require('../models/User');
 const { sendOtpEmail, sendWelcomeEmail } = require('../config/mail');
 const { generateUniqueReferralCode, linkReferral, encodeOAuthState, parseOAuthState } = require('../config/referral');
+const { validatePassword } = require('../config/passwordPolicy');
+const { loginLimiter, passwordResetLimiter } = require('../middleware/authAttemptLimiter');
 
 const router = express.Router();
 
@@ -117,8 +119,9 @@ router.post('/register', async (req, res) => {
     if (!email || !email.trim()) {
       return res.status(400).json({ success: false, message: 'Email address is required.' });
     }
-    if (!password || password.length < 6) {
-      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return res.status(400).json({ success: false, message: passwordError });
     }
     if (password !== confirmPassword) {
       return res.status(400).json({ success: false, message: 'Password and Confirm Password must match.' });
@@ -289,7 +292,7 @@ router.post('/resend-otp', async (req, res) => {
 });
 
 // ─── Login with Email & Password ─────────────────────────────────────────────
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -472,12 +475,20 @@ router.get('/me', protect, async (req, res) => {
       await req.user.save();
     }
 
+    // req.user is loaded via a restricted .select() that excludes the
+    // password hash (see middleware/auth.js) -- a separate lightweight
+    // lookup gets a safe, non-sensitive boolean for the profile page's
+    // "set a password" vs "change your password" copy and to decide
+    // whether a current-password field is needed.
+    const pwDoc = await User.findById(req.user._id).select('password').lean();
+
     res.json({
       success: true,
       user: {
         id: req.user._id,
         name: req.user.name,
         username: req.user.username,
+        hasPassword: Boolean(pwDoc?.password),
         firstName: req.user.firstName,
         lastName: req.user.lastName,
         age: req.user.age,
@@ -509,7 +520,7 @@ router.get('/me', protect, async (req, res) => {
 });
 
 // ─── Forgot Password ──────────────────────────────────────────────────────────
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
   try {
     const { email } = req.body;
     if (!email || !email.trim()) {
@@ -591,17 +602,21 @@ router.post('/forgot-password', async (req, res) => {
 });
 
 // ─── Reset Password ───────────────────────────────────────────────────────────
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', passwordResetLimiter, async (req, res) => {
   try {
-    const { email, otp, password } = req.body;
+    const { email, otp, password, confirmPassword } = req.body;
     if (!email || !email.trim()) {
       return res.status(400).json({ success: false, message: 'Email address is required.' });
     }
     if (!otp || otp.trim().length !== 6) {
       return res.status(400).json({ success: false, message: '6-digit reset code is required.' });
     }
-    if (!password || password.length < 6) {
-      return res.status(400).json({ success: false, message: 'New password must be at least 6 characters.' });
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return res.status(400).json({ success: false, message: passwordError });
+    }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'Password and Confirm Password must match.' });
     }
 
     const user = await User.findOne({ email: email.toLowerCase() });

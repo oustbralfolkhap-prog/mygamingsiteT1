@@ -14,9 +14,9 @@ const protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    // plainPassword is intentionally excluded here — it's only ever meant to be
-    // visible on the admin staff-list screen (GET /admin/users), and every
-    // other route that touches req.user should never carry it at all.
+    // password is intentionally excluded here -- routes that need it (e.g.
+    // verifying the current password before a change) do their own targeted
+    // lookup rather than carrying the hash on every single protected request.
     req.user = await User.findById(decoded.id).select('_id name email role permissions status avatar isEmailVerified vipTier vipPoints lifetimeDepositTotal totalWagered username firstName lastName age gender authProvider depositBalance freeplayBalance dailySpinsUsed dailySpinsTotal spinStreak lastSpinDate lastSpinReset isNewUser createdAt tokenVersion kycStatus hasReceivedDepositBonus referralCode referredBy');
 
     if (!req.user) {

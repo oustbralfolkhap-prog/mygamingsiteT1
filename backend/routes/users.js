@@ -6,6 +6,7 @@ const User = require('../models/User');
 const { ScoreTransaction, AuditLog, Notification } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const { TIERS } = require('../config/tiers');
+const { validatePassword } = require('../config/passwordPolicy');
 const router = express.Router();
 
 // Backs the player-facing /tiers page -- the matrix itself is static
@@ -48,7 +49,7 @@ router.get('/profile', protect, async (req, res) => {
 
 router.patch('/profile', protect, async (req, res) => {
   try {
-    const { name, avatar, password, firstName, lastName, age, gender, username } = req.body;
+    const { name, avatar, password, confirmPassword, currentPassword, firstName, lastName, age, gender, username } = req.body;
     const user = req.user;
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found.' });
@@ -104,9 +105,28 @@ router.patch('/profile', protect, async (req, res) => {
     
     let passwordChanged = false;
     if (password !== undefined && password.trim()) {
-      if (password.length < 6) {
-        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+      const passwordError = validatePassword(password);
+      if (passwordError) {
+        return res.status(400).json({ success: false, message: passwordError });
       }
+      if (password !== confirmPassword) {
+        return res.status(400).json({ success: false, message: 'Password and Confirm Password must match.' });
+      }
+
+      // req.user is loaded via a restricted .select() that excludes the
+      // password hash (see middleware/auth.js), so a separate lookup is
+      // needed to check whether one is already set and, if so, verify it.
+      const userWithPassword = await User.findById(user._id).select('password');
+      if (userWithPassword.password) {
+        if (!currentPassword) {
+          return res.status(400).json({ success: false, message: 'Current password is required to set a new one.' });
+        }
+        const matches = await userWithPassword.matchPassword(currentPassword);
+        if (!matches) {
+          return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+        }
+      }
+
       user.password = password;
       passwordChanged = true;
       // Invalidate any other previously-issued tokens (e.g. a stolen one) now

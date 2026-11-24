@@ -130,13 +130,19 @@
                 <h3 class="font-display font-semibold text-lg text-on-surface">Change Password</h3>
               </div>
               <p class="text-xs text-on-surface-variant">
-                {{ auth.user?.authProvider === 'google' && !auth.user?.password ? 'Set a password to enable logging in via email and password in the future.' : 'Leave password fields blank if you do not want to change your password.' }}
+                {{ auth.user?.hasPassword ? 'Leave password fields blank if you do not want to change your password.' : 'Set a password to enable logging in via email and password in the future.' }}
               </p>
+
+              <div v-if="auth.user?.hasPassword" class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Current Password</label>
+                <input v-model="profileForm.currentPassword" type="password" placeholder="Required to change your password"
+                  class="input-field" />
+              </div>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
                 <div class="space-y-xs">
                   <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">New Password</label>
-                  <input v-model="profileForm.password" type="password" placeholder="Minimum 6 characters"
+                  <input v-model="profileForm.password" type="password" placeholder="Min. 8 chars, a letter, a number, a symbol"
                     class="input-field" />
                 </div>
                 <div class="space-y-xs">
@@ -235,6 +241,7 @@ const profileForm = ref({
   gender: '',
   email: '',
   avatar: '',
+  currentPassword: '',
   password: '',
   confirmPassword: ''
 })
@@ -258,9 +265,18 @@ function loadUserData() {
     profileForm.value.gender = auth.user.gender || ''
     profileForm.value.email = auth.user.email || ''
     profileForm.value.avatar = auth.user.avatar || ''
+    profileForm.value.currentPassword = ''
     profileForm.value.password = ''
     profileForm.value.confirmPassword = ''
   }
+}
+
+function validatePasswordComplexity(password) {
+  if (password.length < 8) return 'Password must be at least 8 characters long.'
+  if (!/[a-zA-Z]/.test(password)) return 'Password must contain at least one letter.'
+  if (!/[0-9]/.test(password)) return 'Password must contain at least one number.'
+  if (!/[^A-Za-z0-9]/.test(password)) return 'Password must contain at least one special character.'
+  return null
 }
 
 onMounted(() => {
@@ -313,8 +329,9 @@ async function handleSaveProfile() {
     }
 
     if (profileForm.value.password.trim()) {
-      if (profileForm.value.password.length < 6) {
-        ui.warning('Password must be at least 6 characters.')
+      const passwordError = validatePasswordComplexity(profileForm.value.password)
+      if (passwordError) {
+        ui.warning(passwordError)
         saving.value = false
         return
       }
@@ -323,7 +340,16 @@ async function handleSaveProfile() {
         saving.value = false
         return
       }
+      if (auth.user?.hasPassword && !profileForm.value.currentPassword) {
+        ui.warning('Current password is required to set a new one.')
+        saving.value = false
+        return
+      }
       payload.password = profileForm.value.password
+      payload.confirmPassword = profileForm.value.confirmPassword
+      if (profileForm.value.currentPassword) {
+        payload.currentPassword = profileForm.value.currentPassword
+      }
     }
 
     const { data } = await api.patch('/users/profile', payload)

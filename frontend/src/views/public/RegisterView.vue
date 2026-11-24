@@ -180,6 +180,9 @@
                 <p v-if="formErrors.password" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ {{ formErrors.password }}</span>
                 </p>
+                <p v-else class="text-[10px] text-on-surface-variant mt-1 px-xs">
+                  8+ characters, with a letter, a number, and a symbol
+                </p>
               </div>
 
               <!-- Confirm Password Input -->
@@ -234,6 +237,14 @@ import OtpInput from '@/components/ui/OtpInput.vue'
 import authBackground from '@/assets/auth-background.jpg'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validatePasswordComplexity(password) {
+  if (password.length < 8) return 'Password must be at least 8 characters long.'
+  if (!/[a-zA-Z]/.test(password)) return 'Password must contain at least one letter.'
+  if (!/[0-9]/.test(password)) return 'Password must contain at least one number.'
+  if (!/[^A-Za-z0-9]/.test(password)) return 'Password must contain at least one special character.'
+  return null
+}
 
 const route         = useRoute()
 const router        = useRouter()
@@ -313,9 +324,12 @@ async function registerEmail() {
   if (!passwordInput.value) {
     formErrors.value.password = 'Password is required.'
     hasErrors = true
-  } else if (passwordInput.value.length < 6) {
-    formErrors.value.password = 'Password must be at least 6 characters.'
-    hasErrors = true
+  } else {
+    const passwordError = validatePasswordComplexity(passwordInput.value)
+    if (passwordError) {
+      formErrors.value.password = passwordError
+      hasErrors = true
+    }
   }
   if (passwordInput.value !== confirmPasswordInput.value) {
     formErrors.value.confirmPassword = 'Passwords do not match.'
