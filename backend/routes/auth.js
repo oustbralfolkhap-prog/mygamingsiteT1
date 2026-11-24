@@ -7,6 +7,7 @@ const User = require('../models/User');
 const { sendOtpEmail, sendWelcomeEmail } = require('../config/mail');
 const { generateUniqueReferralCode, linkReferral, encodeOAuthState, parseOAuthState } = require('../config/referral');
 const { validatePassword } = require('../config/passwordPolicy');
+const { validateUsername } = require('../config/usernamePolicy');
 const { loginLimiter, passwordResetLimiter } = require('../middleware/authAttemptLimiter');
 
 const router = express.Router();
@@ -113,8 +114,9 @@ router.post('/register', async (req, res) => {
   try {
     const { username, email, password, confirmPassword, referralCode } = req.body;
 
-    if (!username || !username.trim()) {
-      return res.status(400).json({ success: false, message: 'Username is required.' });
+    const usernameError = validateUsername(username);
+    if (usernameError) {
+      return res.status(400).json({ success: false, message: usernameError });
     }
     if (!email || !email.trim()) {
       return res.status(400).json({ success: false, message: 'Email address is required.' });

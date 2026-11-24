@@ -148,6 +148,9 @@
                 <p v-if="formErrors.username" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ {{ formErrors.username }}</span>
                 </p>
+                <p v-else class="text-[10px] text-on-surface-variant mt-1 px-xs">
+                  Letters and numbers only, no spaces or symbols
+                </p>
               </div>
 
               <!-- Email Input -->
@@ -191,15 +194,15 @@
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
                   <input v-model="confirmPasswordInput" :type="showPassword ? 'text' : 'password'" placeholder="Confirm Password" required
-                    :class="(formErrors.confirmPassword || (passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput)) ? 'border-error' : 'border-outline-variant'"
+                    :class="formErrors.confirmPassword ? 'border-error' : 'border-outline-variant'"
                     class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
+                  <button @click="showPassword = !showPassword" type="button"
+                    class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
+                    <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
+                  </button>
                 </div>
                 <p v-if="formErrors.confirmPassword" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
                   <span>⚠️ {{ formErrors.confirmPassword }}</span>
-                </p>
-                <p v-else-if="passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput"
-                  class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                  <span>⚠️ Passwords do not match</span>
                 </p>
               </div>
 
@@ -210,7 +213,7 @@
               </label>
 
               <!-- Submit Register -->
-              <button type="submit" :disabled="loading || !!(passwordInput && confirmPasswordInput && passwordInput !== confirmPasswordInput)"
+              <button type="submit" :disabled="loading"
                 class="w-full btn-primary py-md rounded-xl font-display font-bold flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
                 <span>{{ loading ? 'Creating Account...' : 'Register' }}</span>
@@ -312,6 +315,12 @@ async function registerEmail() {
 
   if (!usernameInput.value.trim()) {
     formErrors.value.username = 'Username is required.'
+    hasErrors = true
+  } else if (usernameInput.value.trim().length < 3) {
+    formErrors.value.username = 'Username must be at least 3 characters long.'
+    hasErrors = true
+  } else if (!/^[a-zA-Z0-9]+$/.test(usernameInput.value.trim())) {
+    formErrors.value.username = 'Username can only contain letters and numbers.'
     hasErrors = true
   }
   if (!emailInput.value.trim()) {

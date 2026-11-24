@@ -7,6 +7,7 @@ const { ScoreTransaction, AuditLog, Notification } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const { TIERS } = require('../config/tiers');
 const { validatePassword } = require('../config/passwordPolicy');
+const { validateUsername } = require('../config/usernamePolicy');
 const router = express.Router();
 
 // Backs the player-facing /tiers page -- the matrix itself is static
@@ -90,8 +91,9 @@ router.patch('/profile', protect, async (req, res) => {
       if (user.username && user.username !== trimmedUsername) {
         return res.status(400).json({ success: false, message: 'You cannot change your username.' });
       }
-      if (trimmedUsername.length < 3) {
-        return res.status(400).json({ success: false, message: 'Username must be at least 3 characters long.' });
+      const usernameError = validateUsername(trimmedUsername);
+      if (usernameError) {
+        return res.status(400).json({ success: false, message: usernameError });
       }
       const existingUser = await User.findOne({
         username: trimmedUsername,
