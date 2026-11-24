@@ -193,12 +193,12 @@
                 <label class="text-xs font-bold text-on-surface uppercase tracking-wider block mb-1">Confirm Password</label>
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
-                  <input v-model="confirmPasswordInput" :type="showPassword ? 'text' : 'password'" placeholder="Confirm Password" required
+                  <input v-model="confirmPasswordInput" :type="showConfirmPassword ? 'text' : 'password'" placeholder="Confirm Password" required
                     :class="formErrors.confirmPassword ? 'border-error' : 'border-outline-variant'"
                     class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm pr-12 font-mono" />
-                  <button @click="showPassword = !showPassword" type="button"
+                  <button @click="showConfirmPassword = !showConfirmPassword" type="button"
                     class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
-                    <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
+                    <span class="material-symbols-outlined text-base">{{ showConfirmPassword ? 'visibility_off' : 'visibility' }}</span>
                   </button>
                 </div>
                 <p v-if="formErrors.confirmPassword" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
@@ -256,6 +256,7 @@ const ui            = useUiStore()
 
 const loading       = ref(false)
 const showPassword  = ref(false)
+const showConfirmPassword = ref(false)
 
 // State management
 const viewMode      = ref('register') // 'register' | 'verify'
