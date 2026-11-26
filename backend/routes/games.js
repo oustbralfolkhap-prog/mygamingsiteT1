@@ -488,13 +488,42 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
 });
 
 // ─── Withdraw Score ───────────────────────────────────────────────────────────
+// Deposit-sourced redeems always take the FULL game balance (the frontend no
+// longer offers a partial-amount input) and are tier-gated three ways:
+//   - Min Redeem: balance must reach tierConfig.minRedeemMultiplier x the
+//     charged-in amount before ANY redeem is allowed at all (eligibility gate,
+//     unchanged from before this rewrite other than the field's honest name).
+//   - Max Redeem: the real payout is capped at tierConfig.withdrawLimit --
+//     UNLESS the min-redeem target itself exceeds that cap, in which case the
+//     cap rises to match it (a player is never capped below what they were
+//     required to reach to qualify). Anything above the effective cap is left
+//     behind as the account's remaining game balance, not paid out.
+//   - Withdrawal Fee: tierConfig.withdrawalFeePercent is deducted from the
+//     capped payout before crediting the wallet.
+// Freeplay-sourced redeems are entirely unchanged (10% conversion, flat $10
+// floor, flat maxRedeemCap) -- none of the above applies to them.
 router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res) => {
   try {
     let { amount, notes } = req.body;
     amount = Number(amount);
-    
+
     const account = await GameAccount.findOne({ _id: req.params.id, userId: req.user._id });
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
+
+    // A capped deposit-redeem locks EVERY game account from withdrawing (not
+    // just this one) for 24h -- checked up front, before the (slow) external
+    // balance sync, so a locked player fails fast.
+    if (req.user.lastCappedWithdrawalAt) {
+      const unlocksAt = new Date(req.user.lastCappedWithdrawalAt).getTime() + 24 * 60 * 60 * 1000;
+      const msRemaining = unlocksAt - Date.now();
+      if (msRemaining > 0) {
+        const hoursRemaining = Math.ceil(msRemaining / (60 * 60 * 1000));
+        return res.status(400).json({
+          success: false,
+          message: `Your last redemption hit the tier limit, so withdrawals are locked for 24 hours. Please try again in about ${hoursRemaining} hour${hoursRemaining === 1 ? '' : 's'}.`
+        });
+      }
+    }
 
     // Sync live balance first
     if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'].includes(account.gameName)) {
@@ -505,11 +534,21 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
         await account.save();
       } catch (e) {
         console.error(`[GameAccount] Balance sync failed before withdraw for ${account.gameName}:`, e.message);
-        return res.status(400).json({ 
-          success: false, 
-          message: `Failed to synchronize game balance before withdrawal: ${e.message || e}. Please try again.` 
+        return res.status(400).json({
+          success: false,
+          message: `Failed to synchronize game balance before withdrawal: ${e.message || e}. Please try again.`
         });
       }
+    }
+
+    const tierConfig = getTierConfig(req.user.vipTier);
+    const walletSource = account.activeWalletSource;
+
+    // Deposit-sourced always redeems the entire current balance -- the client
+    // no longer sends (or controls) a partial amount; freeplay keeps the
+    // existing client-supplied `amount` behavior untouched.
+    if (walletSource === 'deposit') {
+      amount = account.balance;
     }
 
     if (isNaN(amount) || amount <= 0) {
@@ -521,14 +560,13 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
     }
 
     // Check withdrawal / redeem rules based on activeWalletSource
-    const tierConfig = getTierConfig(req.user.vipTier);
-    const walletSource = account.activeWalletSource;
+    let minRequired = 0;
     if (walletSource === 'deposit') {
-      const requiredTarget = tierConfig.maxRedeemMultiplier * account.lastChargedAmount;
-      if (account.balance < requiredTarget) {
+      minRequired = tierConfig.minRedeemMultiplier * account.lastChargedAmount;
+      if (account.balance < minRequired) {
         return res.status(400).json({
           success: false,
-          message: `Withdrawal locked. For deposits, your game score must be at least ${tierConfig.maxRedeemMultiplier}x the charged amount ($${requiredTarget.toFixed(2)}) at your ${tierConfig.label} tier. Your current score is $${account.balance.toFixed(2)}.`
+          message: `Withdrawal locked. For deposits, your game score must be at least ${tierConfig.minRedeemMultiplier}x the charged amount ($${minRequired.toFixed(2)}) at your ${tierConfig.label} tier. Your current score is $${account.balance.toFixed(2)}.`
         });
       }
     } else if (walletSource === 'freeplay') {
@@ -538,6 +576,21 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
           message: `Withdrawal locked. For freeplay, your game score must be at least $10 to redeem. Your current score is $${account.balance.toFixed(2)}.`
         });
       }
+    }
+
+    // The FULL balance always comes out of the game account (and the external
+    // game, below) -- redeeming never leaves a playable remainder behind.
+    // For deposit-sourced, the tier's Max Redeem Cap instead limits how much
+    // of that is actually CREDITED: anything above the cap is voided (kept
+    // server-side, not paid out and not returned to the game). Freeplay is
+    // untouched: the full `amount` is redeemed and the 10% conversion applies
+    // to all of it, with no voided portion.
+    let cappedAmount = amount;
+    let voidedAmount = 0;
+    if (walletSource === 'deposit') {
+      const effectiveCap = Math.max(minRequired, tierConfig.withdrawLimit);
+      cappedAmount = Math.min(amount, effectiveCap);
+      voidedAmount = Number((amount - cappedAmount).toFixed(2));
     }
 
     // Atomically check-and-deduct the game account balance so two concurrent
@@ -553,16 +606,22 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
     }
     account.balance = lockedAccount.balance;
 
-    // Calculate real credit amount
-    // If freeplay: only 10% is redeemable (credited to depositBalance as real cash)
-    let creditAmount = amount;
+    // Calculate real credit amount -- based on the capped amount, not the
+    // full redeemed amount.
+    let feeAmount = 0;
+    let creditAmount = cappedAmount;
     if (walletSource === 'freeplay') {
       // Tier's Max Redeem Cap applies to real-dollar cashout from bonus
       // (freeplay) gameplay specifically -- not to deposit-sourced redeems.
-      creditAmount = Math.min(Number((amount * 0.10).toFixed(2)), tierConfig.maxRedeemCap);
+      creditAmount = Math.min(Number((cappedAmount * 0.10).toFixed(2)), tierConfig.maxRedeemCap);
+    } else if (walletSource === 'deposit') {
+      feeAmount = Number((cappedAmount * tierConfig.withdrawalFeePercent / 100).toFixed(2));
+      creditAmount = Number((cappedAmount - feeAmount).toFixed(2));
     }
 
-    // Call game external API redeem
+    // Call game external API redeem -- the FULL `amount` is pulled from the
+    // external game regardless of capping, matching the internal deduction
+    // above (nothing is left playable there).
     try {
       if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'].includes(account.gameName)) {
         if (!account.externalId) {
@@ -587,15 +646,19 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
       return res.status(500).json({ success: false, message: redeemError.message });
     }
 
-    // If balance is now < 1, reset active source
-    if (account.balance < 1) {
-      account.activeWalletSource = null;
-      account.lastChargedAmount = 0;
-    }
+    // The full amount was just redeemed, so the account's score is always
+    // back under $1 after this -- reset the active source every time.
+    account.activeWalletSource = null;
+    account.lastChargedAmount = 0;
     await account.save();
 
-    // Credit platform user balance atomically
-    const user = await User.findByIdAndUpdate(req.user._id, { $inc: { depositBalance: creditAmount } }, { new: true });
+    // Credit platform user balance atomically, and start the 24h platform-wide
+    // withdraw lock if any of this redeem got voided by the tier cap.
+    const userUpdate = { $inc: { depositBalance: creditAmount } };
+    if (voidedAmount > 0) {
+      userUpdate.$set = { lastCappedWithdrawalAt: new Date() };
+    }
+    const user = await User.findByIdAndUpdate(req.user._id, userUpdate, { new: true });
 
     const transaction = await ScoreTransaction.create({
       userId: req.user._id,
@@ -603,7 +666,11 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
       gameName: account.gameName,
       amount: amount,
       type: 'withdrawal',
-      notes: notes || `Redeemed $${amount} from ${account.gameDisplayName} to platform wallet (received $${creditAmount} cash).`,
+      notes: notes || (
+        voidedAmount > 0
+          ? `Redeemed $${amount} from ${account.gameDisplayName}. Tier-capped at $${cappedAmount}, fee $${feeAmount}, received $${creditAmount} cash. $${voidedAmount} voided (not credited).`
+          : `Redeemed $${amount} from ${account.gameDisplayName} to platform wallet${feeAmount > 0 ? ` (fee $${feeAmount})` : ''} (received $${creditAmount} cash).`
+      ),
       status: 'completed'
     });
 
@@ -616,7 +683,11 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
           depositBalance: user.depositBalance,
           freeplayBalance: user.freeplayBalance
         },
-        creditAmount
+        creditAmount,
+        cappedAmount,
+        feeAmount,
+        capped: voidedAmount > 0,
+        voidedAmount
       }
     });
   } catch (error) {

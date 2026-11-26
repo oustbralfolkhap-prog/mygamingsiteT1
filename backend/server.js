@@ -246,7 +246,7 @@ mongoose.connect(process.env.MONGODB_URI, {
       );
       const adminResult = await User.updateMany(
         { role: 'admin' },
-        { $set: { role: 'staff', permissions: ['dashboard', 'players', 'deleteUsers', 'chat', 'payments', 'withdrawals', 'gameCredentials', 'spinPrizes', 'auditLogs'] } }
+        { $set: { role: 'staff', permissions: ['dashboard', 'players', 'deleteUsers', 'chat', 'payments', 'withdrawals', 'gameCredentials', 'auditLogs'] } }
       );
       const migratedCount = (agentResult.modifiedCount || 0) + (adminResult.modifiedCount || 0);
       if (migratedCount > 0) {

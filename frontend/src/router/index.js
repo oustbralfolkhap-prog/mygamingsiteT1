@@ -152,15 +152,17 @@ const routes = [
       description: 'Update your display name, choose a unique username, verify personal details, and change your account password.'
     } 
   },
-  { 
-    path: '/support',   
-    name: 'Support',       
-    component: lazyLoad(() => import('@/views/user/SupportView.vue')),      
-    meta: { 
-      requiresAuth: true,
+  {
+    path: '/support',
+    name: 'Support',
+    component: lazyLoad(() => import('@/views/user/SupportView.vue')),
+    meta: {
+      // A logged-out visitor can already chat via the guest session the
+      // floating ChatWidget mints (see routes/support.js POST /guest) --
+      // this page uses the same mechanism, so it shouldn't force login.
       title: 'VIP live Support Room — Uptown Slots',
       description: 'Connect immediately with our dedicated operations support team. Open help tickets and chat in real-time.'
-    } 
+    }
   },
   {
     path: '/wallet',

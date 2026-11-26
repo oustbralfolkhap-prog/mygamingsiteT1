@@ -116,12 +116,6 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'chat' }
   },
   {
-    path: '/spin-prizes',
-    name: 'SpinPrizes',
-    component: lazyLoad(() => import('@/views/SpinPrizes.vue')),
-    meta: { requiresAuth: true, requiresPermission: 'spinPrizes' }
-  },
-  {
     path: '/login',
     name: 'Login',
     component: lazyLoad(() => import('@/views/LoginView.vue')),

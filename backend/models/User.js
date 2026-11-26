@@ -65,12 +65,24 @@ const userSchema = new mongoose.Schema({
   // forward -- the sole driver of vipTier auto-upgrades.
   lifetimeDepositTotal: { type: Number, default: 0 },
 
-  // Spins
-  dailySpinsTotal: { type: Number, default: 5 },
-  dailySpinsUsed: { type: Number, default: 0 },
-  lastSpinReset: { type: Date, default: Date.now },
+  // Spins -- no longer time-based (used to be 1 free spin every 24h). A spin
+  // is now a banked credit: 1 is granted on signup (see routes/auth.js
+  // POST /verify-otp and config/passport.js's Google strategy), 1 more per
+  // approved deposit (see config/depositBonus.js, called from every
+  // deposit-crediting path), or whatever an admin manually grants (see
+  // routes/admin.js POST /players/:id/grant-spins). Consumed 1 at a time by
+  // POST /spin/spin. spinStreak/lastSpinDate are purely a "spun on
+  // consecutive calendar days" display stat now, unrelated to eligibility.
+  spinsAvailable: { type: Number, default: 0 },
   spinStreak: { type: Number, default: 0 },
   lastSpinDate: { type: Date },
+
+  // Set whenever a deposit-sourced game redeem gets capped by the tier's
+  // withdrawLimit (balance exceeded it, leaving a remainder in the game) --
+  // blocks ANY further game withdrawal, on any account, for 24h from this
+  // timestamp (see routes/games.js POST /accounts/:id/withdraw). Left alone
+  // on an uncapped (full) redeem.
+  lastCappedWithdrawalAt: { type: Date },
 
   // Meta
   lastLogin: { type: Date, default: Date.now },
@@ -81,28 +93,6 @@ const userSchema = new mongoose.Schema({
 userSchema.index({ role: 1, createdAt: -1 });
 // Dashboard's "active users" KPI filters by role + lastLogin together
 userSchema.index({ role: 1, lastLogin: -1 });
-
-// Reset daily spins if new day
-userSchema.methods.checkAndResetSpins = function () {
-  const now = new Date();
-  const lastReset = new Date(this.lastSpinReset);
-  const isNewDay = now.toDateString() !== lastReset.toDateString();
-
-  if (isNewDay) {
-    this.dailySpinsUsed = 0;
-    this.lastSpinReset = now;
-  }
-  return isNewDay;
-};
-
-userSchema.methods.getSpinsLeft = function () {
-  if (!this.lastSpinDate) {
-    return 1;
-  }
-  const timeSinceLastSpin = Date.now() - new Date(this.lastSpinDate).getTime();
-  const twentyFourHours = 24 * 60 * 60 * 1000;
-  return timeSinceLastSpin >= twentyFourHours ? 1 : 0;
-};
 
 // Central pre-save hook to enforce permanent Gravatar URL fallback based on email
 const crypto = require('crypto');

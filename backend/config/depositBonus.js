@@ -27,9 +27,19 @@ const roundMoney = (n) => Math.round(n * 100) / 100;
 async function processTierDepositBonus({ userId, paymentAmount, method, ticketId, previousVipTier, isFirstDeposit, processedBy }) {
   const updatedUser = await User.findByIdAndUpdate(
     userId,
-    { $inc: { lifetimeDepositTotal: paymentAmount } },
+    { $inc: { lifetimeDepositTotal: paymentAmount, spinsAvailable: 1 } },
     { new: true }
   ).select('lifetimeDepositTotal vipTier');
+
+  // Spins are no longer earned on a 24h timer -- every approved deposit
+  // (this function's one call site from both deposit-crediting paths) banks
+  // 1 free spin, on top of whatever's already unspent.
+  await notifyUser(userId, {
+    type: 'free_spin_earned',
+    tone: 'success',
+    title: 'Free Spin Earned!',
+    message: 'Your deposit just earned you a free spin on the Daily VIP Wheel.'
+  });
 
   const newTier = getTierForTotal(updatedUser.lifetimeDepositTotal);
   let tierUpgraded = false;

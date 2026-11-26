@@ -390,9 +390,9 @@
                     <p class="text-[9px] text-on-surface-variant mt-0.5">Per request &middot; {{ currentTierConfig?.label }} Tier</p>
                   </div>
                   <div>
-                    <p class="text-[10px] uppercase tracking-wider text-on-surface-variant font-bold">Max Redeem</p>
-                    <p class="font-display font-bold text-lg text-primary mt-0.5">{{ currentTierConfig?.maxRedeemMultiplier }}X</p>
-                    <p class="text-[9px] text-on-surface-variant mt-0.5">Up to ${{ currentTierConfig?.maxRedeemCap }} cap</p>
+                    <p class="text-[10px] uppercase tracking-wider text-on-surface-variant font-bold">Min Redeem</p>
+                    <p class="font-display font-bold text-lg text-primary mt-0.5">{{ currentTierConfig?.minRedeemMultiplier }}X</p>
+                    <p class="text-[9px] text-on-surface-variant mt-0.5">Of loaded score to unlock</p>
                   </div>
                 </div>
 

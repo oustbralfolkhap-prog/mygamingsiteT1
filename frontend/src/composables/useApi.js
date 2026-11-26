@@ -51,4 +51,30 @@ export function clearGuestToken() {
   localStorage.removeItem('us_guest_token')
 }
 
+// Mints (or reuses) the anonymous guest-chat session, shared between
+// ChatWidget.vue (mounted globally) and SupportView.vue (mounted per-route)
+// so a fresh guest landing straight on /support doesn't race both of them
+// into minting two separate guest accounts/tokens at once -- whichever
+// localStorage write lost the race would otherwise leave the other
+// component authenticating as a different guest than the thread it already
+// fetched, producing 403s. Concurrent callers await the same in-flight
+// request instead of each firing their own.
+let guestSessionPromise = null
+export function ensureGuestSession(isLoggedIn) {
+  if (isLoggedIn) return Promise.resolve(true)
+  if (getGuestToken()) return Promise.resolve(true)
+  if (guestSessionPromise) return guestSessionPromise
+  guestSessionPromise = api.post('/support/guest')
+    .then(({ data }) => {
+      localStorage.setItem('us_guest_token', data.data.token)
+      return true
+    })
+    .catch(e => {
+      console.error('Failed to start guest chat session', e)
+      return false
+    })
+    .finally(() => { guestSessionPromise = null })
+  return guestSessionPromise
+}
+
 export default api

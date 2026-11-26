@@ -64,6 +64,14 @@
               <span class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider block">Promo Balance</span>
               <span class="text-xl font-bold text-secondary font-mono block mt-1">${{ fmtMoney(dossier.player.freeplayBalance) }}</span>
             </div>
+            <div class="bg-surface-container-high/40 border border-outline-variant/20 rounded-xl p-3 flex-1 md:w-36 text-center shadow-inner relative">
+              <button @click="openGrantSpinsModal()" title="Grant Free Spins"
+                class="absolute top-1.5 right-1.5 text-on-surface-variant hover:text-tertiary transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-sm">add_circle</span>
+              </button>
+              <span class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider block">Free Spins</span>
+              <span class="text-xl font-bold text-tertiary font-mono block mt-1">{{ dossier.player.spinsAvailable || 0 }}</span>
+            </div>
           </div>
         </div>
 
@@ -192,8 +200,18 @@
                   </div>
 
                   <div class="flex justify-between items-center bg-[#110e07] px-3 py-2 rounded-lg border border-outline-variant/10 text-xs">
-                    <span class="text-on-surface-variant uppercase font-bold text-[9px] tracking-wider">Platform Balance</span>
-                    <span class="font-bold text-primary font-mono">${{ fmtMoney(acc.balance) }}</span>
+                    <span class="text-on-surface-variant uppercase font-bold text-[9px] tracking-wider">Live Score</span>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-primary font-mono">
+                        <span v-if="acc.syncingBalance" class="text-on-surface-variant">Syncing...</span>
+                        <span v-else-if="acc.showBalance">${{ fmtMoney(acc.balance) }}</span>
+                        <span v-else class="text-on-surface-variant">••••••</span>
+                      </span>
+                      <button @click="revealGameAccountBalance(acc)" :disabled="acc.syncingBalance"
+                        class="text-on-surface-variant hover:text-primary transition-colors flex-shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span class="material-symbols-outlined text-sm">{{ acc.showBalance ? 'visibility_off' : 'visibility' }}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div v-if="acc.notes" class="p-2 bg-[#110e07]/60 rounded-lg text-on-surface-variant text-[10px] italic border border-outline-variant/5">
@@ -574,6 +592,56 @@
       </Transition>
     </Teleport>
 
+    <!-- Grant Free Spins Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showGrantSpinsModal" @click.self="showGrantSpinsModal = false" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-md p-md">
+          <div class="bg-surface w-full max-w-sm rounded-2xl border border-outline-variant/30 overflow-hidden shadow-2xl">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-lg text-primary flex items-center gap-sm">
+                <span class="material-symbols-outlined">casino</span>
+                <span>Grant Free Spins</span>
+              </h3>
+              <button @click="showGrantSpinsModal = false" class="cursor-pointer">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <form @submit.prevent="submitGrantSpins" class="p-lg space-y-md">
+              <p class="text-xs text-on-surface-variant">
+                Currently banked: <span class="font-mono font-bold text-on-surface">{{ dossier.player.spinsAvailable || 0 }} spin{{ (dossier.player.spinsAvailable || 0) === 1 ? '' : 's' }}</span>
+              </p>
+
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Spins to Grant</label>
+                <input v-model.number="grantSpinsForm.amount" type="number" step="1" min="1" required
+                  class="input-field-dark font-mono font-bold" />
+              </div>
+
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Reason (optional)</label>
+                <input v-model="grantSpinsForm.reason" placeholder="e.g. Compensation for downtime" class="input-field-dark text-xs" />
+              </div>
+
+              <p class="text-[10px] text-on-surface-variant leading-relaxed">
+                The player will get a notification letting them know they've been granted free spin(s).
+              </p>
+
+              <div class="flex gap-md pt-md">
+                <button type="button" @click="showGrantSpinsModal = false" class="flex-1 bg-surface-container border border-outline-variant text-on-surface font-bold py-2 rounded-xl transition-all cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" :disabled="savingGrantSpins || !grantSpinsForm.amount"
+                  class="flex-1 bg-primary text-on-primary shadow-gold-sm font-bold py-2 rounded-xl transition-all flex items-center justify-center gap-sm cursor-pointer disabled:opacity-50">
+                  <span v-if="savingGrantSpins" class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
+                  <span>Grant Spins</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
     <!-- Custom Theme Confirmation Modal -->
     <Teleport to="body">
       <Transition name="fade">
@@ -770,6 +838,32 @@ async function submitBalanceAdjustment() {
   }
 }
 
+// Grant Free Spins State
+const showGrantSpinsModal = ref(false)
+const savingGrantSpins = ref(false)
+const grantSpinsForm = ref({ amount: 1, reason: '' })
+
+function openGrantSpinsModal() {
+  grantSpinsForm.value = { amount: 1, reason: '' }
+  showGrantSpinsModal.value = true
+}
+
+async function submitGrantSpins() {
+  if (!grantSpinsForm.value.amount || grantSpinsForm.value.amount <= 0) return
+  savingGrantSpins.value = true
+  try {
+    const userId = dossier.value.player._id
+    const { data } = await api.post(`/admin/players/${userId}/grant-spins`, grantSpinsForm.value)
+    dossier.value.player.spinsAvailable = data.data.spinsAvailable
+    showGrantSpinsModal.value = false
+    ui.success(`${grantSpinsForm.value.amount} free spin${grantSpinsForm.value.amount === 1 ? '' : 's'} granted to player.`)
+  } catch (error) {
+    ui.error(error.response?.data?.message || 'Failed to grant spins.')
+  } finally {
+    savingGrantSpins.value = false
+  }
+}
+
 // --- REAL-TIME WALLET METRICS COMPUTED ---
 const walletMetrics = computed(() => {
   const approvedDeposits = dossier.value.deposits?.filter(d => d.status === 'approved') || []
@@ -820,7 +914,12 @@ async function fetchPlayerDossier() {
     if (resData.gameAccounts) {
       resData.gameAccounts = resData.gameAccounts.map(acc => ({
         ...acc,
-        showPass: false
+        showPass: false,
+        // Score isn't shown by default -- the dossier fetch above is a plain
+        // DB read with no live sync, so acc.balance here can be stale. The
+        // eye button below fetches the real number on demand instead.
+        showBalance: false,
+        syncingBalance: false
       }))
     }
     dossier.value = resData
@@ -903,7 +1002,7 @@ async function createGameAccount() {
       password: newGameForm.value.password
     }
     const { data } = await api.post(`/admin/players/${userId}/game-accounts`, payload)
-    dossier.value.gameAccounts.unshift({ ...data.data, showPass: false })
+    dossier.value.gameAccounts.unshift({ ...data.data, showPass: false, showBalance: false, syncingBalance: false })
     showAddGameAccount.value = false
     newGameForm.value = { gameName: 'fire_kirin', username: '', password: '' }
     ui.success('Game credentials registered successfully!')
@@ -914,14 +1013,44 @@ async function createGameAccount() {
   }
 }
 
+// Fetches the real live score from the game vendor on demand -- the
+// dossier's own list is a plain DB read with no sync, so this is the only
+// place that actually asks the vendor for the current truth. Shared by the
+// eye-reveal button and by openEditGameAccount below (so an admin editing a
+// balance is always working from a fresh number, not a stale cached one).
+async function syncGameAccountBalance(acc) {
+  acc.syncingBalance = true
+  try {
+    const userId = dossier.value.player._id
+    const { data } = await api.get(`/admin/players/${userId}/game-accounts/${acc._id}/sync`)
+    Object.assign(acc, data.data)
+    return data.data
+  } catch (error) {
+    ui.error(error.response?.data?.message || 'Failed to fetch live score.')
+    return null
+  } finally {
+    acc.syncingBalance = false
+  }
+}
+
+async function revealGameAccountBalance(acc) {
+  if (acc.showBalance) {
+    acc.showBalance = false
+    return
+  }
+  await syncGameAccountBalance(acc)
+  acc.showBalance = true
+}
+
 // Edit Game Account
-function openEditGameAccount(acc) {
+async function openEditGameAccount(acc) {
+  const fresh = await syncGameAccountBalance(acc)
   editGameForm.value = {
     id: acc._id,
     gameDisplayName: acc.gameDisplayName,
     username: acc.username,
     password: acc.password,
-    balance: acc.balance || 0,
+    balance: (fresh || acc).balance || 0,
     status: acc.status || 'active',
     notes: acc.notes || ''
   }
@@ -937,7 +1066,7 @@ async function updateGameAccount() {
 
     const index = dossier.value.gameAccounts.findIndex(a => a._id === accountId)
     if (index !== -1) {
-      dossier.value.gameAccounts[index] = { ...data.data, showPass: false }
+      dossier.value.gameAccounts[index] = { ...data.data, showPass: false, showBalance: true, syncingBalance: false }
     }
     showEditGameModal.value = false
     ui.success('Game account credentials saved successfully!')

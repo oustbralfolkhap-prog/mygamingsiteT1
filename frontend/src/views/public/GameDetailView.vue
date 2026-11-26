@@ -73,8 +73,10 @@
               </a>
               
               <!-- Create Account or Account Connected Status -->
-              <button v-if="!myAccount" @click="handleCreateAccountClick" class="btn-ghost text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 border border-primary/50 text-primary hover:bg-primary/10 transition-colors rounded-xl">
-                CREATE ACCOUNT
+              <button v-if="!myAccount" @click="handleCreateAccountClick" :disabled="creatingAccount"
+                class="btn-ghost text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 border border-primary/50 text-primary hover:bg-primary/10 transition-colors rounded-xl flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                <LoadingSpinner v-if="creatingAccount" size="sm" color="currentColor" />
+                <span>{{ creatingAccount ? 'CREATING...' : 'CREATE ACCOUNT' }}</span>
               </button>
               <div v-else class="flex items-center gap-2 bg-[#112415] border border-[#1b4421] text-[#7bff92] px-4 py-2 sm:px-6 sm:py-4 rounded-xl text-sm sm:text-lg font-bold">
                 <span class="material-symbols-outlined text-sm sm:text-base">check_circle</span>
@@ -236,7 +238,7 @@
                 <!-- Descriptive Helper text -->
                 <div class="flex justify-between text-sm text-on-surface-variant font-medium">
                   <span v-if="myAccount.activeWalletSource === 'deposit'">
-                    Target (3x Deposit): <strong class="text-white">${{ currentWithdrawTarget.toFixed(2) }}</strong>
+                    Minimum Redeem Target: <strong class="text-white">${{ currentWithdrawTarget.toFixed(2) }}</strong>
                   </span>
                   <span v-else>
                     Target (Min Freeplay): <strong class="text-white">$10.00</strong> (converts 10% cash)
@@ -257,7 +259,7 @@
                   <!-- Deposit Rule -->
                   <div class="bg-[#171324]/40 p-sm rounded-lg border border-outline-variant/10">
                     <span class="font-bold text-blue-400">💵 CASH DEPOSIT RULE:</span>
-                    <p class="mt-0.5">Withdrawal unlocks at <strong class="text-white">3x of loaded score</strong> (e.g. load $10, reach $30). Credits <strong class="text-white">100%</strong> of score back to your platform wallet.</p>
+                    <p class="mt-0.5">Withdrawal unlocks at <strong class="text-white">{{ currentTierConfig?.minRedeemMultiplier || '—' }}x of loaded score</strong> for your {{ currentTierConfig?.label || '' }} tier. Payout is capped at <strong class="text-white">${{ currentTierConfig?.withdrawLimit }}</strong> (or your unlock target if higher) minus a <strong class="text-white">{{ currentTierConfig?.withdrawalFeePercent }}%</strong> fee — extra score above that will be consumed by the server.</p>
                   </div>
                   <!-- Freeplay Rule -->
                   <div class="bg-[#171324]/40 p-sm rounded-lg border border-outline-variant/10">
@@ -363,83 +365,6 @@
         </div>
       </section>
     </main>
-
-    <!-- Create Account Modal -->
-    <Teleport to="body">
-      <Transition name="fade">
-        <div v-if="showCreateAccount" @click.self="showCreateAccount = false"
-          class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-md p-md">
-          <div class="glass w-full max-w-md rounded-2xl overflow-hidden border border-primary/20">
-            <div class="px-lg py-md border-b border-outline-variant/30 flex justify-between items-center">
-              <h3 class="font-display font-semibold text-xl">Create Account for {{ game?.displayName }}</h3>
-              <button @click="showCreateAccount = false" class="bg-transparent border-0 cursor-pointer">
-                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
-              </button>
-            </div>
-            
-            <!-- Mode selection tabs -->
-            <div class="px-lg pt-md flex gap-sm border-b border-outline-variant/30 pb-md bg-surface-container-low">
-              <button
-                @click="regMode = 'auto'"
-                :class="regMode === 'auto' ? 'bg-primary/10 text-primary border-primary/30 font-bold' : 'text-on-surface-variant border-outline-variant/30'"
-                class="flex-1 py-2 rounded-lg text-xs uppercase border transition-all cursor-pointer bg-transparent"
-              >
-                🔮 Auto-Generate
-              </button>
-              <button
-                @click="regMode = 'manual'"
-                :class="regMode === 'manual' ? 'bg-primary/10 text-primary border-primary/30 font-bold' : 'text-on-surface-variant border-outline-variant/30'"
-                class="flex-1 py-2 rounded-lg text-xs uppercase border transition-all cursor-pointer bg-transparent"
-              >
-                ✍️ Manual Entry
-              </button>
-            </div>
-
-            <div class="p-lg space-y-md">
-              <template v-if="regMode === 'manual'">
-                <div class="space-y-xs">
-                  <input
-                    v-model="newAcc.username"
-                    @input="usernameError = ''"
-                    placeholder="Username"
-                    class="input-field"
-                    :class="usernameError ? '!border-red-500 !focus:border-red-500 !focus:ring-red-500/50' : ''"
-                  />
-                  <p v-if="usernameError" class="text-xs text-red-500 font-bold mt-1 pl-1">{{ usernameError }}</p>
-                </div>
-                <input v-model="newAcc.nickname" placeholder="Nickname (optional)" class="input-field" />
-                <div class="space-y-xs">
-                  <input v-model="newAcc.password" type="password" placeholder="Password" class="input-field" />
-                  <p class="text-xs text-on-surface-variant pl-1">Must be at least 7 characters and include a letter, a number, and a special character.</p>
-                </div>
-              </template>
-              <template v-else>
-                <div class="bg-[#171324] p-md rounded-xl border border-outline-variant/20 text-center space-y-md py-lg">
-                  <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto border border-primary/20">
-                    <span class="material-symbols-outlined text-primary text-xl" style="font-variation-settings: 'FILL' 1">magic_button</span>
-                  </div>
-                  <div>
-                    <p class="font-display font-bold text-sm text-on-surface">Auto-Generated Account Details</p>
-                    <p class="text-xs text-on-surface-variant leading-relaxed mt-1">
-                      We will automatically generate a secure, unique username and password for you on the {{ game?.displayName }} server.
-                    </p>
-                  </div>
-                </div>
-              </template>
-
-              <button
-                @click="createAccount"
-                :disabled="creatingAccount"
-                class="w-full btn-primary flex items-center justify-center gap-2 mt-md py-3 font-bold border-0 cursor-pointer"
-              >
-                <LoadingSpinner v-if="creatingAccount" size="sm" color="#ffffff" />
-                <span>{{ creatingAccount ? 'CREATING...' : 'CREATE ACCOUNT' }}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
 
     <!-- Add Score Modal -->
     <Teleport to="body">
@@ -566,30 +491,31 @@
                 </div>
               </div>
 
-              <!-- Input Amount -->
-              <div class="space-y-sm">
-                <div class="flex justify-between items-center">
-                  <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Amount to Redeem</label>
-                  <button @click="withdrawAmount = myAccount?.balance" :disabled="loadingSync" class="text-xs text-primary font-bold hover:underline bg-transparent border-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">REDEEM ALL</button>
-                </div>
-                <div class="relative flex items-center">
-                  <span class="absolute left-4 text-on-surface-variant font-bold text-lg">$</span>
-                  <input
-                    v-model.number="withdrawAmount"
-                    type="number"
-                    min="1"
-                    :max="myAccount?.balance"
-                    :disabled="loadingSync"
-                    class="input-field pl-8 text-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                </div>
+              <!-- Capped-payout notice -->
+              <div v-if="withdrawPreview?.capped" class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-md space-y-xs">
+                <p class="text-xs font-bold text-amber-400 flex items-center gap-xs">
+                  <span class="material-symbols-outlined text-sm">info</span>
+                  TIER LIMIT REACHED
+                </p>
+                <p class="text-xs text-on-surface-variant leading-relaxed">
+                  Your {{ currentTierConfig?.label }} tier caps this redemption at ${{ withdrawPreview.cappedAmount.toFixed(2) }}.
+                  The extra <strong class="text-white">${{ withdrawPreview.voidedAmount.toFixed(2) }}</strong> will be consumed by the server — it will not stay in your game or be credited to you.
+                </p>
               </div>
 
               <!-- Redemption Output Details -->
               <div class="bg-surface-container-highest/40 rounded-xl p-md border border-outline-variant/20 space-y-sm">
                 <div class="flex justify-between items-center text-xs font-medium">
-                  <span class="text-on-surface-variant">Withdrawal Amount:</span>
-                  <span class="text-white font-bold">${{ withdrawAmount?.toFixed(2) }}</span>
+                  <span class="text-on-surface-variant">Redeeming from Game:</span>
+                  <span class="text-white font-bold">${{ myAccount?.balance?.toFixed(2) }}</span>
+                </div>
+                <div v-if="withdrawPreview?.capped" class="flex justify-between items-center text-xs font-medium">
+                  <span class="text-on-surface-variant">Voided (Tier Cap):</span>
+                  <span class="text-amber-400 font-bold">-${{ withdrawPreview.voidedAmount.toFixed(2) }}</span>
+                </div>
+                <div v-if="withdrawPreview?.feeAmount > 0" class="flex justify-between items-center text-xs font-medium">
+                  <span class="text-on-surface-variant">Withdrawal Fee ({{ withdrawPreview.feePercent }}%):</span>
+                  <span class="text-white font-bold">-${{ withdrawPreview.feeAmount.toFixed(2) }}</span>
                 </div>
                 <div class="flex justify-between items-center text-xs font-medium border-b border-outline-variant/15 pb-sm">
                   <span class="text-on-surface-variant">Conversion Rate:</span>
@@ -601,7 +527,7 @@
                     Real Cash Credited:
                   </span>
                   <span class="text-lg font-display font-extrabold text-primary">
-                    ${{ (myAccount?.activeWalletSource === 'freeplay' ? (withdrawAmount * 0.10) : withdrawAmount)?.toFixed(2) }}
+                    ${{ withdrawPreview?.creditAmount?.toFixed(2) }}
                   </span>
                 </div>
               </div>
@@ -609,11 +535,115 @@
               <!-- Submit button -->
               <button
                 @click="handleWithdraw"
-                :disabled="loadingSync || submittingWithdraw || withdrawAmount <= 0 || withdrawAmount > myAccount?.balance"
+                :disabled="loadingSync || submittingWithdraw || !withdrawPreview || !myAccount?.balance"
                 class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 border border-emerald-500/40 text-white shadow-emerald-glow hover:brightness-110 active:scale-95 flex items-center justify-center gap-2 mt-md py-3.5 text-base font-bold rounded-xl cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <LoadingSpinner v-if="submittingWithdraw" size="sm" color="#ffffff" />
-                <span>{{ loadingSync ? 'WAITING FOR SYNC...' : (submittingWithdraw ? 'PROCESSING WITHDRAWAL...' : 'CONFIRM & REDEEM') }}</span>
+                <span>{{ loadingSync ? 'WAITING FOR SYNC...' : (submittingWithdraw ? 'PROCESSING WITHDRAWAL...' : 'CONFIRM & REDEEM ALL') }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- Add Score Back Modal (shown after a tier-capped withdrawal leaves
+         money in the game and real cash in the wallet) -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showAddBackModal" @click.self="showAddBackModal = false"
+          class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-md p-md">
+          <div class="glass w-full max-w-md rounded-2xl overflow-hidden border border-primary/20">
+            <div class="px-lg py-md border-b border-outline-variant/30 flex justify-between items-center">
+              <h3 class="font-display font-semibold text-xl">Add Some Back?</h3>
+              <button @click="showAddBackModal = false" class="bg-transparent border-0 cursor-pointer">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+
+            <div class="p-lg space-y-lg">
+              <p class="text-sm text-on-surface-variant leading-relaxed">
+                Your tier limit was hit, so <strong class="text-white">${{ lastWithdrawResult?.voidedAmount?.toFixed(2) }}</strong> of your score
+                was consumed by the server, and <strong class="text-primary">${{ lastWithdrawResult?.creditAmount?.toFixed(2) }}</strong> cash just landed
+                in your wallet. Want to load some of it back into a game to keep playing?
+              </p>
+
+              <div v-if="eligibleAddBackAccounts.length === 0" class="text-xs text-on-surface-variant bg-surface-container-highest/40 rounded-xl p-md">
+                You don't have another game account with a score under $1 right now. Create one from the Games page, then add score to it anytime.
+              </div>
+
+              <template v-else>
+                <!-- Game Picker -->
+                <div class="space-y-sm">
+                  <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Add Score To</label>
+                  <select v-model="addBackForm.gameAccountId" class="input-field text-sm font-bold">
+                    <option v-for="acc in eligibleAddBackAccounts" :key="acc._id" :value="acc._id">{{ acc.gameDisplayName }}</option>
+                  </select>
+                </div>
+
+                <!-- Wallet Selection boxes -->
+                <div class="space-y-sm">
+                  <p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Choose Platform Wallet</p>
+                  <div class="grid grid-cols-2 gap-sm">
+                    <button
+                      @click="addBackForm.walletType = 'deposit'"
+                      :disabled="auth.user?.depositBalance <= 0"
+                      :class="addBackForm.walletType === 'deposit'
+                        ? 'bg-blue-500/10 border-blue-500/80 text-blue-400 font-bold'
+                        : 'border-outline-variant/30 text-on-surface-variant bg-surface-container-low hover:bg-surface-container'"
+                      class="py-3 px-md border rounded-xl flex flex-col items-center gap-xs transition-all text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span class="material-symbols-outlined text-lg">account_balance_wallet</span>
+                      <span class="text-xs uppercase">Cash Deposit</span>
+                      <span class="text-sm font-bold text-white">${{ auth.user?.depositBalance?.toFixed(2) }}</span>
+                    </button>
+                    <button
+                      @click="addBackForm.walletType = 'freeplay'"
+                      :disabled="auth.user?.freeplayBalance <= 0"
+                      :class="addBackForm.walletType === 'freeplay'
+                        ? 'bg-purple-500/10 border-purple-500/80 text-purple-400 font-bold'
+                        : 'border-outline-variant/30 text-on-surface-variant bg-surface-container-low hover:bg-surface-container'"
+                      class="py-3 px-md border rounded-xl flex flex-col items-center gap-xs transition-all text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span class="material-symbols-outlined text-lg">redeem</span>
+                      <span class="text-xs uppercase">Freeplay</span>
+                      <span class="text-sm font-bold text-white">${{ auth.user?.freeplayBalance?.toFixed(2) }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Input Amount -->
+                <div class="space-y-sm">
+                  <div class="flex justify-between items-center">
+                    <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Amount to Add Back</label>
+                    <span class="text-xs text-[#ffba75] font-semibold">Min: {{ addBackForm.walletType === 'deposit' ? '$5' : '$1' }}</span>
+                  </div>
+                  <div class="relative flex items-center">
+                    <span class="absolute left-4 text-on-surface-variant font-bold text-lg">$</span>
+                    <input
+                      v-model.number="addBackForm.amount"
+                      type="number"
+                      min="1"
+                      placeholder="Enter amount"
+                      class="input-field pl-8 text-lg font-bold"
+                      :class="addBackError ? '!border-red-500 !focus:border-red-500 !focus:ring-red-500/50' : ''"
+                    />
+                  </div>
+                  <p v-if="addBackError" class="text-xs text-red-500 font-bold mt-1 pl-1 leading-relaxed">{{ addBackError }}</p>
+                </div>
+
+                <button
+                  @click="handleAddBack"
+                  :disabled="submittingAddBack || !!addBackError"
+                  class="w-full btn-primary flex items-center justify-center gap-2 mt-md py-3.5 text-base font-bold shadow-gold rounded-xl cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <LoadingSpinner v-if="submittingAddBack" size="sm" color="#ffffff" />
+                  <span>{{ submittingAddBack ? 'LOADING SCORE...' : 'ADD SCORE BACK' }}</span>
+                </button>
+              </template>
+
+              <button @click="showAddBackModal = false" class="w-full text-center text-xs text-on-surface-variant hover:text-white bg-transparent border-0 cursor-pointer py-sm">
+                No thanks, I'm done for now
               </button>
             </div>
           </div>
@@ -685,6 +715,7 @@ import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
+import { useTiers } from '@/composables/useTiers'
 
 const gamesWithCovers = [
   'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room', 
@@ -704,27 +735,35 @@ const router = useRouter()
 const auth   = useAuthStore()
 const ui     = useUiStore()
 const gamesStore = useGamesStore()
+const { tiers, ensureTiersLoaded } = useTiers()
+ensureTiersLoaded()
 
 const game              = ref(null)
 const myAccount         = ref(null)
-const showCreateAccount = ref(false)
+const allMyAccounts     = ref([])
 
 // Wallet sync modals & forms
 const showAddScore      = ref(false)
 const showWithdrawModal = ref(false)
+const showAddBackModal  = ref(false)
 const loadingSync       = ref(false)
 const submittingAdd     = ref(false)
 const submittingWithdraw = ref(false)
+const submittingAddBack = ref(false)
 const passwordVisible   = ref(false)
 
 const addScoreForm = ref({ amount: 5, walletType: 'deposit' })
-const withdrawAmount = ref(0)
+const addBackForm = ref({ gameAccountId: '', amount: 5, walletType: 'deposit' })
+const lastWithdrawResult = ref(null)
+const confirmedWithdrawBalance = ref(0)
 const myTransactions = ref([])
 
-const regMode           = ref('auto')
-const usernameError     = ref('')
+// Current player's tier config (Min Redeem multiplier, Max Redeem cap,
+// withdrawal fee) -- drives the withdraw preview below instead of the old
+// hardcoded "3x" that didn't match the real per-tier backend rule.
+const currentTierConfig = computed(() => tiers.value.find(t => t.key === auth.user?.vipTier) || null)
+
 const creatingAccount   = ref(false)
-const newAcc = ref({ username: '', nickname: '', password: '' })
 
 // Prefers other games in the same category; backfills with the rest of the
 // catalog if there aren't enough (e.g. a category with only one or two
@@ -747,6 +786,28 @@ const canAddScoreButton = computed(() => {
   const user = auth.user
   if (!user) return false
   return (user.depositBalance >= 5 || user.freeplayBalance >= 1)
+})
+
+// Game accounts eligible to add score into (same rule the backend enforces:
+// score must be under $1) -- populates the "add some back" dialog's picker
+// after a capped withdrawal leaves money sitting in the real wallet.
+const eligibleAddBackAccounts = computed(() => allMyAccounts.value.filter(a => (a.balance || 0) < 1))
+
+const addBackError = computed(() => {
+  const amount = Number(addBackForm.value.amount)
+  const walletType = addBackForm.value.walletType
+  const user = auth.user
+  if (!user) return ''
+  if (!addBackForm.value.gameAccountId) return 'Please choose a game.'
+
+  const walletBalance = walletType === 'deposit' ? user.depositBalance : user.freeplayBalance
+  if (isNaN(amount) || amount <= 0) return 'Please enter a valid amount.'
+  if (walletType === 'deposit' && amount < 5) return 'Minimum cash deposit transfer is $5.'
+  if (walletType === 'freeplay' && amount < 1) return 'Minimum freeplay transfer is $1.'
+  if (amount > walletBalance) {
+    return `You have $${walletBalance.toFixed(2)} in ${walletType} wallet and you are trying to add $${amount.toFixed(2)}.`
+  }
+  return ''
 })
 
 const addScoreError = computed(() => {
@@ -781,12 +842,38 @@ const addScoreError = computed(() => {
 const currentWithdrawTarget = computed(() => {
   if (!myAccount.value) return 0
   if (myAccount.value.activeWalletSource === 'deposit') {
-    return 3 * (myAccount.value.lastChargedAmount || 0)
+    const multiplier = currentTierConfig.value?.minRedeemMultiplier || 0
+    return multiplier * (myAccount.value.lastChargedAmount || 0)
   }
   if (myAccount.value.activeWalletSource === 'freeplay') {
     return 10
   }
   return 0
+})
+
+// What a deposit-sourced redeem would actually pay out right now, mirroring
+// the backend's exact formula (routes/games.js POST /accounts/:id/withdraw)
+// so the player sees the real numbers -- including a voided (not credited,
+// not left in the game) cap excess -- before confirming, not just the raw
+// balance. The FULL balance always leaves the game; cappedAmount is only
+// how much of that determines the real-cash credit.
+const withdrawPreview = computed(() => {
+  if (!myAccount.value || !currentTierConfig.value) return null
+  const balance = myAccount.value.balance || 0
+  if (myAccount.value.activeWalletSource === 'deposit') {
+    const minRequired = currentWithdrawTarget.value
+    const effectiveCap = Math.max(minRequired, currentTierConfig.value.withdrawLimit)
+    const cappedAmount = Math.min(balance, effectiveCap)
+    const voidedAmount = Number((balance - cappedAmount).toFixed(2))
+    const feeAmount = Number((cappedAmount * currentTierConfig.value.withdrawalFeePercent / 100).toFixed(2))
+    const creditAmount = Number((cappedAmount - feeAmount).toFixed(2))
+    return { cappedAmount, voidedAmount, feeAmount, creditAmount, feePercent: currentTierConfig.value.withdrawalFeePercent, capped: voidedAmount > 0 }
+  }
+  if (myAccount.value.activeWalletSource === 'freeplay') {
+    const creditAmount = Math.min(Number((balance * 0.10).toFixed(2)), currentTierConfig.value.maxRedeemCap)
+    return { cappedAmount: balance, voidedAmount: 0, feeAmount: 0, creditAmount, feePercent: 0, capped: false }
+  }
+  return null
 })
 
 const isWithdrawSatisfied = computed(() => {
@@ -812,7 +899,6 @@ async function loadGame(id) {
   game.value = null
   myAccount.value = null
   myTransactions.value = []
-  showCreateAccount.value = false
   showAddScore.value = false
   showWithdrawModal.value = false
 
@@ -828,7 +914,8 @@ async function loadGame(id) {
         api.get('/games/accounts/my')
       ])
       game.value = { ...gameRes.data.data, color1: '#1a0a2e', color2: '#2d1144' }
-      myAccount.value = accountsRes.data.data.find(a => a.gameName === id) || null
+      allMyAccounts.value = accountsRes.data.data || []
+      myAccount.value = allMyAccounts.value.find(a => a.gameName === id) || null
     } else {
       const { data } = await api.get(`/games/${id}`)
       game.value = { ...data.data, color1: '#1a0a2e', color2: '#2d1144' }
@@ -877,7 +964,7 @@ function handleCreateAccountClick() {
     router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
-  showCreateAccount.value = true
+  createAccount()
 }
 
 function copyToClipboard(text) {
@@ -907,37 +994,21 @@ async function syncLiveBalance(isManual = false) {
 async function createAccount() {
   if (!auth.isLoggedIn) return router.push('/login')
   creatingAccount.value = true
-  usernameError.value = ''
   try {
-    const payload = {
+    // Manual entry has been removed entirely -- every account is now
+    // auto-generated, matching the backend's own retry-on-collision handling.
+    const { data } = await api.post('/games/accounts', {
       gameName: game.value.id,
-      autoGenerate: regMode.value === 'auto'
-    }
-    if (regMode.value === 'manual') {
-      payload.username = newAcc.value.username
-      payload.nickname = newAcc.value.nickname
-      payload.password = newAcc.value.password
-    }
-    const { data } = await api.post('/games/accounts', payload)
+      autoGenerate: true
+    })
     myAccount.value = data.data
-    showCreateAccount.value = false
+    const accIdx = allMyAccounts.value.findIndex(a => a._id === data.data._id)
+    if (accIdx !== -1) allMyAccounts.value[accIdx] = data.data
+    else allMyAccounts.value.push(data.data)
     ui.success('Account created!')
     await syncLiveBalance()
   } catch (e) {
-    const errMsg = e.response?.data?.message || 'Failed to create account'
-    const lowerMsg = errMsg.toLowerCase()
-    if (
-      lowerMsg.includes('login name have used') ||
-      lowerMsg.includes('code: 20') ||
-      lowerMsg.includes('already exists') ||
-      lowerMsg.includes('already taken') ||
-      lowerMsg.includes('unknownerrorcode')
-    ) {
-      usernameError.value = 'Username already taken, please use a different one.'
-      ui.error('Username already taken. Please try a different one.')
-    } else {
-      ui.error(errMsg)
-    }
+    ui.error(e.response?.data?.message || 'Failed to create account')
   } finally {
     creatingAccount.value = false
   }
@@ -966,6 +1037,7 @@ async function handleAddScore() {
       walletType: addScoreForm.value.walletType
     })
     myAccount.value = data.data.account
+    if (data.data.transaction) myTransactions.value.unshift(data.data.transaction)
     await auth.fetchMe()
     showAddScore.value = false
     ui.success(`Successfully loaded $${addScoreForm.value.amount} to your game balance!`)
@@ -976,25 +1048,85 @@ async function handleAddScore() {
   }
 }
 
-function openWithdraw() {
+function openAddBackModal() {
+  const firstEligible = eligibleAddBackAccounts.value[0]
+  addBackForm.value = {
+    gameAccountId: firstEligible?._id || '',
+    amount: 5,
+    walletType: auth.user?.depositBalance > 1 ? 'deposit' : 'freeplay'
+  }
+  showAddBackModal.value = true
+}
+
+async function handleAddBack() {
+  submittingAddBack.value = true
+  try {
+    const { data } = await api.post(`/games/accounts/${addBackForm.value.gameAccountId}/add-score`, {
+      amount: addBackForm.value.amount,
+      walletType: addBackForm.value.walletType
+    })
+    const accIdx = allMyAccounts.value.findIndex(a => a._id === addBackForm.value.gameAccountId)
+    if (accIdx !== -1) allMyAccounts.value[accIdx] = data.data.account
+    if (myAccount.value?._id === addBackForm.value.gameAccountId) {
+      myAccount.value = data.data.account
+      if (data.data.transaction) myTransactions.value.unshift(data.data.transaction)
+    }
+    await auth.fetchMe()
+    showAddBackModal.value = false
+    ui.success(`Successfully loaded $${addBackForm.value.amount} back into your game balance!`)
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to add score')
+  } finally {
+    submittingAddBack.value = false
+  }
+}
+
+async function openWithdraw() {
   if (!isWithdrawSatisfied.value) {
     ui.error('Redeem criteria not yet met for this session.')
     return
   }
-  withdrawAmount.value = myAccount.value.balance
   showWithdrawModal.value = true
+  // Opening the modal always shows a fresh score, not whatever was last
+  // fetched (e.g. the page's background sync, or an earlier manual sync) --
+  // playing more in between would otherwise show a stale, lower number.
+  await syncLiveBalance(true)
+  confirmedWithdrawBalance.value = myAccount.value?.balance || 0
 }
 
 async function handleWithdraw() {
   submittingWithdraw.value = true
   try {
+    // Re-sync right before submitting and compare against what the player
+    // last actually saw in the modal -- if they kept playing while the modal
+    // was open, show them the real number instead of silently redeeming
+    // something they never confirmed.
+    await syncLiveBalance(true)
+    const freshBalance = myAccount.value?.balance || 0
+    if (Math.abs(freshBalance - confirmedWithdrawBalance.value) > 0.001) {
+      confirmedWithdrawBalance.value = freshBalance
+      ui.info('Your game score just updated. Please review the new amount and click Redeem again to confirm.')
+      return
+    }
+
+    // Always redeems the full current balance -- the backend computes the
+    // actual payout itself for deposit-sourced accounts (tier cap applies),
+    // this is only still read for the unchanged freeplay path.
     const { data } = await api.post(`/games/accounts/${myAccount.value._id}/withdraw`, {
-      amount: withdrawAmount.value
+      amount: myAccount.value.balance
     })
     myAccount.value = data.data.account
+    if (data.data.transaction) myTransactions.value.unshift(data.data.transaction)
+    const accIdx = allMyAccounts.value.findIndex(a => a._id === myAccount.value._id)
+    if (accIdx !== -1) allMyAccounts.value[accIdx] = myAccount.value
     await auth.fetchMe()
     showWithdrawModal.value = false
     ui.success(`Withdrawal successful! Received $${data.data.creditAmount} in your platform cash wallet.`)
+
+    if (data.data.capped) {
+      lastWithdrawResult.value = data.data
+      openAddBackModal()
+    }
   } catch (e) {
     ui.error(e.response?.data?.message || 'Failed to withdraw score')
   } finally {

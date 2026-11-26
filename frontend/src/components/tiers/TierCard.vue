@@ -29,12 +29,12 @@
             <span class="font-bold" :style="{ color }">+{{ tier.chimeBonusPercent }}%</span>
           </div>
           <div class="flex justify-between items-center rounded-lg border px-sm py-xs" :style="{ borderColor: color + '30' }">
-            <span class="text-on-surface-variant text-xs">Withdraw Limit</span>
-            <span class="font-bold text-on-surface">${{ tier.withdrawLimit }}</span>
+            <span class="text-on-surface-variant text-xs">Min Redeem</span>
+            <span class="font-bold text-on-surface">{{ tier.minRedeemMultiplier }}X</span>
           </div>
           <div class="flex justify-between items-center rounded-lg border px-sm py-xs" :style="{ borderColor: color + '30' }">
-            <span class="text-on-surface-variant text-xs">Max Redeem</span>
-            <span class="font-bold text-on-surface">{{ tier.maxRedeemMultiplier }}X</span>
+            <span class="text-on-surface-variant text-xs">Max Redeem Cap</span>
+            <span class="font-bold text-on-surface">${{ tier.withdrawLimit }}</span>
           </div>
         </div>
 
@@ -60,16 +60,12 @@
 
         <div class="space-y-xs text-sm flex-grow">
           <div class="flex justify-between border-b border-outline-variant/20 py-xs">
-            <span class="text-on-surface-variant">Withdraw Limit</span>
-            <span class="font-bold text-on-surface">${{ tier.withdrawLimit }}</span>
-          </div>
-          <div class="flex justify-between border-b border-outline-variant/20 py-xs">
-            <span class="text-on-surface-variant">Max Redeem Multiplier</span>
-            <span class="font-bold text-on-surface">{{ tier.maxRedeemMultiplier }}X</span>
+            <span class="text-on-surface-variant">Min Redeem</span>
+            <span class="font-bold text-on-surface">{{ tier.minRedeemMultiplier }}X</span>
           </div>
           <div class="flex justify-between border-b border-outline-variant/20 py-xs">
             <span class="text-on-surface-variant">Max Redeem Cap</span>
-            <span class="font-bold" :style="{ color }">${{ tier.maxRedeemCap }}</span>
+            <span class="font-bold" :style="{ color }">${{ tier.withdrawLimit }}</span>
           </div>
           <div class="flex justify-between py-xs">
             <span class="text-on-surface-variant">Withdrawal Fee</span>

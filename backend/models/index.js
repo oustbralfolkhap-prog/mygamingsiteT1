@@ -143,16 +143,6 @@ const auditLogSchema = new mongoose.Schema({
   status: { type: String, enum: ['success', 'failure'], default: 'success' }
 }, { timestamps: true });
 
-// ─── Wheel Segment (Spin Prize) ────────────────────────────────────────────────
-const wheelSegmentSchema = new mongoose.Schema({
-  label: { type: String, required: true },       // e.g. "$1", "$3", "$5", "$0"
-  value: { type: Number, required: true },       // e.g. 1, 3, 5, 0
-  type: { type: String, enum: ['freeplay', 'points', 'no_prize'], default: 'freeplay' },
-  color: { type: String, default: '#2A203D' },   // Color code
-  probability: { type: Number, default: 10 },    // Weighting
-  isActive: { type: Boolean, default: true }
-}, { timestamps: true });
-
 // ─── Payout Method ────────────────────────────────────────────────────────────
 const payoutMethodSchema = new mongoose.Schema({
   type: { type: String, enum: ['chime', 'paypal'], required: true },
@@ -209,7 +199,7 @@ const notificationSchema = new mongoose.Schema({
       'vip_tier_upgraded', 'vip_tier_downgraded',
       'chat_reply', 'balance_credited',
       'kyc_approved', 'kyc_rejected',
-      'deposit_bonus', 'referral_bonus'
+      'deposit_bonus', 'referral_bonus', 'free_spin_earned'
     ],
     required: true
   },
@@ -354,7 +344,6 @@ module.exports = {
   PaymentConfirmation: mongoose.model('PaymentConfirmation', paymentConfirmationSchema),
   ReceivingAccount: mongoose.model('ReceivingAccount', receivingAccountSchema),
   AuditLog: mongoose.model('AuditLog', auditLogSchema),
-  WheelSegment: mongoose.model('WheelSegment', wheelSegmentSchema),
   PayoutMethod: mongoose.model('PayoutMethod', payoutMethodSchema),
   WithdrawalRequest: mongoose.model('WithdrawalRequest', withdrawalRequestSchema),
   Counter: mongoose.model('Counter', counterSchema),

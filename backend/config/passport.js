@@ -90,7 +90,11 @@ passport.use(new GoogleStrategy({
       isEmailVerified: true, // Google accounts are verified by default
       role: 'user',
       isNewUser: true,
-      referralCode: ownReferralCode
+      referralCode: ownReferralCode,
+      // One-time signup bonus -- Google accounts skip OTP entirely, so this
+      // is the equivalent "registration completed" moment for them (see
+      // routes/auth.js POST /verify-otp for the email/password path).
+      spinsAvailable: 1
     });
 
     // If they arrived via someone else's referral link -- see routes/auth.js's

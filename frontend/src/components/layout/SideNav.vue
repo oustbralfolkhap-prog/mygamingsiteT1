@@ -26,7 +26,7 @@
 
     <!-- Nav Items -->
     <nav class="flex-1 flex flex-col gap-1">
-      <router-link v-for="item in navItems" :key="item.to" :to="item.to"
+      <router-link v-for="item in visibleNavItems" :key="item.to" :to="item.to"
         @click="ui.closeSidebar()"
         :class="isActive(item.to) ? 'sidebar-item-active' : 'sidebar-item'">
         <span class="material-symbols-outlined text-xl">{{ item.icon }}</span>
@@ -111,13 +111,18 @@ async function handleLogout() {
 const navItems = [
   { to: '/',          icon: 'home',              label: 'Home'      },
   { to: '/games',     icon: 'sports_esports',    label: 'Games'     },
-  { to: '/dashboard', icon: 'dashboard',         label: 'Dashboard' },
-  { to: '/tiers',     icon: 'workspace_premium', label: 'VIP Tiers' },
-  { to: '/wallet',    icon: 'account_balance_wallet', label: 'Wallet' },
-  { to: '/kyc',       icon: 'badge',             label: 'KYC Verification' },
+  { to: '/dashboard', icon: 'dashboard',         label: 'Dashboard', authOnly: true },
+  { to: '/tiers',     icon: 'workspace_premium', label: 'VIP Tiers', authOnly: true },
+  { to: '/wallet',    icon: 'account_balance_wallet', label: 'Wallet', authOnly: true },
+  { to: '/kyc',       icon: 'badge',             label: 'KYC Verification', authOnly: true },
   { to: '/spin',      icon: 'casino',            label: 'Spin Wheel'},
   { to: '/support',   icon: 'support_agent',     label: 'Support'   },
 ]
+
+// VIP Tiers, Wallet, and KYC only make sense once a real account exists --
+// hidden for a logged-out/guest visitor rather than just redirecting them to
+// login after the fact.
+const visibleNavItems = computed(() => navItems.filter(item => !item.authOnly || auth.isLoggedIn))
 
 function isActive(path) {
   if (path === '/') return route.path === '/'

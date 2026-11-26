@@ -223,6 +223,9 @@ router.post('/verify-otp', async (req, res) => {
     user.emailOtp = undefined;
     user.emailOtpExpires = undefined;
     user.emailOtpAttempts = 0;
+    // One-time signup bonus: 1 free spin, granted on verification rather
+    // than at /register so a fake/unconfirmed email can't farm spins.
+    user.spinsAvailable = (user.spinsAvailable || 0) + 1;
     await user.save();
 
     // Send welcome email asynchronously in background
@@ -508,8 +511,7 @@ router.get('/me', protect, async (req, res) => {
         freeplayBalance: req.user.freeplayBalance,
         kycStatus: req.user.kycStatus,
         hasReceivedDepositBonus: req.user.hasReceivedDepositBonus,
-        dailySpinsUsed: req.user.dailySpinsUsed,
-        dailySpinsTotal: req.user.dailySpinsTotal,
+        spinsAvailable: req.user.spinsAvailable,
         spinStreak: req.user.spinStreak,
         isNewUser: req.user.isNewUser,
         createdAt: req.user.createdAt

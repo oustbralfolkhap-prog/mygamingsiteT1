@@ -30,19 +30,23 @@ function encrypt(plaintext) {
 // Decrypts a value produced by encrypt(). Values that don't carry our prefix
 // are treated as legacy pre-encryption plaintext and returned unchanged, so
 // this is safe to call on both old and new records without a hard migration.
+// Unwraps repeatedly in case a record was ever accidentally double-encrypted
+// (e.g. a stale caller re-saving an already-encrypted value) -- that bug
+// shouldn't be able to permanently surface ciphertext to a user again.
 function decrypt(value) {
-  if (typeof value !== 'string' || !value.startsWith(PREFIX)) {
-    return value;
+  let result = value;
+  while (typeof result === 'string' && result.startsWith(PREFIX)) {
+    const key = getKey();
+    const raw = Buffer.from(result.slice(PREFIX.length), 'base64');
+    const iv = raw.subarray(0, 12);
+    const authTag = raw.subarray(12, 28);
+    const ciphertext = raw.subarray(28);
+    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+    decipher.setAuthTag(authTag);
+    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    result = decrypted.toString('utf8');
   }
-  const key = getKey();
-  const raw = Buffer.from(value.slice(PREFIX.length), 'base64');
-  const iv = raw.subarray(0, 12);
-  const authTag = raw.subarray(12, 28);
-  const ciphertext = raw.subarray(28);
-  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
-  decipher.setAuthTag(authTag);
-  const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-  return decrypted.toString('utf8');
+  return result;
 }
 
 function isEncrypted(value) {

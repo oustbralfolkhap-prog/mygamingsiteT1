@@ -2,7 +2,7 @@ const express = require('express');
 const { protect, requirePermission } = require('../middleware/auth');
 const { PERMISSION_KEYS } = require('../config/permissions');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, WheelSegment, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings } = require('../models/index');
 const { encrypt } = require('../config/encryption');
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
@@ -878,96 +878,6 @@ router.get('/logs', requirePermission('auditLogs'), async (req, res) => {
   }
 });
 
-// ─── Spin Prizes (Wheel Segments) ─────────────────────────────────────────────
-router.get('/spin-prizes', requirePermission('spinPrizes'), async (req, res) => {
-  try {
-    const prizes = await WheelSegment.find().sort({ createdAt: 1 }).lean();
-    res.json({ success: true, data: prizes });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
-  }
-});
-
-router.post('/spin-prizes', requirePermission('spinPrizes'), async (req, res) => {
-  try {
-    const { label, value, type, color, probability, isActive } = req.body;
-    const prize = await WheelSegment.create({
-      label,
-      value: Number(value),
-      type,
-      color,
-      probability: Number(probability),
-      isActive
-    });
-
-    await AuditLog.create({
-      actorId: req.user._id,
-      actorEmail: req.user.email,
-      action: 'CREATE_SPIN_PRIZE',
-      entityType: 'WheelSegment',
-      entityId: prize._id,
-      metadata: { label, value },
-      status: 'success'
-    });
-
-    res.status(201).json({ success: true, data: prize });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
-  }
-});
-
-router.put('/spin-prizes/:id', requirePermission('spinPrizes'), async (req, res) => {
-  try {
-    const { label, value, type, color, probability, isActive } = req.body;
-    const prize = await WheelSegment.findByIdAndUpdate(
-      req.params.id,
-      { label, value: Number(value), type, color, probability: Number(probability), isActive },
-      { new: true }
-    );
-
-    if (!prize) return res.status(404).json({ success: false, message: 'Prize not found' });
-
-    await AuditLog.create({
-      actorId: req.user._id,
-      actorEmail: req.user.email,
-      action: 'UPDATE_SPIN_PRIZE',
-      entityType: 'WheelSegment',
-      entityId: prize._id,
-      metadata: { label, value },
-      status: 'success'
-    });
-
-    res.json({ success: true, data: prize });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
-  }
-});
-
-router.delete('/spin-prizes/:id', requirePermission('spinPrizes'), async (req, res) => {
-  try {
-    const prize = await WheelSegment.findByIdAndDelete(req.params.id);
-    if (!prize) return res.status(404).json({ success: false, message: 'Prize not found' });
-
-    await AuditLog.create({
-      actorId: req.user._id,
-      actorEmail: req.user.email,
-      action: 'DELETE_SPIN_PRIZE',
-      entityType: 'WheelSegment',
-      entityId: prize._id,
-      metadata: { label: prize.label, value: prize.value },
-      status: 'success'
-    });
-
-    res.json({ success: true, message: 'Prize deleted successfully' });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
-  }
-});
-
 // ─── Orion Stars Interactive Login ───────────────────────────────────────────────
 router.get('/credentials/orion-captcha', requirePermission('gameCredentials'), async (req, res) => {
   try {
@@ -1445,6 +1355,48 @@ router.post('/players/:id/balance-adjustment', requirePermission('players'), asy
   }
 });
 
+// 3b. Manually grant a player free spins on the Daily VIP Wheel -- spins are
+// otherwise only earned via the signup bonus or an approved deposit (see
+// config/depositBonus.js); this is the support-driven exception to that.
+router.post('/players/:id/grant-spins', requirePermission('players'), async (req, res) => {
+  try {
+    const { amount, reason } = req.body;
+    const amt = Number(amount);
+    if (!Number.isInteger(amt) || amt <= 0) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid positive whole number of spins.' });
+    }
+
+    const player = await User.findOneAndUpdate(
+      { _id: req.params.id, role: 'user', isGuest: { $ne: true } },
+      { $inc: { spinsAvailable: amt } },
+      { new: true }
+    );
+    if (!player) return res.status(404).json({ success: false, message: 'Player not found.' });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'ADMIN_GRANT_SPINS',
+      entityType: 'User',
+      entityId: player._id,
+      metadata: { amount: amt, reason: reason || '' },
+      status: 'success'
+    });
+
+    await notifyUser(player._id, {
+      type: 'free_spin_earned',
+      tone: 'success',
+      title: 'Free Spin Granted!',
+      message: `You've been granted ${amt} free spin${amt === 1 ? '' : 's'} on the Daily VIP Wheel${reason ? ': ' + reason.trim() : ' by support'}.`
+    });
+
+    res.json({ success: true, data: { spinsAvailable: player.spinsAvailable } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
 // 4. Delete player user and their game accounts
 router.delete('/players/:id', requirePermission('deleteUsers'), async (req, res) => {
   try {
@@ -1467,6 +1419,35 @@ router.delete('/players/:id', requirePermission('deleteUsers'), async (req, res)
     });
 
     res.json({ success: true, message: 'Player and all associated game accounts deleted successfully.' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// 4b. Fetch a player's LIVE game balance on demand -- the dossier's own
+// gameAccounts list is a plain .lean() read (no sync) so admins don't pay
+// for 20+ external API calls just to open a player's profile; this lets the
+// panel fetch the real number only when an admin actually asks for it (the
+// eye-reveal button, and before opening the edit-balance modal).
+router.get('/players/:id/game-accounts/:accountId/sync', requirePermission('players'), async (req, res) => {
+  try {
+    const account = await GameAccount.findOne({ _id: req.params.accountId, userId: req.params.id });
+    if (!account) return res.status(404).json({ success: false, message: 'Game account not found.' });
+
+    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'].includes(account.gameName)) {
+      const GameOrchestrator = require('../config/gameOrchestrator');
+      try {
+        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
+        account.externalId = liveDetails.user_id;
+        account.balance = liveDetails.balance;
+        await account.save();
+      } catch (e) {
+        return res.status(400).json({ success: false, message: `Failed to sync live balance: ${e.message || e}` });
+      }
+    }
+
+    res.json({ success: true, data: { ...account.toObject(), password: decrypt(account.password) } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

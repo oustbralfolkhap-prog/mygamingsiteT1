@@ -156,7 +156,7 @@ import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
-import api from '@/composables/useApi'
+import api, { getGuestToken, ensureGuestSession } from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { io } from 'socket.io-client'
 
@@ -181,15 +181,22 @@ notificationSound.volume = 0.5
 onMounted(async () => {
   ui.startLoading('Connecting to VIP Support Lounge...')
   try {
+    // A logged-out visitor can still use this page: mint (or reuse) the same
+    // anonymous guest session the floating ChatWidget uses, so /support/*
+    // calls and the socket connection below authenticate as that guest
+    // account. Shared via useApi.js so this page and ChatWidget (mounted
+    // globally, also racing to do this on first load) can't each mint their
+    // own separate guest account out from under the other.
+    await ensureGuestSession(auth.isLoggedIn)
     await fetchActiveThread()
     await loadMessages()
-    
+
     // Connect to WebSocket Server
-    const socketUrl = import.meta.env.VITE_API_URL 
-      ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
+    const socketUrl = import.meta.env.VITE_API_URL
+      ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
       : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin);
-      
-    const token = localStorage.getItem('us_token');
+
+    const token = localStorage.getItem('us_token') || getGuestToken();
     
     socket = io(socketUrl, {
       auth: { token }

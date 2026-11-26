@@ -149,7 +149,7 @@ import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import { useNotificationsStore } from '@/store/notifications'
-import api, { getGuestToken } from '@/composables/useApi'
+import api, { getGuestToken, ensureGuestSession } from '@/composables/useApi'
 
 const auth             = useAuthStore()
 const ui               = useUiStore()
@@ -185,16 +185,7 @@ notificationSound.volume = 0.5
 // itself doesn't need to do anything special for that beyond re-initializing
 // once auth.isLoggedIn flips true.
 async function ensureChatSession() {
-  if (auth.isLoggedIn) return true
-  if (getGuestToken()) return true
-  try {
-    const { data } = await api.post('/support/guest')
-    localStorage.setItem('us_guest_token', data.data.token)
-    return true
-  } catch (e) {
-    console.error('Failed to start guest chat session', e)
-    return false
-  }
+  return ensureGuestSession(auth.isLoggedIn)
 }
 
 // ChatWidget mounts globally in App.vue as a sibling of <router-view>, so on

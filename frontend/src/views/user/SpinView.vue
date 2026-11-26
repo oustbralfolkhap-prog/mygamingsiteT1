@@ -1,60 +1,36 @@
 <template>
   <AppLayout>
-    <div class="space-y-lg animate-fade-in">
+    <div class="space-y-xl animate-fade-in">
 
-      <div class="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-lg lg:gap-xl">
+      <!-- Wheel Section (title + spins pill sit inside this same card, kept
+           compact, so the whole wheel is visible without scrolling) -->
+      <div class="glass rounded-2xl p-lg md:p-xl relative overflow-hidden flex flex-col items-center">
+        <div class="absolute -right-16 -top-16 w-56 h-56 bg-primary/10 blur-3xl rounded-full pointer-events-none"></div>
+        <div class="absolute -left-16 -bottom-16 w-48 h-48 bg-secondary/10 blur-3xl rounded-full pointer-events-none"></div>
+        <div class="absolute inset-0 pointer-events-none" style="background: radial-gradient(circle at 50% 25%, rgba(242,202,80,0.12), transparent 60%)"></div>
 
-        <!-- Left Panel: Stats -->
-        <div class="md:col-span-1 lg:col-span-3 flex flex-col gap-lg order-2 lg:order-1">
-          <div class="glass p-lg rounded-xl">
-            <h2 class="font-display font-semibold text-xl text-primary flex items-center gap-sm mb-md">
-              <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">workspace_premium</span>
-              DAILY STATUS
-            </h2>
-            <div class="space-y-md">
-              <div class="flex justify-between items-center border-b border-outline-variant pb-sm">
-                <span class="text-sm text-on-surface-variant">Today's Earnings</span>
-                <span class="text-primary font-bold">{{ spinData.todayEarnings.toLocaleString() }} pts</span>
-              </div>
-              <div class="flex justify-between items-center border-b border-outline-variant pb-sm">
-                <span class="text-sm text-on-surface-variant">Best Spin</span>
-                <span class="text-tertiary font-bold">{{ spinData.bestSpin.toLocaleString() }} pts</span>
-              </div>
-              <div class="flex justify-between items-center border-b border-outline-variant pb-sm">
-                <span class="text-sm text-on-surface-variant">Streak</span>
-                <span class="text-on-surface font-bold">{{ spinData.spinStreak }} Days</span>
-              </div>
-            </div>
-            <div class="bg-surface-container-high p-md rounded-lg mt-md">
-              <p class="text-sm text-on-surface-variant leading-relaxed">
-                Complete your daily spins to unlock the
-                <span class="text-primary font-bold">VIP Mega Vault</span> at the end of the week.
-              </p>
-            </div>
+        <!-- Compact Header Row -->
+        <div class="relative w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md mb-lg">
+          <div>
+            <h1 class="font-display font-bold text-2xl md:text-3xl text-on-surface flex items-center gap-sm">
+              <span class="material-symbols-outlined text-primary text-2xl md:text-3xl" style="font-variation-settings:'FILL' 1">casino</span>
+              Daily VIP Wheel
+            </h1>
+            <p class="text-on-surface-variant text-sm mt-0.5">Every deposit earns you a free spin for a shot at free play rewards.</p>
           </div>
-
-          <div class="glass p-lg rounded-xl">
-            <h3 class="text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-sm">Available Spins</h3>
-            <div class="flex items-baseline gap-sm">
-              <span class="font-display font-bold text-5xl text-primary">{{ String(spinData.spinsLeft).padStart(2,'0') }}</span>
-              <span class="text-xl text-on-surface-variant font-display font-semibold">/ {{ spinData.spinsTotal }}</span>
-            </div>
-            <div class="w-full bg-outline-variant h-1 rounded-full mt-md overflow-hidden">
-              <div class="bg-primary h-full shadow-gold transition-all duration-500"
-                :style="`width: ${(spinData.spinsLeft / spinData.spinsTotal) * 100}%`"></div>
-            </div>
-            <div v-if="spinData.spinsLeft <= 0 && countdownText" class="mt-sm text-xs font-bold uppercase tracking-wider text-secondary text-center flex items-center justify-center gap-xs animate-fade-in">
-              <span class="material-symbols-outlined text-sm">schedule</span> Next spin in: {{ countdownText }}
+          <div class="glass rounded-xl px-lg py-sm border border-primary/20 shadow-gold-sm text-center flex-shrink-0 self-start sm:self-center">
+            <span class="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant block">Available Spins</span>
+            <div class="flex items-baseline justify-center gap-xs mt-0.5">
+              <span class="font-display font-bold text-2xl text-primary">{{ spinData.spinsAvailable }}</span>
+              <span class="text-xs text-on-surface-variant font-semibold">spin{{ spinData.spinsAvailable === 1 ? '' : 's' }}</span>
             </div>
           </div>
         </div>
 
-        <!-- Wheel Center -->
-        <div class="md:col-span-2 lg:col-span-6 flex flex-col items-center order-1 lg:order-2 justify-self-center w-full max-w-[460px]">
-          <div class="relative w-full aspect-square flex items-center justify-center">
-            <!-- Glow rings -->
-            <div class="absolute inset-0 rounded-full border-4 border-primary/30 blur-md animate-pulse"></div>
-            <div class="absolute inset-[-10px] rounded-full border border-primary/20 pointer-events-none"></div>
+        <div class="relative w-full max-w-[420px] aspect-square flex items-center justify-center">
+          <!-- Glow rings -->
+          <div class="absolute inset-0 rounded-full border-4 border-primary/30 blur-md animate-pulse"></div>
+          <div class="absolute inset-[-10px] rounded-full border border-primary/20 pointer-events-none"></div>
 
             <!-- Pointer (Top center) -->
             <div class="absolute top-[-20px] left-1/2 -translate-x-1/2 z-20">
@@ -91,14 +67,15 @@
                     :fill="getTextColor(idx, seg)"
                     text-anchor="middle"
                     dominant-baseline="middle">
-                    {{ seg.label }}
+                    ${{ seg.value }}
                   </text>
                 </g>
               </svg>
 
               <!-- Central Hub -->
               <div class="absolute inset-0 flex items-center justify-center">
-                <div class="w-20 h-20 rounded-full bg-background border-4 border-primary z-10 flex items-center justify-center shadow-2xl">
+                <div class="w-20 h-20 rounded-full bg-background border-4 border-primary z-10 flex items-center justify-center shadow-2xl"
+                  :class="{ 'win-pulse': justWon }">
                   <span class="material-symbols-outlined text-primary text-3xl animate-spin-slow" style="font-variation-settings:'FILL' 1">stars</span>
                 </div>
               </div>
@@ -108,65 +85,36 @@
           <!-- Spin Button -->
           <div class="mt-xl flex flex-col items-center gap-md w-full">
             <button @click="handleSpinClick"
-              :disabled="isSpinning || (auth.isLoggedIn && spinData.spinsLeft <= 0) || segments.length === 0"
+              :disabled="isSpinning || (auth.isLoggedIn && spinData.spinsAvailable <= 0) || segments.length === 0"
               class="relative h-16 w-full max-w-xs rounded-full gold-gradient border-t border-white/40 shadow-xl active:scale-95
                      transition-transform overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
               <div class="absolute inset-0 animate-shimmer pointer-events-none"></div>
               <span class="relative z-10 font-display font-extrabold text-xl text-on-primary uppercase tracking-tighter">
-                {{ isSpinning ? 'SPINNING...' : (!auth.isLoggedIn ? 'SPIN NOW' : (spinData.spinsLeft <= 0 ? (countdownText ? countdownText : 'NO SPINS LEFT') : 'SPIN NOW')) }}
+                {{ isSpinning ? 'SPINNING...' : (!auth.isLoggedIn ? 'SPIN NOW' : (spinData.spinsAvailable <= 0 ? '0 SPINS' : 'SPIN NOW')) }}
               </span>
             </button>
             <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Tap to win elite rewards</p>
           </div>
         </div>
 
-        <!-- Right: Recent Spins History -->
-        <div class="md:col-span-1 lg:col-span-3 flex flex-col gap-lg order-3">
-          <div class="glass p-lg rounded-xl flex flex-col h-[400px]">
-            <h2 class="font-display font-semibold text-xl text-on-surface flex items-center gap-sm mb-md">
-              <span class="material-symbols-outlined">history</span> RECENT SPINS
-            </h2>
-            <div class="flex-grow overflow-y-auto space-y-sm pr-sm">
-              <div v-if="recentSpins.length === 0" class="text-center text-on-surface-variant text-sm py-lg">
-                No spins yet today
-              </div>
-              <div v-for="spin in recentSpins" :key="spin._id"
-                class="bg-surface-container-low p-md rounded-lg flex items-center justify-between border-l-4 border-primary">
-                <div>
-                  <p class="font-bold text-on-surface text-sm">{{ spin.segmentLabel }}</p>
-                  <p class="text-xs text-on-surface-variant">{{ formatTime(spin.spinDate) }}</p>
-                </div>
-                <div class="w-8 h-8 rounded-full flex items-center justify-center bg-primary/10 text-primary">
-                  <span class="material-symbols-outlined text-sm" style="font-variation-settings:'FILL' 1">verified</span>
-                </div>
-              </div>
-            </div>
+      <!-- Prize Legend -->
+      <div class="glass rounded-2xl p-lg">
+        <h3 class="text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-md text-center">Possible Rewards</h3>
+        <div class="flex flex-wrap justify-center gap-sm">
+          <div v-for="amt in [10, 5, 3, 1, 0]" :key="amt"
+            class="min-w-[84px] px-lg py-sm rounded-xl border text-center"
+            :class="amt > 0 ? 'border-primary/30 bg-primary/5' : 'border-outline-variant/30 bg-surface-container-low'">
+            <span class="font-display font-bold text-xl" :class="amt > 0 ? 'text-primary' : 'text-on-surface-variant'">${{ amt }}</span>
+            <p class="text-[10px] text-on-surface-variant uppercase tracking-wider mt-0.5">{{ amt > 0 ? 'Free Play' : 'Try Again' }}</p>
           </div>
         </div>
       </div>
-
-      <!-- Win Overlay Modal -->
-      <Transition name="fade">
-        <div v-if="showWin" @click="showWin = false"
-          class="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-md cursor-pointer">
-          <div class="text-center space-y-md">
-            <h1 class="font-display font-black text-6xl md:text-8xl text-primary drop-shadow-[0_0_30px_rgba(242,202,80,0.8)] uppercase animate-bounce">
-              CONGRATULATIONS!
-            </h1>
-            <p class="font-display font-semibold text-2xl md:text-4xl text-white">YOU UNLOCKED:</p>
-            <div class="inline-block px-8 py-4 bg-primary/10 border border-primary/30 rounded-2xl shadow-gold shadow-lg">
-              <span class="font-display font-black text-4xl md:text-6xl text-gradient-gold uppercase">{{ winAmount }}</span>
-            </div>
-            <p class="text-on-surface-variant text-sm pt-xl">Click anywhere to return to lounge</p>
-          </div>
-        </div>
-      </Transition>
     </div>
   </AppLayout>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
@@ -179,150 +127,98 @@ const auth       = useAuthStore()
 const ui         = useUiStore()
 const rotation   = ref(0)
 const isSpinning = ref(false)
-const showWin    = ref(false)
-const winAmount  = ref('')
-const recentSpins = ref([])
-const segments    = ref([])
+const justWon    = ref(false)
+
+// Hardcoded wheel catalog -- rendered instantly with no backend fetch (this
+// used to be an admin-editable DB collection, fetched on page load). The
+// actual prize-pick for a real spin still happens server-side (never trust
+// the client with that for a real-money credit); POST /spin/spin returns a
+// segmentIndex into this exact same list, kept in sync with
+// backend/config/spinSegments.js -- if you ever change one, change the other.
+const segments = ref([
+  { label: '$1 Free Play', value: 1, type: 'freeplay', color: '#2A203D' },
+  { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
+  { label: '$3 Free Play', value: 3, type: 'freeplay', color: '#D4AF37' },
+  { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
+  { label: '$5 Free Play', value: 5, type: 'freeplay', color: '#5D03CA' },
+  { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
+  { label: '$10 Mega Win', value: 10, type: 'freeplay', color: '#B8860B' },
+  { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' }
+])
 
 const spinData = ref({
-  spinsLeft: 1, spinsTotal: 1, spinsUsed: 0,
-  spinStreak: 0, todayEarnings: 0, bestSpin: 0
+  spinsAvailable: 0
 })
 
 onMounted(async () => {
-  if (!auth.isLoggedIn) {
-    // Show the real, admin-configured prize segments even before login --
-    // previously this was a hardcoded placeholder wheel that didn't match
-    // what a player would actually win once signed in.
-    try {
-      const { data } = await api.get('/spin/segments')
-      segments.value = data.data || []
-    } catch (e) {
-      console.error('Failed to load wheel segments', e)
-    }
-    return
-  }
+  if (!auth.isLoggedIn) return
 
   ui.startLoading('Loading Daily Wheel...')
   try {
-    await Promise.all([
-      loadEligibility(),
-      loadHistory()
-    ])
+    await loadEligibility()
   } finally {
     ui.stopLoading()
   }
 })
 
-const countdownText = ref('')
-let countdownInterval = null
-
-function startCountdown(targetDateIso) {
-  if (countdownInterval) clearInterval(countdownInterval)
-  if (!targetDateIso) return
-
-  const targetTime = new Date(targetDateIso).getTime()
-  
-  const update = () => {
-    const now = Date.now()
-    const diff = targetTime - now
-    if (diff <= 0) {
-      countdownText.value = ''
-      clearInterval(countdownInterval)
-      countdownInterval = null
-      loadEligibility()
-      return
-    }
-
-    const hours = Math.floor(diff / (1000 * 60 * 60))
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000)
-
-    countdownText.value = `${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`
-  }
-
-  update()
-  countdownInterval = setInterval(update, 1000)
-}
-
 async function loadEligibility() {
   try {
     const { data } = await api.get('/spin/eligibility')
     Object.assign(spinData.value, data.data)
-    segments.value = data.data.segments || []
-    
+
     // Dynamically refresh the player's central wallets in the Pinia store
     await auth.fetchMe()
-
-    // Trigger countdown if spinsLeft is 0 and nextResetAt is present
-    if (spinData.value.spinsLeft <= 0 && spinData.value.nextResetAt) {
-      startCountdown(spinData.value.nextResetAt)
-    } else {
-      countdownText.value = ''
-      if (countdownInterval) {
-        clearInterval(countdownInterval)
-        countdownInterval = null
-      }
-    }
-  } catch {}
-}
-
-onUnmounted(() => {
-  if (countdownInterval) {
-    clearInterval(countdownInterval)
-  }
-})
-
-async function loadHistory() {
-  try {
-    const { data } = await api.get('/spin/history?limit=5')
-    recentSpins.value = data.data
   } catch {}
 }
 
 function handleSpinClick() {
   if (!auth.isLoggedIn) {
     ui.warning('Please Sign In first to spin the Daily VIP Wheel!')
-    setTimeout(() => {
-      router.push({ path: '/login', query: { redirect: route.fullPath } })
-    }, 1500)
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
   spin()
 }
 
 async function spin() {
-  if (isSpinning.value || spinData.value.spinsLeft <= 0 || segments.value.length === 0) return
+  if (isSpinning.value || spinData.value.spinsAvailable <= 0 || segments.value.length === 0) return
 
   isSpinning.value = true
   try {
     const { data } = await api.post('/spin/spin')
-    const { segmentIndex, segment, spinsLeft } = data.data
+    const { segmentIndex, segment, spinsAvailable } = data.data
 
     // Dynamic rotation alignment math
     const total = segments.value.length
     const anglePerSegment = 360 / total
     const midAngle = (segmentIndex + 0.5) * anglePerSegment
-    
+
     // Rotate counter-clockwise to match segmentIndex at top (0 degrees relative to top center)
     const targetAngle = 360 - midAngle
-    
+
+    // rotation.value accumulates across spins (never reset), so this must add
+    // a forward delta from wherever the wheel currently sits rather than
+    // overwriting it with a fresh absolute value -- otherwise a later spin
+    // can land on a smaller raw degree than the last one, and the CSS
+    // transition animates backward (and for a shorter distance) instead of
+    // spinning forward every time.
+    const currentAngle = rotation.value % 360
+    const deltaToTarget = (targetAngle - currentAngle + 360) % 360
+
     // Add 6 to 9 full spins for dramatic wheel effect
     const extraSpins = 6 + Math.floor(Math.random() * 4)
-    rotation.value = extraSpins * 360 + targetAngle
+    rotation.value += extraSpins * 360 + deltaToTarget
 
     setTimeout(() => {
       isSpinning.value = false
-      spinData.value.spinsLeft = spinsLeft
-      winAmount.value = segment.label
-      showWin.value = true
-      recentSpins.value.unshift({
-        _id: Date.now(),
-        segmentLabel: segment.label,
-        spinDate: new Date()
-      })
+      spinData.value.spinsAvailable = spinsAvailable
+      // Brief pulse on the hub instead of a full-screen takeover -- the
+      // freeplay credit itself is already reflected via loadEligibility()'s
+      // auth.fetchMe() call, which the top nav's balance reads reactively.
+      justWon.value = true
+      setTimeout(() => { justWon.value = false }, 1200)
+      ui.success(segment.value > 0 ? `You won ${segment.label}!` : 'Try again next time!')
       loadEligibility()
-      setTimeout(() => { showWin.value = false }, 4000)
     }, 4100)
   } catch (err) {
     isSpinning.value = false
@@ -392,13 +288,6 @@ function getTextColor(idx, seg) {
   return '#ffffff'
 }
 
-function formatTime(date) {
-  const d = new Date(date)
-  const diff = Math.round((Date.now() - d.getTime()) / 60000)
-  if (diff < 1) return 'Just now'
-  if (diff < 60) return `${diff} minute${diff > 1 ? 's' : ''} ago`
-  return `${Math.round(diff/60)} hour${Math.round(diff/60) > 1 ? 's' : ''} ago`
-}
 </script>
 
 <style scoped>
@@ -410,5 +299,12 @@ function formatTime(date) {
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+.win-pulse {
+  animation: win-pulse 0.6s ease-in-out 2;
+}
+@keyframes win-pulse {
+  0%, 100% { transform: scale(1); box-shadow: none; }
+  50% { transform: scale(1.18); box-shadow: 0 0 24px 8px rgba(242, 202, 80, 0.7); }
 }
 </style>

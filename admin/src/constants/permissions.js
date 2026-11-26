@@ -12,7 +12,6 @@ export const PERMISSIONS = [
   { key: 'kyc',             label: 'KYC Verification', icon: 'badge',          description: 'Review and approve/reject player identity verification submissions.' },
   { key: 'gameCredentials', label: 'Game Credentials', icon: 'key',            description: 'View and edit vendor game panel login credentials (sensitive).' },
   { key: 'panels',          label: 'Panels',           icon: 'dashboard_customize', description: 'Toggle each configured game\'s Hot/New badges and put it into/out of vendor-update maintenance mode.' },
-  { key: 'spinPrizes',      label: 'Spin Prizes',      icon: 'casino',         description: 'Configure the daily spin wheel\'s prize segments and odds.' },
   { key: 'bonuses',         label: 'Bonuses',          icon: 'redeem',         description: 'Configure the deposit and referral bonus rules, and review referral activity.' },
   { key: 'auditLogs',       label: 'Audit Logs',       icon: 'history',        description: 'View the full staff action audit trail.' },
   { key: 'staffManagement', label: 'Staff Management', icon: 'admin_panel_settings', description: 'Create/edit staff accounts and assign their permissions. Cannot self-grant, promote to superadmin, or edit own access -- only a superadmin can.' }
