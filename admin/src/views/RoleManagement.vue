@@ -36,7 +36,13 @@
                     <span class="material-symbols-outlined">{{ member.role === 'superadmin' ? 'verified_user' : 'person' }}</span>
                   </div>
                   <div>
-                    <p class="font-bold text-on-surface">{{ member.name }}{{ member.id === auth.user?.id ? ' (You)' : '' }}</p>
+                    <div class="flex items-center gap-xs">
+                      <p class="font-bold text-on-surface">{{ member.name }}{{ member.id === auth.user?.id ? ' (You)' : '' }}</p>
+                      <span v-if="member.accountLocked" title="Locked after too many failed login attempts -- edit this account and set a new password to unlock."
+                        class="flex items-center gap-0.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-error/10 text-error border border-error/30">
+                        <span class="material-symbols-outlined text-[12px]">lock</span> Locked
+                      </span>
+                    </div>
                     <p class="text-xs text-on-surface-variant">{{ member.email }}</p>
                   </div>
                 </div>
@@ -258,7 +264,8 @@ async function fetchStaff() {
       name: u.name,
       email: u.email,
       role: u.role,
-      permissions: u.permissions || []
+      permissions: u.permissions || [],
+      accountLocked: !!u.accountLocked
     }))
   } catch (e) {
     console.error('Failed to fetch staff users', e)

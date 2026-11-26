@@ -310,6 +310,25 @@ router.post('/login', loginLimiter, async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
+    // Account-level lockout (see User.js registerFailedLogin/isLoginLocked) --
+    // checked before the password compare so a locked account can't be
+    // guessed through even if the attacker happens to have the right
+    // password, and so this doesn't itself count as another failed attempt.
+    if (user.isLoginLocked()) {
+      if (user.accountLocked) {
+        return res.status(423).json({
+          success: false,
+          accountLocked: true,
+          message: 'This account has been locked after too many failed login attempts. Please contact an administrator to reset your password.'
+        });
+      }
+      const minsLeft = Math.ceil((user.lockUntil.getTime() - Date.now()) / 60000);
+      return res.status(423).json({
+        success: false,
+        message: `Too many failed login attempts. This account is temporarily locked -- try again in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}.`
+      });
+    }
+
     // Google-only signups who do not have a password configured yet
     if (!user.password) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
@@ -317,8 +336,14 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
+      await user.registerFailedLogin();
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
+
+    // Correct password proves this wasn't a guess -- clear any accumulated
+    // failed attempts now, even if the email-verification check below still
+    // blocks the login itself.
+    await user.resetFailedLogins();
 
     // Enforce Rule: If email is not verified yet, block login and redirect to verify OTP!
     if (!user.isEmailVerified) {
@@ -644,6 +669,11 @@ router.post('/reset-password', passwordResetLimiter, async (req, res) => {
     // password has changed — otherwise an attacker's existing session would
     // keep working right through this "security" action.
     user.invalidateTokens();
+    // Successfully resetting the password via emailed OTP proves account
+    // ownership -- clear any login lockout so the real owner isn't stuck
+    // waiting out the window after recovering access.
+    user.failedLoginAttempts = 0;
+    user.lockUntil = undefined;
     await user.save();
 
     await AuditLog.create({

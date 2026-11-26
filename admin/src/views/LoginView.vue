@@ -95,6 +95,32 @@
         © 2026 Uptown Slots. System Ops v2.4.1
       </p>
     </main>
+
+    <!-- Account Locked Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showLockedModal" @click.self="showLockedModal = false"
+          class="fixed inset-0 z-[110] flex items-center justify-center bg-black/85 backdrop-blur-sm p-md">
+          <div class="bg-surface w-full max-w-sm rounded-2xl border border-error/30 overflow-hidden shadow-2xl text-center">
+            <div class="p-lg space-y-md">
+              <div class="w-14 h-14 mx-auto rounded-full bg-error/10 flex items-center justify-center">
+                <span class="material-symbols-outlined text-error text-3xl">lock</span>
+              </div>
+              <div class="space-y-xs">
+                <h3 class="font-display font-bold text-xl text-on-surface">Account Locked</h3>
+                <p class="text-sm text-on-surface-variant leading-relaxed">
+                  This account was locked after too many failed login attempts. Ask your administrator to reset your password -- it cannot be unlocked any other way.
+                </p>
+              </div>
+              <button @click="showLockedModal = false"
+                class="w-full btn-primary py-sm rounded-xl font-bold uppercase tracking-wider text-xs cursor-pointer">
+                Understood
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -116,6 +142,7 @@ const loading = ref(false)
 const showPassword = ref(false)
 const emailInput = ref('')
 const passwordInput = ref('')
+const showLockedModal = ref(false)
 
 const formErrors = ref({
   email: '',
@@ -155,9 +182,18 @@ async function handleLogin() {
     ui.success(`Welcome back, ${data.user.name}!`)
     router.push('/')
   } catch (e) {
-    formErrors.value.general = e.response?.data?.message || 'Invalid email or password.'
+    if (e.response?.data?.accountLocked) {
+      showLockedModal.value = true
+    } else {
+      formErrors.value.general = e.response?.data?.message || 'Invalid email or password.'
+    }
   } finally {
     loading.value = false
   }
 }
 </script>
+
+<style scoped>
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+</style>

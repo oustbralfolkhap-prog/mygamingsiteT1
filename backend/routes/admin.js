@@ -246,6 +246,13 @@ router.patch('/users/:id', requirePermission('staffManagement'), async (req, res
         return res.status(400).json({ success: false, message: passwordError });
       }
       user.password = password;
+      // A staff account permanently locked by registerFailedLogin() (see
+      // models/User.js) only unlocks here -- an admin setting a fresh
+      // password through this route -- never via the account's own
+      // self-service forgot-password flow, by design.
+      user.accountLocked = false;
+      user.failedLoginAttempts = 0;
+      user.lockUntil = undefined;
     }
 
     await user.save();

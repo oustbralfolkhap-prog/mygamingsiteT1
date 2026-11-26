@@ -16,6 +16,19 @@ const userSchema = new mongoose.Schema({
   emailOtpExpires: { type: Date },
   emailOtpAttempts: { type: Number, default: 0 }, // failed verification attempts against the current OTP; reset whenever a new OTP is issued
   tokenVersion: { type: Number, default: 0 }, // bumped on password change/logout so previously-issued JWTs stop being accepted
+  // Account-level lockout -- complements the per-IP loginLimiter in
+  // middleware/authAttemptLimiter.js, which alone can't stop a distributed
+  // attack that spreads guesses for ONE account across many IPs. See
+  // registerFailedLogin()/resetFailedLogins() below.
+  failedLoginAttempts: { type: Number, default: 0 },
+  lockUntil: { type: Date },
+  // A 'staff' account (not superadmin, to avoid a sole superadmin locking
+  // themselves out with nobody able to reset it) that hits the failed-login
+  // threshold is locked indefinitely here instead of getting the timed
+  // lockUntil below -- the only way out is an admin setting a new password
+  // for them via Staff Management (routes/admin.js PATCH /users/:id), never
+  // their own forgot-password flow.
+  accountLocked: { type: Boolean, default: false },
   avatar: { type: String, default: '' },
   authProvider: { type: String, enum: ['google', 'email'], default: 'google' },
   // 'staff' covers every admin-panel account that isn't the superadmin --
@@ -156,6 +169,51 @@ userSchema.methods.verifyEmailOtp = function (submittedOtp) {
 // logout) by bumping the version embedded in newly-signed tokens.
 userSchema.methods.invalidateTokens = function () {
   this.tokenVersion = (this.tokenVersion || 0) + 1;
+};
+
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+
+userSchema.methods.isLoginLocked = function () {
+  if (this.accountLocked) return true;
+  return !!(this.lockUntil && this.lockUntil > Date.now());
+};
+
+// Called on every wrong-password attempt at /auth/login. Locks the account
+// itself (not just the requesting IP) once the threshold is hit, so an
+// attacker who spreads guesses for ONE account across many IPs still gets
+// stopped -- the per-IP loginLimiter alone can't catch that.
+//
+// A 'staff' account locks indefinitely (accountLocked) rather than getting a
+// timed lockUntil -- staff guard far more than a player account does, so the
+// bar to get back in is an admin resetting the password, not just waiting 15
+// minutes out. superadmin is deliberately excluded from this so a sole
+// superadmin can never lock themselves out with nobody able to reset them.
+userSchema.methods.registerFailedLogin = async function () {
+  this.failedLoginAttempts = (this.failedLoginAttempts || 0) + 1;
+  if (this.failedLoginAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+    if (this.role === 'staff') {
+      this.accountLocked = true;
+    } else {
+      this.lockUntil = new Date(Date.now() + LOGIN_LOCKOUT_MS);
+    }
+  }
+  await this.save();
+};
+
+// Called on a successful login, and on a successful password reset (proof of
+// account ownership via email OTP) so a locked-out legitimate owner isn't
+// stuck waiting out the lockout window after recovering their account.
+// Deliberately never touches accountLocked -- a permanently-locked staff
+// account only unlocks via an admin resetting its password (see
+// routes/admin.js PATCH /users/:id), never through this account's own
+// login/forgot-password flow.
+userSchema.methods.resetFailedLogins = async function () {
+  if (this.failedLoginAttempts || this.lockUntil) {
+    this.failedLoginAttempts = 0;
+    this.lockUntil = undefined;
+    await this.save();
+  }
 };
 
 module.exports = mongoose.model('User', userSchema);
