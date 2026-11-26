@@ -74,6 +74,7 @@ const adminItems = [
   { to: '/bonuses',     icon: 'redeem',                label: 'Bonuses',     permission: 'bonuses' },
   { to: '/support',     icon: 'headset_mic',          label: 'Live Chat',   permission: 'chat' },
   { to: '/roles',       icon: 'manage_accounts',      label: 'Staff',       permission: 'staffManagement' },
+  { to: '/audit-log',   icon: 'fact_check',           label: 'Audit Log',   permission: 'auditLogs' },
 ]
 
 const visibleAdminItems = computed(() => adminItems.filter(item => auth.hasPermission(item.permission)))

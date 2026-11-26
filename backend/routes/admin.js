@@ -869,16 +869,51 @@ router.get('/payments/user-history/:userId', requirePermission('payments'), asyn
 // ─── Audit Logs ───────────────────────────────────────────────────────────────
 router.get('/logs', requirePermission('auditLogs'), async (req, res) => {
   try {
-    const { page = 1, limit = 50 } = req.query;
-    const logs = await AuditLog.find()
+    const { search, status, action, from, to } = req.query;
+    // req.query values are always strings -- coerce page/limit to numbers here
+    // so the response's pagination object carries numbers too. Sending them
+    // back as strings made the frontend's `pagination.page === 1` checks
+    // (strict equality) always false, so the PREVIOUS button never disabled
+    // on page 1 and clicking it sent page=0, which made .skip() go negative.
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, parseInt(req.query.limit, 10) || 50);
+    const query = {};
+
+    if (search) {
+      const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escaped, 'i');
+      // actorEmail/action/entityType are all plain strings on this doc (not
+      // refs), so a direct $or regex match covers "who" and "what" in one
+      // search box without needing a separate lookup.
+      query.$or = [
+        { actorEmail: searchRegex },
+        { action: searchRegex },
+        { entityType: searchRegex }
+      ];
+    }
+    if (status) query.status = status;
+    if (action) query.action = action;
+    if (from || to) {
+      query.createdAt = {};
+      if (from) query.createdAt.$gte = new Date(from);
+      if (to) query.createdAt.$lte = new Date(to);
+    }
+
+    const logs = await AuditLog.find(query)
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
       .populate('actorId', 'name email')
       .lean();
 
-    const total = await AuditLog.countDocuments();
-    res.json({ success: true, data: logs, pagination: { page, limit, total } });
+    const total = await AuditLog.countDocuments(query);
+
+    // Powers the action-type filter dropdown -- a small, fixed-size list
+    // (distinct action strings only, not full documents), cheap enough to
+    // compute on every request rather than needing its own cached endpoint.
+    const actions = await AuditLog.distinct('action');
+
+    res.json({ success: true, data: logs, pagination: { page, limit, total }, actions: actions.sort() });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
