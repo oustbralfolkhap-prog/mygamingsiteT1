@@ -148,12 +148,7 @@
                   </div>
                 </div>
 
-                <div class="flex justify-between items-end mt-md">
-                  <div>
-                    <p class="text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">Balance</p>
-                    <p class="font-display font-extrabold text-2xl text-primary mt-0.5">${{ fmtMoney(acc.balance) }}</p>
-                  </div>
-
+                <div class="flex justify-end items-end mt-md">
                   <button v-if="isGameLive(acc.gameName)" class="btn-primary text-xs px-md py-sm flex items-center gap-1 group-hover:shadow-gold shadow-sm font-bold uppercase tracking-wider">
                     PLAY NOW
                     <span class="material-symbols-outlined text-xs group-hover:translate-x-0.5 transition-transform duration-300">arrow_forward</span>
