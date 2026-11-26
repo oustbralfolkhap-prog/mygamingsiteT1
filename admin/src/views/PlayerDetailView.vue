@@ -367,7 +367,60 @@
           </div>
         </div>
 
-        <!-- ── TAB 3: Settings & Profile ── -->
+        <!-- ── TAB 3: Game Logs ── -->
+        <div v-if="activeTab === 'gamelogs'" class="space-y-6">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h2 class="font-display font-bold text-xl text-on-surface">Game Activity Log</h2>
+              <p class="text-on-surface-variant text-xs mt-0.5">Every score transfer to/from a game account, win/loss, and admin adjustment for this player.</p>
+            </div>
+            <select v-model="gameLogTypeFilter" class="bg-[#110e07] border border-outline-variant rounded-lg px-3 py-2 text-on-surface outline-none focus:border-primary text-xs min-w-[160px]">
+              <option value="">All Activity Types</option>
+              <option v-for="t in gameLogTypes" :key="t" :value="t">{{ txMeta(t).label }}</option>
+            </select>
+          </div>
+
+          <div class="glass rounded-2xl border border-outline-variant/30 overflow-hidden shadow-lg">
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr class="bg-surface-container-high border-b border-outline-variant/40 font-bold text-on-surface-variant uppercase tracking-wider">
+                    <th class="p-3">Date</th>
+                    <th class="p-3">Game</th>
+                    <th class="p-3">Activity</th>
+                    <th class="p-3 text-right">Amount</th>
+                    <th class="p-3">Notes</th>
+                    <th class="p-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant/10">
+                  <tr v-if="filteredGameLogs.length === 0">
+                    <td colspan="6" class="p-8 text-center text-on-surface-variant italic">No game activity found.</td>
+                  </tr>
+                  <tr v-for="tx in filteredGameLogs" :key="tx._id" class="hover:bg-background/20 transition-colors">
+                    <td class="p-3 text-[10px] text-on-surface-variant whitespace-nowrap">{{ formatDate(tx.createdAt) }}</td>
+                    <td class="p-3 text-on-surface font-semibold">{{ gameLabelFor(tx) }}</td>
+                    <td class="p-3">
+                      <span class="inline-flex items-center gap-1 font-bold text-[11px]" :class="txMeta(tx.type).class">
+                        <span class="material-symbols-outlined text-sm">{{ txMeta(tx.type).icon }}</span>
+                        {{ txMeta(tx.type).label }}
+                      </span>
+                    </td>
+                    <td class="p-3 text-right font-bold font-mono" :class="txMeta(tx.type).class">${{ fmtMoney(tx.amount) }}</td>
+                    <td class="p-3 text-on-surface-variant text-[11px] max-w-[260px] truncate" :title="tx.notes">{{ tx.notes || '--' }}</td>
+                    <td class="p-3 text-center">
+                      <span :class="getStatusClass(tx.status)" class="px-2 py-0.5 rounded-full text-[9px] uppercase font-bold tracking-wider">
+                        {{ tx.status }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── TAB 4: Settings & Profile ── -->
         <div v-if="activeTab === 'profile'" class="space-y-6">
           <div>
             <h2 class="font-display font-bold text-xl text-on-surface">Update Player Profile Settings</h2>
@@ -731,6 +784,7 @@ const dossier = ref({
 const tabs = [
   { id: 'games', label: 'Game Accounts', icon: 'sports_esports' },
   { id: 'transactions', label: 'Wallet Transactions', icon: 'account_balance_wallet' },
+  { id: 'gamelogs', label: 'Game Logs', icon: 'receipt_long' },
   { id: 'profile', label: 'Profile & Settings', icon: 'settings' }
 ]
 
@@ -862,6 +916,54 @@ async function submitGrantSpins() {
   } finally {
     savingGrantSpins.value = false
   }
+}
+
+// --- GAME LOGS (per-game score transfers, wins/losses, admin adjustments) ---
+const gameLogTypeFilter = ref('')
+
+// ScoreTransaction.type covers both game-account activity (deposit/withdrawal/
+// win/loss) and wallet-level events that don't touch a game account at all
+// (deposit_bonus, referral_bonus) -- dropdown options are built from what the
+// player's own records actually contain rather than the full enum, so the
+// filter never offers a type this player has zero rows for.
+const gameLogTypes = computed(() => {
+  const seen = new Set((dossier.value.transactions || []).map(tx => tx.type))
+  return Array.from(seen)
+})
+
+const filteredGameLogs = computed(() => {
+  const all = dossier.value.transactions || []
+  if (!gameLogTypeFilter.value) return all
+  return all.filter(tx => tx.type === gameLogTypeFilter.value)
+})
+
+function gameLabelFor(tx) {
+  if (!tx.gameName) return '--'
+  const acc = dossier.value.gameAccounts?.find(a => a.gameName === tx.gameName)
+  return acc?.gameDisplayName || tx.gameName
+}
+
+// Icon names are limited to the self-hosted Material Symbols subset
+// (admin/public/fonts/material-symbols-outlined.woff2) -- a ligature that
+// isn't in that subset silently falls back to rendering as literal text
+// (e.g. "trending_down"/"remove_circle" are NOT in the subset, unlike
+// "trending_up"/"add_circle"). Only icons already used elsewhere in this
+// codebase are safe to reuse here without regenerating the font file.
+const TX_META = {
+  deposit:         { label: 'Transfer to Game', icon: 'arrow_upward',     class: 'text-secondary' },
+  withdrawal:      { label: 'Redeem from Game', icon: 'arrow_downward',   class: 'text-primary' },
+  win:             { label: 'Win',              icon: 'trending_up',     class: 'text-success' },
+  loss:            { label: 'Loss',             icon: 'arrow_circle_down', class: 'text-error' },
+  bonus:           { label: 'Bonus',            icon: 'redeem',          class: 'text-tertiary' },
+  spin_reward:     { label: 'Spin Reward',      icon: 'casino',          class: 'text-tertiary' },
+  admin_credit:    { label: 'Admin Credit',     icon: 'add_circle',      class: 'text-success' },
+  admin_debit:     { label: 'Admin Debit',      icon: 'remove',          class: 'text-error' },
+  deposit_bonus:   { label: 'Deposit Bonus',    icon: 'redeem',          class: 'text-tertiary' },
+  referral_bonus:  { label: 'Referral Bonus',   icon: 'redeem',          class: 'text-tertiary' }
+}
+
+function txMeta(type) {
+  return TX_META[type] || { label: type, icon: 'receipt_long', class: 'text-on-surface-variant' }
 }
 
 // --- REAL-TIME WALLET METRICS COMPUTED ---
