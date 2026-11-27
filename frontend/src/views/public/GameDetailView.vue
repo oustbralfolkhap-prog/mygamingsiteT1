@@ -33,13 +33,13 @@
         <div class="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent z-[1]"></div>
         <div class="absolute inset-0 bg-gradient-to-r from-background via-transparent to-transparent z-[1]"></div>
 
-        <div class="relative z-10 h-full flex flex-col items-center sm:flex-row sm:items-end px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
+        <div class="relative z-10 h-full flex flex-col items-center justify-center sm:flex-row sm:items-end sm:justify-start px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
           <!-- Game Cover Card on Left -->
           <div v-if="game && getGameCover(game.id)" class="w-28 sm:w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mb-md sm:mb-0 sm:mr-xl flex-shrink-0 transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative">
             <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover" />
           </div>
-          
-          <div class="flex-grow flex flex-col justify-end z-10">
+
+          <div class="flex flex-col items-center text-center sm:items-start sm:text-left sm:flex-grow sm:justify-end z-10">
             <div class="flex items-center gap-sm mb-md flex-wrap">
               <span class="bg-primary text-on-primary text-xs px-2 py-0.5 rounded-full font-bold" v-if="game?.hot">HOT</span>
               <span class="bg-secondary-container text-white text-xs px-2 py-0.5 rounded-full" v-if="game?.category">{{ game?.category }}</span>
