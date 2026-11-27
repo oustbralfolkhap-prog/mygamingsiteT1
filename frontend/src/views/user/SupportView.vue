@@ -83,7 +83,7 @@
             <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
 
             <textarea v-model="reply" @keydown.enter.exact.prevent="sendReply"
-              placeholder="Type your message to VIP support... (Enter to send)"
+              placeholder="Message VIP support..."
               class="flex-grow bg-transparent border-none outline-none focus:ring-0 text-sm text-on-surface resize-none max-h-32 min-h-[2.5rem] py-2.5 placeholder:text-on-surface-variant leading-relaxed"
               rows="1"></textarea>
             <button

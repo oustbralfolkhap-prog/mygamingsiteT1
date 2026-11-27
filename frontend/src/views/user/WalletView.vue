@@ -477,7 +477,7 @@
 
       <!-- Transaction History -->
       <div class="lg:col-span-5 glass rounded-2xl overflow-hidden flex flex-col h-full max-h-[700px]">
-        <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center shrink-0">
+        <div class="px-lg py-md border-b border-outline-variant flex flex-col sm:flex-row sm:justify-between sm:items-center gap-sm shrink-0">
           <h3 class="font-display font-semibold text-xl text-on-surface">Transaction History</h3>
           <div class="flex gap-xs">
             <button v-for="f in txFilters" :key="f"

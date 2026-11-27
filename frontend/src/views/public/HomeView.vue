@@ -148,8 +148,8 @@
               Unlike sketchy chat-based agents, our centralized platform automatically provisions your unique platform credentials and secures your balance in an audited vault.
             </p>
           </div>
-          <div class="glass rounded-xl px-lg py-md flex items-center gap-sm text-sm text-on-surface shrink-0">
-            <span class="material-symbols-outlined text-primary">shield</span>
+          <div class="glass rounded-xl px-lg py-md flex items-center gap-sm text-sm text-on-surface w-full md:w-auto md:shrink-0">
+            <span class="material-symbols-outlined text-primary shrink-0">shield</span>
             Zero Shared Passwords. Dedicated Individual IDs.
           </div>
         </div>
