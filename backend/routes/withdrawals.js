@@ -62,14 +62,26 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
       });
     }
 
-    // Per-request cap from the player's current tier (config/tiers.js'
-    // withdrawLimit) -- checked before the balance deduction below so a
-    // request that fails this never touches depositBalance at all.
-    const requesterTierConfig = getTierConfig(req.user.vipTier);
-    if (requestedAmount > requesterTierConfig.withdrawLimit) {
+    // No cap and no fee on a wallet cash-out request -- tierConfig.withdrawLimit
+    // and withdrawalFeePercent only govern the separate in-game score redeem
+    // (routes/games.js), where the fee is already taken once. Charging it
+    // again here would be double-dipping on the same withdrawn dollars.
+
+    // Mirrors the in-game deposit-sourced redeem gate, at the wallet level:
+    // depositBalance must reach tierConfig.minRedeemMultiplier x
+    // walletWithdrawPrincipal (the cumulative not-yet-played-through deposit
+    // + bonus amount) before ANY withdrawal is allowed. Since bonus money is
+    // commingled into depositBalance with no separate wallet, this is what
+    // stops "deposit $10, get a $10 bonus, instantly withdraw $20" -- the
+    // only way depositBalance grows past what was deposited/bonused is by
+    // actually playing through a game and redeeming score back to the wallet.
+    const tierConfig = getTierConfig(req.user.vipTier);
+    const principal = req.user.walletWithdrawPrincipal || 0;
+    const unlockTarget = Number((principal * tierConfig.minRedeemMultiplier).toFixed(2));
+    if ((req.user.depositBalance || 0) < unlockTarget) {
       return res.status(400).json({
         success: false,
-        message: `Your ${requesterTierConfig.label} tier allows withdrawals up to $${requesterTierConfig.withdrawLimit.toFixed(2)} per request.`
+        message: `Withdrawal locked. Your wallet balance must reach $${unlockTarget.toFixed(2)} (${tierConfig.minRedeemMultiplier}x of your $${principal.toFixed(2)} unplayed deposit/bonus) at your ${tierConfig.label} tier before you can withdraw. Your current balance is $${(req.user.depositBalance || 0).toFixed(2)}.`
       });
     }
 
@@ -77,9 +89,11 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
     // concurrent requests can't both read the same starting balance and both
     // pass the check — findOneAndUpdate only matches (and decrements) if the
     // balance is still sufficient at the moment MongoDB applies the write.
+    // Becoming eligible clears the principal entirely (mirroring the game's
+    // own full reset after a redeem) -- the next deposit starts a fresh cycle.
     const user = await User.findOneAndUpdate(
       { _id: req.user._id, depositBalance: { $gte: requestedAmount } },
-      { $inc: { depositBalance: -requestedAmount } },
+      { $inc: { depositBalance: -requestedAmount }, $set: { walletWithdrawPrincipal: 0 } },
       { new: true }
     );
 
@@ -97,18 +111,6 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
       ? await uploadImage(receiverQrUrl, 'withdrawals', true)
       : (receiverQrUrl || '');
 
-    // Tier's withdrawal fee is deducted from the PAYOUT, not the player's
-    // wallet -- depositBalance above is still debited the full
-    // requestedAmount (unchanged), feeAmount is platform revenue kept back,
-    // payoutAmount is what should actually be sent. Snapshotted now rather
-    // than recomputed at approval time so a later tier-matrix change never
-    // retroactively alters an already-submitted request's numbers.
-    // requesterTierConfig (above) is still valid here -- vipTier isn't
-    // touched by the balance update.
-    const tierConfig = requesterTierConfig;
-    const feeAmount = Number((requestedAmount * tierConfig.withdrawalFeePercent / 100).toFixed(2));
-    const payoutAmount = Number((requestedAmount - feeAmount).toFixed(2));
-
     const request = await WithdrawalRequest.create({
       userId: req.user._id,
       ticketId,
@@ -118,9 +120,9 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
       receiverName,
       receiverQrUrl: uploadedQrUrl,
       vipTierAtRequest: user.vipTier,
-      withdrawalFeePercent: tierConfig.withdrawalFeePercent,
-      feeAmount,
-      payoutAmount,
+      withdrawalFeePercent: 0,
+      feeAmount: 0,
+      payoutAmount: requestedAmount,
       status: 'pending'
     });
 
@@ -408,10 +410,10 @@ router.patch('/admin/requests/:id', async (req, res) => {
       request.proofUrl = uploadedProofUrl;
       await request.save();
 
-      // payoutAmount is only populated for requests created after the tier
-      // fee feature shipped -- any request still pending from before that
-      // falls back to the simple message rather than showing a bogus $0 fee.
-      const hasFeeBreakdown = request.payoutAmount > 0;
+      // Wallet withdrawals no longer carry a fee (it's already taken once at
+      // in-game redeem time) -- feeAmount is only ever nonzero on a request
+      // created before that change, which this message still honors correctly.
+      const hasFeeBreakdown = request.feeAmount > 0;
       await notifyUser(request.userId, {
         type: 'withdrawal_approved',
         tone: 'success',

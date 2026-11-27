@@ -260,6 +260,7 @@ router.post('/verify-otp', async (req, res) => {
         lifetimeDepositTotal: user.lifetimeDepositTotal,
         depositBalance: user.depositBalance,
         freeplayBalance: user.freeplayBalance,
+        walletWithdrawPrincipal: user.walletWithdrawPrincipal,
         kycStatus: user.kycStatus,
         hasReceivedDepositBonus: user.hasReceivedDepositBonus
       }
@@ -392,6 +393,7 @@ router.post('/login', loginLimiter, async (req, res) => {
         lifetimeDepositTotal: user.lifetimeDepositTotal,
         depositBalance: user.depositBalance,
         freeplayBalance: user.freeplayBalance,
+        walletWithdrawPrincipal: user.walletWithdrawPrincipal,
         kycStatus: user.kycStatus,
         hasReceivedDepositBonus: user.hasReceivedDepositBonus
       }
@@ -534,6 +536,7 @@ router.get('/me', protect, async (req, res) => {
         lifetimeDepositTotal: req.user.lifetimeDepositTotal,
         depositBalance: req.user.depositBalance,
         freeplayBalance: req.user.freeplayBalance,
+        walletWithdrawPrincipal: req.user.walletWithdrawPrincipal,
         kycStatus: req.user.kycStatus,
         hasReceivedDepositBonus: req.user.hasReceivedDepositBonus,
         spinsAvailable: req.user.spinsAvailable,

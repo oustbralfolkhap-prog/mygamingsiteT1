@@ -1,45 +1,7 @@
 <template>
   <AppLayout>
     <div class="flex h-[calc(100vh-140px)] overflow-hidden rounded-2xl glass border border-outline-variant">
-      <!-- Left Sidebar: VIP Concierge Info -->
-      <div class="hidden md:flex w-80 flex-shrink-0 border-r border-outline-variant flex-col bg-surface-container p-lg gap-lg">
-        <div class="text-center pb-md border-b border-outline-variant/30">
-          <div class="w-20 h-20 rounded-full bg-secondary-container mx-auto flex items-center justify-center mb-md border-2 border-primary shadow-purple">
-            <span class="material-symbols-outlined text-on-secondary-container text-4xl" style="font-variation-settings:'FILL' 1">support_agent</span>
-          </div>
-          <h2 class="font-display font-bold text-xl text-primary">VIP Support Lounge</h2>
-          <div class="flex items-center justify-center gap-xs mt-xs">
-            <span class="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></span>
-            <span class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Concierge Online</span>
-          </div>
-        </div>
-
-        <!-- Ticket Info & Metadata -->
-        <div class="flex-1 space-y-md text-sm">
-          <div class="bg-surface-container-low/50 rounded-xl p-md border border-outline-variant/30 space-y-sm">
-            <p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Session Details</p>
-            <div v-if="activeThread" class="space-y-xs">
-              <div class="flex justify-between">
-                <span class="text-on-surface-variant text-xs">Priority:</span>
-                <span class="font-bold text-xs text-secondary uppercase">{{ activeThread.priority }}</span>
-              </div>
-            </div>
-            <div v-else class="text-xs text-on-surface-variant animate-pulse">Initializing concierge session...</div>
-          </div>
-
-          <div class="bg-surface-container-low/50 rounded-xl p-md border border-outline-variant/30 space-y-sm">
-            <p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Concierge Guidelines</p>
-            <ul class="text-xs text-on-surface-variant space-y-xs list-disc list-inside leading-relaxed">
-              <li>Recharges are credited instantly.</li>
-              <li>Redeem cashouts take 5–15 mins.</li>
-              <li>Please provide screenshots if requested.</li>
-              <li>Keep game credentials secure.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Chat Panel -->
+      <!-- Chat Panel -->
       <div class="flex-grow flex flex-col bg-background/20 min-w-0">
 
         <!-- Message list -->
@@ -114,15 +76,15 @@
 
         <!-- Message Input box -->
         <div class="p-md sm:p-lg border-t border-outline-variant bg-surface-container">
-          <div class="flex gap-sm sm:gap-md items-end bg-surface-container-low rounded-2xl border border-outline-variant/60 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 transition-all p-sm pl-md">
-            <button @click="triggerFileInput" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center pb-1">
+          <div class="flex gap-sm sm:gap-md items-center bg-surface-container-low rounded-2xl border border-outline-variant/60 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 transition-all p-sm pl-md">
+            <button @click="triggerFileInput" class="w-10 h-10 text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center flex-shrink-0">
               <span class="material-symbols-outlined">image</span>
             </button>
             <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
 
             <textarea v-model="reply" @keydown.enter.exact.prevent="sendReply"
-              placeholder="Type your message to VIP support... (Enter to send)" 
-              class="flex-grow bg-transparent border-none outline-none focus:ring-0 text-sm text-on-surface resize-none max-h-32 min-h-[2.5rem] placeholder:text-on-surface-variant leading-relaxed"
+              placeholder="Type your message to VIP support... (Enter to send)"
+              class="flex-grow bg-transparent border-none outline-none focus:ring-0 text-sm text-on-surface resize-none max-h-32 min-h-[2.5rem] py-2.5 placeholder:text-on-surface-variant leading-relaxed"
               rows="1"></textarea>
             <button
               @click="sendReply"

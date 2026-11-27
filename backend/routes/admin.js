@@ -718,7 +718,7 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
         });
       } else {
         await User.findByIdAndUpdate(payment.userId._id, {
-          $inc: { depositBalance: payment.amount }
+          $inc: { depositBalance: payment.amount, walletWithdrawPrincipal: payment.amount }
         });
       }
 
@@ -765,7 +765,7 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
 
         if (bonusSettings.depositBonusEnabled && bonusSettings.depositBonusPercent > 0) {
           const depositBonusAmount = roundMoney(payment.amount * bonusSettings.depositBonusPercent / 100);
-          await User.findByIdAndUpdate(payment.userId._id, { $inc: { depositBalance: depositBonusAmount } });
+          await User.findByIdAndUpdate(payment.userId._id, { $inc: { depositBalance: depositBonusAmount, walletWithdrawPrincipal: depositBonusAmount } });
           await ScoreTransaction.create({
             userId: payment.userId._id,
             amount: depositBonusAmount,

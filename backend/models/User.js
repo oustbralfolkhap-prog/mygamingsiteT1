@@ -97,6 +97,18 @@ const userSchema = new mongoose.Schema({
   // on an uncapped (full) redeem.
   lastCappedWithdrawalAt: { type: Date },
 
+  // Wallet-level mirror of GameAccount's lastChargedAmount/minRedeemMultiplier
+  // gate: every approved deposit (the base amount AND any bonus credited
+  // alongside it) adds to this. A withdrawal request is only allowed once
+  // depositBalance reaches tierConfig.minRedeemMultiplier x this amount --
+  // since deposits/bonuses are commingled in depositBalance with no separate
+  // bonus wallet, this is what stops "deposit $10, get a $10 bonus, instantly
+  // withdraw $20": the $20 only becomes withdrawable once the balance has
+  // grown (via actually playing through games and redeeming score back to
+  // the wallet) to the tier's multiple of it. Resets to 0 the moment a
+  // player becomes eligible and submits a withdrawal (see routes/withdrawals.js).
+  walletWithdrawPrincipal: { type: Number, default: 0 },
+
   // Meta
   lastLogin: { type: Date, default: Date.now },
   createdAt: { type: Date, default: Date.now }

@@ -113,11 +113,14 @@
                     <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Payout Method</p>
                     <p class="font-bold text-sm text-on-surface capitalize truncate">{{ selectedRequest.method }}</p>
                   </div>
-                  <div v-if="selectedRequest.payoutAmount" class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
+                  <!-- Wallet withdrawals no longer carry a fee (it's already taken
+                       once at in-game redeem time) -- these only still show for a
+                       request created before that change, when feeAmount was nonzero. -->
+                  <div v-if="selectedRequest.feeAmount" class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
                     <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Tier Fee</p>
                     <p class="font-bold text-sm text-on-surface truncate">{{ selectedRequest.withdrawalFeePercent }}% (${{ selectedRequest.feeAmount }})</p>
                   </div>
-                  <div v-if="selectedRequest.payoutAmount" class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
+                  <div v-if="selectedRequest.feeAmount" class="bg-surface-container-low p-md rounded-lg border border-outline-variant/20 min-w-0">
                     <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-xs truncate">Net Payout To Send</p>
                     <p class="font-bold text-sm text-primary truncate">${{ selectedRequest.payoutAmount }}</p>
                   </div>
@@ -517,8 +520,9 @@ function mapWithdrawal(w) {
     receiverQrUrl: w.receiverQrUrl,
     adminNotes: w.adminNotes,
     proofUrl: w.proofUrl,
-    // Only populated for requests created after the tier fee feature shipped
-    // -- payoutAmount being falsy (0/undefined) hides the fee tiles above.
+    // Wallet withdrawals carry no fee now -- feeAmount is only ever nonzero
+    // on a request from before that change, which is what hides the fee
+    // tiles above for every normal request going forward.
     withdrawalFeePercent: w.withdrawalFeePercent,
     feeAmount: w.feeAmount ? w.feeAmount.toLocaleString('en-US', { minimumFractionDigits: 2 }) : w.feeAmount,
     payoutAmount: w.payoutAmount ? w.payoutAmount.toLocaleString('en-US', { minimumFractionDigits: 2 }) : w.payoutAmount

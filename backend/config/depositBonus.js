@@ -60,7 +60,7 @@ async function processTierDepositBonus({ userId, paymentAmount, method, ticketId
     const percent = getDepositBonusPercent(newTier.key, method);
     if (percent > 0) {
       bonusAmount = roundMoney(paymentAmount * percent / 100);
-      await User.findByIdAndUpdate(userId, { $inc: { depositBalance: bonusAmount } });
+      await User.findByIdAndUpdate(userId, { $inc: { depositBalance: bonusAmount, walletWithdrawPrincipal: bonusAmount } });
       await ScoreTransaction.create({
         userId,
         amount: bonusAmount,

@@ -551,8 +551,14 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
       amount = account.balance;
     }
 
+    // Some game vendors reject a redeem for a non-whole-dollar amount, so the
+    // actual redeemed/deducted amount is always rounded down to the nearest
+    // dollar -- any fractional remainder (always under $1) is left behind in
+    // the game's balance rather than redeemed or voided.
+    amount = Math.floor(amount);
+
     if (isNaN(amount) || amount <= 0) {
-      return res.status(400).json({ success: false, message: 'Please specify a valid withdrawal amount.' });
+      return res.status(400).json({ success: false, message: 'Your game score must be at least $1 to redeem.' });
     }
 
     if (account.balance < amount) {
@@ -592,6 +598,15 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
       cappedAmount = Math.min(amount, effectiveCap);
       voidedAmount = Number((amount - cappedAmount).toFixed(2));
     }
+
+    // Captured before the atomic deduction below overwrites account.balance --
+    // this is the real pre-withdraw balance the external game vendor still has
+    // on record, which GameRoom-family vendors (game_room, cash_machine, etc.)
+    // require as `customer_balance` to validate the redeem server-side. Passing
+    // the already-decremented balance there instead made every GameRoom-family
+    // withdrawal fail with a generic error, since the vendor received 0 (or
+    // whatever was left) instead of the balance it actually expected to see.
+    const preWithdrawBalance = account.balance;
 
     // Atomically check-and-deduct the game account balance so two concurrent
     // withdraw requests against the same account can't both pass the balance
@@ -633,7 +648,7 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
           account.gameName,
           account.externalId,
           account.username,
-          account.balance,
+          preWithdrawBalance,
           amount
         );
         if (!success) {

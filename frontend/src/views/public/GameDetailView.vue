@@ -109,15 +109,6 @@
                     </p>
                   </div>
                 </div>
-                <!-- Live Sync Button -->
-                <button
-                  @click="syncLiveBalance(true)"
-                  :disabled="loadingSync"
-                  class="btn-ghost flex items-center justify-center p-2 rounded-xl border border-outline-variant/30 bg-surface-container-highest hover:bg-primary/15 transition-all text-xs font-bold text-primary gap-1 cursor-pointer"
-                >
-                  <span class="material-symbols-outlined text-sm" :class="{ 'animate-spin': loadingSync }">sync</span>
-                  SYNC
-                </button>
               </div>
 
               <!-- Main Stats & Info Row -->
@@ -200,8 +191,8 @@
                       ${{ myAccount.balance?.toFixed(2) }}
                     </p>
                   </div>
-                  <div class="mt-md pt-sm border-t border-outline-variant/20">
-                    <span v-if="myAccount.activeWalletSource" 
+                  <div class="mt-md pt-sm border-t border-outline-variant/20 flex flex-col items-center gap-sm">
+                    <span v-if="myAccount.activeWalletSource"
                       :class="myAccount.activeWalletSource === 'deposit' ? 'bg-blue-500/10 border-blue-500/30 text-blue-400' : 'bg-purple-500/10 border-purple-500/30 text-purple-400'"
                       class="text-[10px] uppercase font-bold tracking-wider px-2.5 py-1 rounded-full border"
                     >
@@ -210,6 +201,15 @@
                     <span v-else class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full border border-outline-variant/30 text-on-surface-variant">
                       No Active Charge
                     </span>
+                    <!-- Live Sync Button -->
+                    <button
+                      @click="syncLiveBalance(true)"
+                      :disabled="loadingSync"
+                      class="mx-auto flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg border border-outline-variant/30 bg-surface-container-highest hover:bg-primary/15 transition-all text-[11px] font-bold text-primary cursor-pointer disabled:opacity-50 relative z-10"
+                    >
+                      <span class="material-symbols-outlined text-sm" :class="{ 'animate-spin': loadingSync }">sync</span>
+                      SYNC
+                    </button>
                   </div>
                 </div>
               </div>
@@ -250,21 +250,22 @@
               </div>
 
               <!-- Redemption Rules Quick Guide -->
-              <div class="bg-surface-container-highest/20 rounded-xl p-md border border-outline-variant/15 space-y-sm text-left">
-                <p class="text-xs font-bold tracking-widest text-[#ffba75] uppercase flex items-center gap-xs">
-                  <span class="material-symbols-outlined text-sm">info</span>
-                  REDEMPTION RULES & TARGETS
-                </p>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-sm text-sm text-on-surface-variant leading-relaxed">
-                  <!-- Deposit Rule -->
-                  <div class="bg-[#171324]/40 p-sm rounded-lg border border-outline-variant/10">
-                    <span class="font-bold text-blue-400">💵 CASH DEPOSIT RULE:</span>
-                    <p class="mt-0.5">Withdrawal unlocks at <strong class="text-white">{{ currentTierConfig?.minRedeemMultiplier || '—' }}x of loaded score</strong> for your {{ currentTierConfig?.label || '' }} tier. Payout is capped at <strong class="text-white">${{ currentTierConfig?.withdrawLimit }}</strong> (or your unlock target if higher) minus a <strong class="text-white">{{ currentTierConfig?.withdrawalFeePercent }}%</strong> fee — extra score above that will be consumed by the server.</p>
-                  </div>
-                  <!-- Freeplay Rule -->
-                  <div class="bg-[#171324]/40 p-sm rounded-lg border border-outline-variant/10">
-                    <span class="font-bold text-purple-400">🎁 FREEPLAY PROMO RULE:</span>
-                    <p class="mt-0.5">Withdrawal unlocks at <strong class="text-white">min. $10 score</strong>. Redeems and converts back at <strong class="text-white">10% rate</strong> (e.g. redeem $10, receive $1 cash in real wallet).</p>
+              <div class="bg-surface-container-highest/20 rounded-xl p-sm border border-outline-variant/15 text-left">
+                <div class="flex flex-wrap items-center gap-xs text-[11px] font-medium">
+                  <div v-for="rule in redemptionRules" :key="rule.key" class="relative"
+                    @mouseenter="activeRuleTip = rule.key" @mouseleave="activeRuleTip = null">
+                    <button type="button" @click="activeRuleTip = activeRuleTip === rule.key ? null : rule.key"
+                      class="inline-flex items-center gap-1 bg-[#171324]/60 border border-outline-variant/10 rounded-full px-2.5 py-1 text-on-surface-variant cursor-pointer hover:border-primary/40">
+                      <span>{{ rule.emoji }}</span>
+                      <span>{{ rule.label }}</span>
+                      <span class="material-symbols-outlined text-[12px] leading-none opacity-70">info</span>
+                    </button>
+                    <Transition name="fade">
+                      <div v-if="activeRuleTip === rule.key"
+                        class="absolute z-20 top-full left-0 mt-1.5 w-56 bg-surface border border-outline-variant/30 rounded-lg p-sm text-[11px] text-on-surface-variant leading-relaxed shadow-xl"
+                        v-html="rule.detail">
+                      </div>
+                    </Transition>
                   </div>
                 </div>
               </div>
@@ -507,7 +508,7 @@
               <div class="bg-surface-container-highest/40 rounded-xl p-md border border-outline-variant/20 space-y-sm">
                 <div class="flex justify-between items-center text-xs font-medium">
                   <span class="text-on-surface-variant">Redeeming from Game:</span>
-                  <span class="text-white font-bold">${{ myAccount?.balance?.toFixed(2) }}</span>
+                  <span class="text-white font-bold">${{ withdrawPreview?.redeemedAmount?.toFixed(2) }}</span>
                 </div>
                 <div v-if="withdrawPreview?.capped" class="flex justify-between items-center text-xs font-medium">
                   <span class="text-on-surface-variant">Voided (Tier Cap):</span>
@@ -532,6 +533,14 @@
                 </div>
               </div>
 
+              <!-- Pre-redeem reminder -->
+              <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl px-md py-sm flex items-center gap-sm">
+                <span class="material-symbols-outlined text-amber-400 text-lg">warning</span>
+                <p class="text-xs text-amber-200 leading-snug">
+                  <strong class="text-amber-400">Exit the game first</strong> — some games block redeems while you're still logged in.
+                </p>
+              </div>
+
               <!-- Submit button -->
               <button
                 @click="handleWithdraw"
@@ -547,8 +556,8 @@
       </Transition>
     </Teleport>
 
-    <!-- Add Score Back Modal (shown after a tier-capped withdrawal leaves
-         money in the game and real cash in the wallet) -->
+    <!-- Add Score Back Modal (shown after every successful withdrawal, whether
+         or not the tier cap voided part of it) -->
     <Teleport to="body">
       <Transition name="fade">
         <div v-if="showAddBackModal" @click.self="showAddBackModal = false"
@@ -562,85 +571,81 @@
             </div>
 
             <div class="p-lg space-y-lg">
-              <p class="text-sm text-on-surface-variant leading-relaxed">
+              <p v-if="lastWithdrawResult?.capped" class="text-sm text-on-surface-variant leading-relaxed">
                 Your tier limit was hit, so <strong class="text-white">${{ lastWithdrawResult?.voidedAmount?.toFixed(2) }}</strong> of your score
                 was consumed by the server, and <strong class="text-primary">${{ lastWithdrawResult?.creditAmount?.toFixed(2) }}</strong> cash just landed
                 in your wallet. Want to load some of it back into a game to keep playing?
               </p>
+              <p v-else class="text-sm text-on-surface-variant leading-relaxed">
+                <strong class="text-primary">${{ lastWithdrawResult?.creditAmount?.toFixed(2) }}</strong> cash just landed
+                in your wallet. Want to load some of it back into a game to keep playing?
+              </p>
 
-              <div v-if="eligibleAddBackAccounts.length === 0" class="text-xs text-on-surface-variant bg-surface-container-highest/40 rounded-xl p-md">
-                You don't have another game account with a score under $1 right now. Create one from the Games page, then add score to it anytime.
+              <!-- Game (fixed: always the same account just redeemed from) -->
+              <div class="flex items-center justify-between bg-surface-container-low border border-outline-variant/20 rounded-xl px-md py-sm">
+                <span class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Adding Score To</span>
+                <span class="text-sm font-bold text-primary">{{ game?.displayName }}</span>
               </div>
 
-              <template v-else>
-                <!-- Game Picker -->
-                <div class="space-y-sm">
-                  <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Add Score To</label>
-                  <select v-model="addBackForm.gameAccountId" class="input-field text-sm font-bold">
-                    <option v-for="acc in eligibleAddBackAccounts" :key="acc._id" :value="acc._id">{{ acc.gameDisplayName }}</option>
-                  </select>
+              <!-- Wallet Selection boxes -->
+              <div class="space-y-sm">
+                <p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Choose Platform Wallet</p>
+                <div class="grid grid-cols-2 gap-sm">
+                  <button
+                    @click="addBackForm.walletType = 'deposit'"
+                    :disabled="auth.user?.depositBalance <= 0"
+                    :class="addBackForm.walletType === 'deposit'
+                      ? 'bg-blue-500/10 border-blue-500/80 text-blue-400 font-bold'
+                      : 'border-outline-variant/30 text-on-surface-variant bg-surface-container-low hover:bg-surface-container'"
+                    class="py-3 px-md border rounded-xl flex flex-col items-center gap-xs transition-all text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span class="material-symbols-outlined text-lg">account_balance_wallet</span>
+                    <span class="text-xs uppercase">Cash Deposit</span>
+                    <span class="text-sm font-bold text-white">${{ auth.user?.depositBalance?.toFixed(2) }}</span>
+                  </button>
+                  <button
+                    @click="addBackForm.walletType = 'freeplay'"
+                    :disabled="auth.user?.freeplayBalance <= 0"
+                    :class="addBackForm.walletType === 'freeplay'
+                      ? 'bg-purple-500/10 border-purple-500/80 text-purple-400 font-bold'
+                      : 'border-outline-variant/30 text-on-surface-variant bg-surface-container-low hover:bg-surface-container'"
+                    class="py-3 px-md border rounded-xl flex flex-col items-center gap-xs transition-all text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span class="material-symbols-outlined text-lg">redeem</span>
+                    <span class="text-xs uppercase">Freeplay</span>
+                    <span class="text-sm font-bold text-white">${{ auth.user?.freeplayBalance?.toFixed(2) }}</span>
+                  </button>
                 </div>
+              </div>
 
-                <!-- Wallet Selection boxes -->
-                <div class="space-y-sm">
-                  <p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Choose Platform Wallet</p>
-                  <div class="grid grid-cols-2 gap-sm">
-                    <button
-                      @click="addBackForm.walletType = 'deposit'"
-                      :disabled="auth.user?.depositBalance <= 0"
-                      :class="addBackForm.walletType === 'deposit'
-                        ? 'bg-blue-500/10 border-blue-500/80 text-blue-400 font-bold'
-                        : 'border-outline-variant/30 text-on-surface-variant bg-surface-container-low hover:bg-surface-container'"
-                      class="py-3 px-md border rounded-xl flex flex-col items-center gap-xs transition-all text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <span class="material-symbols-outlined text-lg">account_balance_wallet</span>
-                      <span class="text-xs uppercase">Cash Deposit</span>
-                      <span class="text-sm font-bold text-white">${{ auth.user?.depositBalance?.toFixed(2) }}</span>
-                    </button>
-                    <button
-                      @click="addBackForm.walletType = 'freeplay'"
-                      :disabled="auth.user?.freeplayBalance <= 0"
-                      :class="addBackForm.walletType === 'freeplay'
-                        ? 'bg-purple-500/10 border-purple-500/80 text-purple-400 font-bold'
-                        : 'border-outline-variant/30 text-on-surface-variant bg-surface-container-low hover:bg-surface-container'"
-                      class="py-3 px-md border rounded-xl flex flex-col items-center gap-xs transition-all text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <span class="material-symbols-outlined text-lg">redeem</span>
-                      <span class="text-xs uppercase">Freeplay</span>
-                      <span class="text-sm font-bold text-white">${{ auth.user?.freeplayBalance?.toFixed(2) }}</span>
-                    </button>
-                  </div>
+              <!-- Input Amount -->
+              <div class="space-y-sm">
+                <div class="flex justify-between items-center">
+                  <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Amount to Add Back</label>
+                  <span class="text-xs text-[#ffba75] font-semibold">Min: {{ addBackForm.walletType === 'deposit' ? '$5' : '$1' }}</span>
                 </div>
-
-                <!-- Input Amount -->
-                <div class="space-y-sm">
-                  <div class="flex justify-between items-center">
-                    <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Amount to Add Back</label>
-                    <span class="text-xs text-[#ffba75] font-semibold">Min: {{ addBackForm.walletType === 'deposit' ? '$5' : '$1' }}</span>
-                  </div>
-                  <div class="relative flex items-center">
-                    <span class="absolute left-4 text-on-surface-variant font-bold text-lg">$</span>
-                    <input
-                      v-model.number="addBackForm.amount"
-                      type="number"
-                      min="1"
-                      placeholder="Enter amount"
-                      class="input-field pl-8 text-lg font-bold"
-                      :class="addBackError ? '!border-red-500 !focus:border-red-500 !focus:ring-red-500/50' : ''"
-                    />
-                  </div>
-                  <p v-if="addBackError" class="text-xs text-red-500 font-bold mt-1 pl-1 leading-relaxed">{{ addBackError }}</p>
+                <div class="relative flex items-center">
+                  <span class="absolute left-4 text-on-surface-variant font-bold text-lg">$</span>
+                  <input
+                    v-model.number="addBackForm.amount"
+                    type="number"
+                    min="1"
+                    placeholder="Enter amount"
+                    class="input-field pl-8 text-lg font-bold"
+                    :class="addBackError ? '!border-red-500 !focus:border-red-500 !focus:ring-red-500/50' : ''"
+                  />
                 </div>
+                <p v-if="addBackError" class="text-xs text-red-500 font-bold mt-1 pl-1 leading-relaxed">{{ addBackError }}</p>
+              </div>
 
-                <button
-                  @click="handleAddBack"
-                  :disabled="submittingAddBack || !!addBackError"
-                  class="w-full btn-primary flex items-center justify-center gap-2 mt-md py-3.5 text-base font-bold shadow-gold rounded-xl cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <LoadingSpinner v-if="submittingAddBack" size="sm" color="#ffffff" />
-                  <span>{{ submittingAddBack ? 'LOADING SCORE...' : 'ADD SCORE BACK' }}</span>
-                </button>
-              </template>
+              <button
+                @click="handleAddBack"
+                :disabled="submittingAddBack || !!addBackError"
+                class="w-full btn-primary flex items-center justify-center gap-2 mt-md py-3.5 text-base font-bold shadow-gold rounded-xl cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <LoadingSpinner v-if="submittingAddBack" size="sm" color="#ffffff" />
+                <span>{{ submittingAddBack ? 'LOADING SCORE...' : 'ADD SCORE BACK' }}</span>
+              </button>
 
               <button @click="showAddBackModal = false" class="w-full text-center text-xs text-on-surface-variant hover:text-white bg-transparent border-0 cursor-pointer py-sm">
                 No thanks, I'm done for now
@@ -763,6 +768,36 @@ const myTransactions = ref([])
 // hardcoded "3x" that didn't match the real per-tier backend rule.
 const currentTierConfig = computed(() => tiers.value.find(t => t.key === auth.user?.vipTier) || null)
 
+// Redemption Rules Quick Guide -- just a name + (i) per rule, full text shown
+// as a hover/click tooltip instead of as permanent on-page paragraphs.
+const activeRuleTip = ref(null)
+const redemptionRules = computed(() => [
+  {
+    key: 'withdraw',
+    emoji: '💵',
+    label: 'Withdraw Rule',
+    detail: `Withdrawal unlocks at <strong class="text-white">${currentTierConfig.value?.minRedeemMultiplier || '—'}x of loaded score</strong> for your ${currentTierConfig.value?.label || ''} tier.`
+  },
+  {
+    key: 'freeplay',
+    emoji: '🎁',
+    label: 'Freeplay Rule',
+    detail: `Withdrawal unlocks at <strong class="text-white">min. $10 score</strong>. Redeems and converts back at <strong class="text-white">10% rate</strong> (e.g. redeem $10, receive $1 cash).`
+  },
+  {
+    key: 'sync',
+    emoji: '🔄',
+    label: 'Sync Rule',
+    detail: `Always sync your score using the <strong class="text-white">SYNC</strong> button before doing anything else.`
+  },
+  {
+    key: 'exit',
+    emoji: '🚪',
+    label: 'Exit Game Rule',
+    detail: `Always exit the game before attempting to withdraw.`
+  }
+])
+
 const creatingAccount   = ref(false)
 
 // Prefers other games in the same category; backfills with the rest of the
@@ -791,8 +826,6 @@ const canAddScoreButton = computed(() => {
 // Game accounts eligible to add score into (same rule the backend enforces:
 // score must be under $1) -- populates the "add some back" dialog's picker
 // after a capped withdrawal leaves money sitting in the real wallet.
-const eligibleAddBackAccounts = computed(() => allMyAccounts.value.filter(a => (a.balance || 0) < 1))
-
 const addBackError = computed(() => {
   const amount = Number(addBackForm.value.amount)
   const walletType = addBackForm.value.walletType
@@ -855,11 +888,12 @@ const currentWithdrawTarget = computed(() => {
 // the backend's exact formula (routes/games.js POST /accounts/:id/withdraw)
 // so the player sees the real numbers -- including a voided (not credited,
 // not left in the game) cap excess -- before confirming, not just the raw
-// balance. The FULL balance always leaves the game; cappedAmount is only
-// how much of that determines the real-cash credit.
+// balance. Some game vendors reject a redeem for a non-whole-dollar amount,
+// so the backend always rounds the redeemed amount down to the nearest
+// dollar -- any fractional remainder stays in the game, not voided.
 const withdrawPreview = computed(() => {
   if (!myAccount.value || !currentTierConfig.value) return null
-  const balance = myAccount.value.balance || 0
+  const balance = Math.floor(myAccount.value.balance || 0)
   if (myAccount.value.activeWalletSource === 'deposit') {
     const minRequired = currentWithdrawTarget.value
     const effectiveCap = Math.max(minRequired, currentTierConfig.value.withdrawLimit)
@@ -867,11 +901,11 @@ const withdrawPreview = computed(() => {
     const voidedAmount = Number((balance - cappedAmount).toFixed(2))
     const feeAmount = Number((cappedAmount * currentTierConfig.value.withdrawalFeePercent / 100).toFixed(2))
     const creditAmount = Number((cappedAmount - feeAmount).toFixed(2))
-    return { cappedAmount, voidedAmount, feeAmount, creditAmount, feePercent: currentTierConfig.value.withdrawalFeePercent, capped: voidedAmount > 0 }
+    return { redeemedAmount: balance, cappedAmount, voidedAmount, feeAmount, creditAmount, feePercent: currentTierConfig.value.withdrawalFeePercent, capped: voidedAmount > 0 }
   }
   if (myAccount.value.activeWalletSource === 'freeplay') {
     const creditAmount = Math.min(Number((balance * 0.10).toFixed(2)), currentTierConfig.value.maxRedeemCap)
-    return { cappedAmount: balance, voidedAmount: 0, feeAmount: 0, creditAmount, feePercent: 0, capped: false }
+    return { redeemedAmount: balance, cappedAmount: balance, voidedAmount: 0, feeAmount: 0, creditAmount, feePercent: 0, capped: false }
   }
   return null
 })
@@ -1049,9 +1083,10 @@ async function handleAddScore() {
 }
 
 function openAddBackModal() {
-  const firstEligible = eligibleAddBackAccounts.value[0]
+  // Always the same game account just redeemed from -- its balance was just
+  // reset below $1 by the withdrawal, so it's always immediately eligible.
   addBackForm.value = {
-    gameAccountId: firstEligible?._id || '',
+    gameAccountId: myAccount.value?._id || '',
     amount: 5,
     walletType: auth.user?.depositBalance > 1 ? 'deposit' : 'freeplay'
   }
@@ -1123,10 +1158,11 @@ async function handleWithdraw() {
     showWithdrawModal.value = false
     ui.success(`Withdrawal successful! Received $${data.data.creditAmount} in your platform cash wallet.`)
 
-    if (data.data.capped) {
-      lastWithdrawResult.value = data.data
-      openAddBackModal()
-    }
+    // Offer to reload some of the cash just withdrawn back into a game --
+    // shown after every successful withdrawal (freeplay or deposit-sourced,
+    // capped or not), not only when the tier cap voided part of it.
+    lastWithdrawResult.value = data.data
+    openAddBackModal()
   } catch (e) {
     ui.error(e.response?.data?.message || 'Failed to withdraw score')
   } finally {

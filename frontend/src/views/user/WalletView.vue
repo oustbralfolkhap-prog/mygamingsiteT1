@@ -312,7 +312,7 @@
                 <button @click="submitDeposit" :disabled="submittingDeposit || !senderTag.trim() || !depositAmount || Number(depositAmount) < 5 || !proofPreview"
                   class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50 !mt-auto">
                   <LoadingSpinner v-if="submittingDeposit" size="sm" color="#ffffff" />
-                  <span>{{ submittingDeposit ? 'Submitting...' : 'Submit Verification & Credit Vault' }}</span>
+                  <span>{{ submittingDeposit ? 'Submitting...' : 'Submit' }}</span>
                   <span v-if="!submittingDeposit" class="material-symbols-outlined text-lg">arrow_forward</span>
                 </button>
               </template>
@@ -362,8 +362,7 @@
                   <div class="flex-grow min-w-0">
                     <h4 class="font-display font-bold text-sm sm:text-lg text-on-surface truncate">Chime</h4>
                     <p class="text-[10px] sm:text-xs text-on-surface-variant flex items-center gap-1 mt-0.5 truncate">
-                      <span class="material-symbols-outlined text-[10px] sm:text-xs flex-shrink-0">account_balance_wallet</span>
-                      <span class="truncate">Up to ${{ withdrawTierLimit.toFixed(2) }} per request</span>
+                     
                     </p>
                   </div>
                   <span class="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center flex-shrink-0">
@@ -382,24 +381,36 @@
                   <h3 class="font-display font-semibold text-xl text-on-surface">Withdraw via Chime</h3>
                 </div>
 
-                <!-- Tier limits -->
-                <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 grid grid-cols-2 gap-sm text-center">
-                  <div>
-                    <p class="text-[10px] uppercase tracking-wider text-on-surface-variant font-bold">Withdrawal Limit</p>
-                    <p class="font-display font-bold text-lg text-primary mt-0.5">${{ withdrawTierLimit.toFixed(2) }}</p>
-                    <p class="text-[9px] text-on-surface-variant mt-0.5">Per request &middot; {{ currentTierConfig?.label }} Tier</p>
-                  </div>
-                  <div>
-                    <p class="text-[10px] uppercase tracking-wider text-on-surface-variant font-bold">Min Redeem</p>
-                    <p class="font-display font-bold text-lg text-primary mt-0.5">{{ currentTierConfig?.minRedeemMultiplier }}X</p>
-                    <p class="text-[9px] text-on-surface-variant mt-0.5">Of loaded score to unlock</p>
-                  </div>
-                </div>
-
                 <!-- Available Balance Guide Box -->
                 <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 text-center">
                   <p class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider">Available Deposit Wallet Balance</p>
                   <p class="font-display font-black text-2xl text-secondary mt-1">${{ fmtMoney(auth.user?.depositBalance) }}</p>
+                </div>
+
+                <!-- Wallet Unlock Progress -- only shown while some deposit/bonus
+                     still needs to be played through before it's withdrawable -->
+                <div v-if="walletWithdrawPrincipal > 0" class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 space-y-sm">
+                  <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-xs">
+                      <span class="material-symbols-outlined text-sm text-[#ffbc0d]">lock_open</span>
+                      <span class="text-xs font-bold text-on-surface">Withdrawal Unlock Progress</span>
+                    </div>
+                    <span class="text-xs font-bold" :class="isWalletWithdrawEligible ? 'text-emerald-400' : 'text-amber-400'">
+                      {{ isWalletWithdrawEligible ? '✓ UNLOCKED' : 'LOCKED' }}
+                    </span>
+                  </div>
+                  <div class="relative w-full h-2.5 bg-background rounded-full overflow-hidden border border-outline-variant/10">
+                    <div :style="`width: ${walletUnlockProgressPercent}%`"
+                      :class="isWalletWithdrawEligible ? 'bg-gradient-to-r from-emerald-500 to-teal-400' : 'bg-gradient-to-r from-amber-500 to-orange-400'"
+                      class="h-full rounded-full transition-all duration-500"></div>
+                  </div>
+                  <div class="flex justify-between text-xs text-on-surface-variant font-medium">
+                    <span>Unlock Target: <strong class="text-white">${{ walletUnlockTarget.toFixed(2) }}</strong></span>
+                    <span>Current Balance: <strong class="text-primary">${{ fmtMoney(auth.user?.depositBalance) }}</strong></span>
+                  </div>
+                  <p class="text-[10px] text-on-surface-variant leading-relaxed">
+                    ${{ walletWithdrawPrincipal.toFixed(2) }} of your balance is unplayed deposit/bonus. At your {{ currentTierConfig?.label }} tier ({{ currentTierConfig?.minRedeemMultiplier }}x), your balance must reach ${{ walletUnlockTarget.toFixed(2) }} before you can withdraw -- play it through a game and redeem to grow your balance.
+                  </p>
                 </div>
 
                 <!-- Inputs -->
@@ -421,14 +432,14 @@
                     <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Withdrawal Amount (USD)</label>
                     <div class="relative">
                       <span class="absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant font-bold">$</span>
-                      <input v-model="withdrawAmount" type="number" placeholder="0.00" :max="Math.min(auth.user?.depositBalance || 0, withdrawTierLimit)"
+                      <input v-model="withdrawAmount" type="number" placeholder="0.00" :max="auth.user?.depositBalance || 0"
                         class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md pl-8 text-sm text-on-surface focus:border-secondary outline-none font-bold" />
                     </div>
                     <p v-if="Number(withdrawAmount) > (auth.user?.depositBalance || 0)" class="text-[10px] text-error font-semibold mt-1">
                       Requested amount exceeds your available deposit balance.
                     </p>
-                    <p v-else-if="Number(withdrawAmount) > withdrawTierLimit" class="text-[10px] text-error font-semibold mt-1">
-                      Your {{ currentTierConfig?.label }} tier allows withdrawals up to ${{ withdrawTierLimit.toFixed(2) }} per request.
+                    <p v-else-if="!isWalletWithdrawEligible" class="text-[10px] text-error font-semibold mt-1">
+                      Withdrawal locked until your balance reaches ${{ walletUnlockTarget.toFixed(2) }} (see unlock progress above).
                     </p>
                   </div>
 
@@ -453,7 +464,7 @@
                 </div>
 
                 <button @click="submitWithdrawal"
-                  :disabled="submittingWithdraw || !receiverTag.trim() || !receiverName.trim() || !withdrawAmount || Number(withdrawAmount) <= 0 || Number(withdrawAmount) > (auth.user?.depositBalance || 0) || Number(withdrawAmount) > withdrawTierLimit"
+                  :disabled="submittingWithdraw || !receiverTag.trim() || !receiverName.trim() || !withdrawAmount || Number(withdrawAmount) <= 0 || Number(withdrawAmount) > (auth.user?.depositBalance || 0) || !isWalletWithdrawEligible"
                   class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50 !mt-auto">
                   <LoadingSpinner v-if="submittingWithdraw" size="sm" color="#ffffff" />
                   <span>{{ submittingWithdraw ? 'Submitting Request...' : 'Submit Payout Request' }}</span>
@@ -904,10 +915,18 @@ const currentTierConfig = computed(() => {
   return tierList.value.find(t => t.key === auth.user?.vipTier) || tierList.value[0] || null
 })
 
-// Per-request withdrawal cap for the player's current tier (0 until the
-// tier matrix has loaded) -- mirrors config/tiers.js' withdrawLimit, which
-// POST /withdrawals/request also enforces server-side.
-const withdrawTierLimit = computed(() => currentTierConfig.value?.withdrawLimit || 0)
+// Wallet withdrawal has no per-request cap and no fee (both only apply to
+// the separate in-game score redeem) -- instead, depositBalance must reach
+// tierConfig.minRedeemMultiplier x walletWithdrawPrincipal (the cumulative
+// not-yet-played-through deposit/bonus amount) before ANY withdrawal is
+// allowed. Mirrors POST /withdrawals/request's server-side gate exactly.
+const walletWithdrawPrincipal = computed(() => auth.user?.walletWithdrawPrincipal || 0)
+const walletUnlockTarget = computed(() => Number((walletWithdrawPrincipal.value * (currentTierConfig.value?.minRedeemMultiplier || 0)).toFixed(2)))
+const isWalletWithdrawEligible = computed(() => (auth.user?.depositBalance || 0) >= walletUnlockTarget.value)
+const walletUnlockProgressPercent = computed(() => {
+  if (walletUnlockTarget.value <= 0) return 100
+  return Math.min(100, Math.floor(((auth.user?.depositBalance || 0) / walletUnlockTarget.value) * 100))
+})
 
 function bonusPercentFor(methodKey) {
   if (!auth.user?.hasReceivedDepositBonus) {
@@ -1104,8 +1123,8 @@ async function submitWithdrawal() {
   if (amt > (auth.user?.depositBalance || 0)) {
     ui.warning('Insufficient deposit balance.'); return
   }
-  if (amt > withdrawTierLimit.value) {
-    ui.warning(`Your ${currentTierConfig.value?.label || ''} tier allows withdrawals up to $${withdrawTierLimit.value.toFixed(2)} per request.`); return
+  if (!isWalletWithdrawEligible.value) {
+    ui.warning(`Withdrawal locked. Your balance must reach $${walletUnlockTarget.value.toFixed(2)} before you can withdraw.`); return
   }
   if (!receiverTag.value.trim()) {
     ui.warning('Please enter your payout destination tag.'); return

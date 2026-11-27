@@ -232,7 +232,7 @@ async function creditCloverDeposit(payment) {
   if (isFreeplay) {
     await User.findByIdAndUpdate(payment.userId, { $inc: { freeplayBalance: payment.amount } });
   } else {
-    await User.findByIdAndUpdate(payment.userId, { $inc: { depositBalance: payment.amount } });
+    await User.findByIdAndUpdate(payment.userId, { $inc: { depositBalance: payment.amount, walletWithdrawPrincipal: payment.amount } });
   }
 
   await ScoreTransaction.create({
@@ -271,7 +271,7 @@ async function creditCloverDeposit(payment) {
 
     if (bonusSettings.depositBonusEnabled && bonusSettings.depositBonusPercent > 0) {
       const depositBonusAmount = roundMoney(payment.amount * bonusSettings.depositBonusPercent / 100);
-      await User.findByIdAndUpdate(payment.userId, { $inc: { depositBalance: depositBonusAmount } });
+      await User.findByIdAndUpdate(payment.userId, { $inc: { depositBalance: depositBonusAmount, walletWithdrawPrincipal: depositBonusAmount } });
       await ScoreTransaction.create({
         userId: payment.userId,
         amount: depositBonusAmount,

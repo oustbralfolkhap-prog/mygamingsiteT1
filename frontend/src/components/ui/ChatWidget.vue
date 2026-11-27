@@ -338,6 +338,7 @@ function connectSocket() {
       auth.user.freeplayBalance = snapshot.freeplayBalance;
       if (snapshot.vipTier !== undefined) auth.user.vipTier = snapshot.vipTier;
       if (snapshot.lifetimeDepositTotal !== undefined) auth.user.lifetimeDepositTotal = snapshot.lifetimeDepositTotal;
+      if (snapshot.walletWithdrawPrincipal !== undefined) auth.user.walletWithdrawPrincipal = snapshot.walletWithdrawPrincipal;
       if (snapshot.status !== undefined) auth.user.status = snapshot.status;
     }
   });
