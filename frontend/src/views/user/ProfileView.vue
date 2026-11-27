@@ -1,34 +1,28 @@
 <template>
   <AppLayout>
     <header class="mb-xl">
-      <h1 class="font-display font-bold text-5xl text-on-surface">VIP Profile</h1>
-      <p class="text-on-surface-variant text-lg mt-1">Review and manage your personal VIP credentials and preferences.</p>
+      <h1 class="font-display font-bold text-5xl text-on-surface">Profile</h1>
+      <p class="text-on-surface-variant text-lg mt-1">Your account identity and security settings.</p>
     </header>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg">
-      <!-- Edit Profile Card -->
+      <!-- Main Card -->
       <div class="lg:col-span-8">
-        <section class="glass rounded-xl p-lg shadow-2xl relative overflow-hidden">
+        <section class="glass rounded-xl p-lg md:p-xl shadow-2xl relative overflow-hidden">
           <div class="absolute -top-24 -right-24 w-48 h-48 bg-primary/10 blur-[100px] rounded-full pointer-events-none"></div>
-          
-          <div class="flex items-center gap-3 mb-lg">
-            <span class="material-symbols-outlined text-primary">account_circle</span>
-            <h2 class="font-display font-semibold text-2xl text-on-surface">Personal Information</h2>
-          </div>
 
           <!-- Loading state -->
           <div v-if="loading" class="flex flex-col items-center justify-center py-xl">
             <LoadingSpinner size="lg" color="#ffd700" />
-            <p class="text-on-surface-variant mt-md">Loading VIP profile...</p>
+            <p class="text-on-surface-variant mt-md">Loading profile...</p>
           </div>
 
-          <form v-else @submit.prevent="handleSaveProfile" class="space-y-lg">
-            <!-- Avatar Section -->
-            <div class="flex flex-col md:flex-row items-center gap-lg bg-[#150f24]/50 p-lg rounded-xl border border-outline-variant/20 mb-xl">
-              <!-- Avatar Preview -->
-              <div @click="triggerAvatarFileInput" class="relative group cursor-pointer hover:scale-105 active:scale-95 transition-all" title="Upload custom profile picture">
+          <form v-else @submit.prevent="handleSaveProfile" class="space-y-xl">
+            <!-- Avatar + Identity -->
+            <div class="flex flex-col sm:flex-row items-center gap-lg bg-[#150f24]/50 p-lg rounded-xl border border-outline-variant/20">
+              <div @click="triggerAvatarFileInput" class="relative group cursor-pointer hover:scale-105 active:scale-95 transition-all flex-shrink-0" title="Upload a profile picture">
                 <img :src="profileForm.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown'"
-                  alt="Profile Preview"
+                  alt="Profile Picture"
                   class="w-24 h-24 rounded-full border-4 border-primary group-hover:border-secondary object-cover shadow-gold transition-colors" />
                 <div class="absolute bottom-0 right-0 bg-primary text-on-primary p-2 rounded-full border-2 border-background shadow group-hover:bg-secondary group-hover:text-primary transition-colors">
                   <span class="material-symbols-outlined text-sm">photo_camera</span>
@@ -36,91 +30,38 @@
                 <input type="file" ref="avatarFileInput" class="hidden" accept="image/*" @change="onAvatarFileSelected" />
               </div>
 
-              <!-- Avatar Details & Presets -->
-              <div class="flex-1 space-y-md w-full">
-                <div>
-                  <h3 class="text-sm font-bold text-on-surface uppercase tracking-wider">VIP Avatar</h3>
-                  <p class="text-xs text-on-surface-variant mt-0.5">Click the image to upload a file, or select a preset below.</p>
-                </div>
+              <div class="flex-1 text-center sm:text-left">
+                <h2 class="font-display font-bold text-2xl text-on-surface">{{ auth.user?.name }}</h2>
+                <p class="text-xs font-bold uppercase tracking-wider mt-1" :style="{ color: tierColor }">{{ auth.user?.vipTier?.replace('_',' ') }} VIP</p>
+                <button type="button" @click="triggerAvatarFileInput" class="text-primary text-xs font-bold uppercase tracking-wider hover:underline cursor-pointer mt-sm">
+                  Upload Picture
+                </button>
+              </div>
+            </div>
 
-                <!-- Presets Grid -->
-                <div class="grid grid-cols-6 gap-sm max-w-sm">
-                  <button v-for="av in avatarPresets" :key="av.name" type="button" @click="profileForm.avatar = av.url"
-                    class="relative aspect-square rounded-full border-2 overflow-hidden hover:scale-105 active:scale-95 transition-all cursor-pointer"
-                    :class="profileForm.avatar === av.url ? 'border-primary shadow-gold' : 'border-outline-variant/30 hover:border-primary/50'">
-                    <img :src="av.url" :alt="av.name" class="w-full h-full object-cover" />
-                  </button>
-                </div>
-
-                <!-- Custom URL -->
+            <!-- Identity (read-only) -->
+            <div class="space-y-md">
+              <div class="flex items-center gap-xs">
+                <span class="material-symbols-outlined text-primary">badge</span>
+                <h3 class="font-display font-semibold text-lg text-on-surface">Account Identity</h3>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
                 <div class="space-y-xs">
-                  <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Custom Avatar URL</label>
-                  <input v-model="profileForm.avatar" placeholder="https://example.com/avatar.jpg" 
-                    class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-sm text-xs text-on-surface outline-none focus:border-primary transition-all font-mono" />
+                  <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Username</label>
+                  <div class="flex items-center gap-md bg-surface-container-high border border-outline-variant/30 rounded-lg p-md">
+                    <span class="material-symbols-outlined text-primary text-sm">lock</span>
+                    <span class="text-on-surface font-mono text-sm truncate">{{ auth.user?.username }}</span>
+                  </div>
+                </div>
+                <div class="space-y-xs">
+                  <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Email Address</label>
+                  <div class="flex items-center gap-md bg-surface-container-high border border-outline-variant/30 rounded-lg p-md">
+                    <span class="material-symbols-outlined text-primary text-sm">lock</span>
+                    <span class="text-on-surface text-sm truncate">{{ auth.user?.email }}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-
-            <!-- Profile Info Fields -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
-              <!-- Full Display Name -->
-              <div class="space-y-xs">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Display Name</label>
-                <input v-model="profileForm.name" placeholder="VIP Display Name" required
-                  class="input-field" />
-              </div>
-
-              <!-- Username -->
-              <div class="space-y-xs">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Username</label>
-                <div class="flex items-center gap-md bg-surface-container-high border border-outline-variant/30 rounded-lg p-md">
-                  <span class="material-symbols-outlined text-primary text-sm">lock</span>
-                  <input :value="profileForm.username" readonly
-                    class="bg-transparent border-none flex-1 text-on-surface outline-none cursor-default font-mono" />
-                </div>
-                <p class="text-[10px] text-on-surface-variant/70">Your unique VIP username is locked and cannot be changed.</p>
-              </div>
-
-              <!-- First Name -->
-              <div class="space-y-xs">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">First Name</label>
-                <input v-model="profileForm.firstName" placeholder="Your First Name"
-                  class="input-field" />
-              </div>
-
-              <!-- Last Name -->
-              <div class="space-y-xs">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Last Name</label>
-                <input v-model="profileForm.lastName" placeholder="Your Last Name"
-                  class="input-field" />
-              </div>
-
-              <!-- Age -->
-              <div class="space-y-xs">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Age</label>
-                <input v-model.number="profileForm.age" type="number" placeholder="Must be 18 or older"
-                  class="input-field" />
-              </div>
-
-              <!-- Gender -->
-              <div class="space-y-xs">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Gender</label>
-                <select v-model="profileForm.gender"
-                  class="input-field bg-[#0F0A1A]">
-                  <option value="">Select Gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Prefer Not To Say">Prefer Not To Say</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Email (Read Only) -->
-            <div class="space-y-xs">
-              <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Email Address (Permanent)</label>
-              <input :value="profileForm.email" readonly disabled
-                class="input-field bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70" />
-              <p class="text-[10px] text-primary/70">✔ Verified Account via {{ auth.user?.authProvider === 'google' ? 'Google OAuth' : 'Email Otp Verification' }}</p>
+              <p class="text-[10px] text-on-surface-variant/70">Your username and email are permanent and cannot be changed.</p>
             </div>
 
             <!-- Password Update Section -->
@@ -135,20 +76,39 @@
 
               <div v-if="auth.user?.hasPassword" class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Current Password</label>
-                <input v-model="profileForm.currentPassword" type="password" placeholder="Required to change your password"
-                  class="input-field" />
+                <div class="relative">
+                  <input v-model="profileForm.currentPassword" :type="showCurrentPassword ? 'text' : 'password'"
+                    class="input-field pr-12" />
+                  <button @click="showCurrentPassword = !showCurrentPassword" type="button"
+                    class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
+                    <span class="material-symbols-outlined text-base">{{ showCurrentPassword ? 'visibility_off' : 'visibility' }}</span>
+                  </button>
+                </div>
               </div>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
                 <div class="space-y-xs">
                   <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">New Password</label>
-                  <input v-model="profileForm.password" type="password" placeholder="Min. 8 chars, a letter, a number, a symbol"
-                    class="input-field" />
+                  <div class="relative">
+                    <input v-model="profileForm.password" :type="showNewPassword ? 'text' : 'password'"
+                      class="input-field pr-12" />
+                    <button @click="showNewPassword = !showNewPassword" type="button"
+                      class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
+                      <span class="material-symbols-outlined text-base">{{ showNewPassword ? 'visibility_off' : 'visibility' }}</span>
+                    </button>
+                  </div>
+                  <p class="text-[10px] text-on-surface-variant/70 mt-1">Min. 8 characters, a letter, a number, and a symbol.</p>
                 </div>
                 <div class="space-y-xs">
                   <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Confirm New Password</label>
-                  <input v-model="profileForm.confirmPassword" type="password" placeholder="Confirm new password"
-                    class="input-field" />
+                  <div class="relative">
+                    <input v-model="profileForm.confirmPassword" :type="showConfirmPassword ? 'text' : 'password'"
+                      class="input-field pr-12" />
+                    <button @click="showConfirmPassword = !showConfirmPassword" type="button"
+                      class="absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors cursor-pointer flex items-center p-1 bg-transparent border-none">
+                      <span class="material-symbols-outlined text-base">{{ showConfirmPassword ? 'visibility_off' : 'visibility' }}</span>
+                    </button>
+                  </div>
                   <p v-if="profileForm.password && profileForm.confirmPassword && profileForm.password !== profileForm.confirmPassword"
                     class="text-[11px] text-error font-semibold mt-1">
                     ⚠️ Passwords do not match
@@ -162,31 +122,37 @@
               <button type="submit" :disabled="saving"
                 class="btn-primary w-full md:w-auto px-xl py-md font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer">
                 <span v-if="saving" class="w-4 h-4 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
-                <span>{{ saving ? 'Saving Profile...' : 'Save Changes' }}</span>
+                <span>{{ saving ? 'Saving...' : 'Save Changes' }}</span>
               </button>
             </div>
           </form>
         </section>
       </div>
 
-      <!-- VIP Level Card -->
+      <!-- Sidebar -->
       <div class="lg:col-span-4 space-y-lg">
-        <!-- Card 1: VIP Tier Details -->
-        <section class="glass rounded-xl p-lg text-center flex flex-col items-center justify-center relative overflow-hidden shadow-2xl">
+        <!-- VIP Tier Card -->
+        <section class="glass rounded-xl p-lg text-center flex flex-col items-center justify-center relative overflow-hidden shadow-2xl"
+          :style="{ borderColor: tierColor + '55', borderWidth: '1px', borderStyle: 'solid' }">
           <div class="animate-shimmer absolute inset-0 opacity-10 pointer-events-none"></div>
-          <div class="w-24 h-24 gold-gradient rounded-full flex items-center justify-center mb-md shadow-gold">
-            <span class="material-symbols-outlined text-on-primary text-5xl" style="font-variation-settings:'FILL' 1">workspace_premium</span>
+          <div class="w-20 h-20 rounded-2xl overflow-hidden mb-md" :style="{ boxShadow: `0 0 20px ${tierColor}55`, border: `1px solid ${tierColor}aa` }">
+            <img :src="tierBadgeUrl" :alt="`${auth.user?.vipTier} VIP badge`" class="w-full h-full object-cover" />
           </div>
-          <h3 class="font-display font-bold text-3xl text-primary uppercase">{{ auth.user?.vipTier?.replace('_',' ') }} VIP</h3>
-          <p class="text-sm text-on-surface-variant mt-md">Loyalty Status Account</p>
+          <h3 class="font-display font-bold text-2xl uppercase" :style="{ color: tierColor }">{{ auth.user?.vipTier?.replace('_',' ') }} VIP</h3>
+          <p class="text-sm text-on-surface-variant mt-xs">Loyalty Status Account</p>
+
+          <!-- Progress to next tier -->
+          <div class="w-full mt-md">
+            <p class="text-[11px] text-on-surface-variant mb-xs">{{ vipProgress.pointsLabel }}</p>
+            <div class="w-full bg-surface-container-highest h-2 rounded-full border border-outline-variant overflow-hidden">
+              <div class="h-full transition-all" :style="{ width: vipProgress.percent + '%', backgroundColor: tierColor }"></div>
+            </div>
+          </div>
+
           <div class="w-full bg-[#1b152a] p-md rounded-lg border border-outline-variant/30 text-left mt-lg text-xs space-y-sm">
             <div class="flex justify-between">
               <span class="text-on-surface-variant">Lifetime Deposits:</span>
-              <span class="font-bold text-primary">${{ (auth.user?.lifetimeDepositTotal || 0).toFixed(2) }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-on-surface-variant">Email Provider:</span>
-              <span class="font-bold text-on-surface capitalize">{{ auth.user?.authProvider }}</span>
+              <span class="font-bold" :style="{ color: tierColor }">${{ (auth.user?.lifetimeDepositTotal || 0).toFixed(2) }}</span>
             </div>
             <div class="flex justify-between">
               <span class="text-on-surface-variant">Member Since:</span>
@@ -197,20 +163,7 @@
               <span class="font-bold text-primary capitalize">{{ auth.user?.status }}</span>
             </div>
           </div>
-          <router-link to="/tiers" class="text-primary text-xs font-bold uppercase hover:underline mt-md inline-block">View VIP Tiers &rarr;</router-link>
-        </section>
-
-        <!-- Card 2: Security Information -->
-        <section class="glass rounded-xl p-lg border border-outline-variant/30 flex items-start gap-md shadow-lg">
-          <div class="p-2 bg-error-container text-on-error-container rounded-lg flex-shrink-0">
-            <span class="material-symbols-outlined">shield</span>
-          </div>
-          <div>
-            <h4 class="font-display font-semibold text-lg text-on-surface mb-xs">Profile Security</h4>
-            <p class="text-on-surface-variant text-sm leading-relaxed">
-              Ensure your details match your legal payout identity (Chime/PayPal tag name). Discrepancies in first/last names could delay withdrawal approvals.
-            </p>
-          </div>
+          <router-link to="/tiers" class="text-xs font-bold uppercase hover:underline mt-md inline-block" :style="{ color: tierColor }">View VIP Tiers &rarr;</router-link>
         </section>
       </div>
     </div>
@@ -218,12 +171,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
+import { useTiers } from '@/composables/useTiers'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -231,39 +185,19 @@ const ui = useUiStore()
 const loading = ref(false)
 const saving = ref(false)
 const avatarFileInput = ref(null)
+const showCurrentPassword = ref(false)
+const showNewPassword = ref(false)
+const showConfirmPassword = ref(false)
 
 const profileForm = ref({
-  name: '',
-  username: '',
-  firstName: '',
-  lastName: '',
-  age: null,
-  gender: '',
-  email: '',
   avatar: '',
   currentPassword: '',
   password: '',
   confirmPassword: ''
 })
 
-const avatarPresets = [
-  { name: 'VIP Crown', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown' },
-  { name: 'Diamond Jack', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=diamond' },
-  { name: 'Ace Ace', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=ace' },
-  { name: 'Royal Star', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=star' },
-  { name: 'Tiger Streak', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=tiger' },
-  { name: 'Fire Dragon', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=dragon' }
-]
-
 function loadUserData() {
   if (auth.user) {
-    profileForm.value.name = auth.user.name || ''
-    profileForm.value.username = auth.user.username || ''
-    profileForm.value.firstName = auth.user.firstName || ''
-    profileForm.value.lastName = auth.user.lastName || ''
-    profileForm.value.age = auth.user.age || null
-    profileForm.value.gender = auth.user.gender || ''
-    profileForm.value.email = auth.user.email || ''
     profileForm.value.avatar = auth.user.avatar || ''
     profileForm.value.currentPassword = ''
     profileForm.value.password = ''
@@ -304,27 +238,9 @@ function onAvatarFileSelected(event) {
 }
 
 async function handleSaveProfile() {
-  if (!profileForm.value.name.trim()) {
-    ui.warning('Display name cannot be empty.')
-    return
-  }
-  
-  if (profileForm.value.age) {
-    const ageNum = Number(profileForm.value.age)
-    if (isNaN(ageNum) || ageNum < 18 || ageNum >= 100) {
-      ui.warning('Age must be between 18 and 99.')
-      return
-    }
-  }
-
   saving.value = true
   try {
     const payload = {
-      name: profileForm.value.name,
-      firstName: profileForm.value.firstName,
-      lastName: profileForm.value.lastName,
-      age: profileForm.value.age,
-      gender: profileForm.value.gender,
       avatar: profileForm.value.avatar
     }
 
@@ -359,13 +275,30 @@ async function handleSaveProfile() {
     if (data.token) auth.setToken(data.token)
     await auth.fetchMe() // refresh state
     loadUserData() // reset inputs
-    ui.success('VIP Profile updated successfully!')
+    ui.success('Profile updated successfully!')
   } catch (e) {
     ui.error(e.response?.data?.message || 'Failed to update profile')
   } finally {
     saving.value = false
   }
 }
+
+const { ensureTiersLoaded, computeTierProgress, getTierColor } = useTiers()
+ensureTiersLoaded()
+
+const tierColor = computed(() => getTierColor(auth.user?.vipTier))
+const tierBadgeUrl = computed(() => `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/tier_badges/${auth.user?.vipTier || 'bronze'}.png`)
+
+const vipProgress = computed(() => {
+  const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeDepositTotal || 0)
+  if (progress.isMaxTier || !progress.nextTier) {
+    return { pointsLabel: progress.isMaxTier ? 'Maximum VIP Tier Reached' : '', percent: progress.percent }
+  }
+  return {
+    pointsLabel: `$${progress.amountNeeded.toFixed(2)} deposit to ${progress.nextTier.label}`,
+    percent: progress.percent
+  }
+})
 
 function formatDate(dateStr) {
   if (!dateStr) return 'N/A'
