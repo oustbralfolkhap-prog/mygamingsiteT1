@@ -1,5 +1,5 @@
 <template>
-  <div class="relative">
+  <div class="relative" ref="rootEl">
     <button @click="toggle" class="relative p-1 cursor-pointer flex items-center justify-center" title="Notifications">
       <span class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors text-xl sm:text-2xl">notifications</span>
       <span v-if="notifications.unreadCount > 0"
@@ -7,9 +7,6 @@
         {{ notifications.unreadCount > 9 ? '9+' : notifications.unreadCount }}
       </span>
     </button>
-
-    <!-- Click-away backdrop -->
-    <div v-if="open" @click="open = false" class="fixed inset-0 z-[55]"></div>
 
     <Transition name="fade">
       <div v-if="open" @scroll="onScroll"
@@ -51,15 +48,27 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useNotificationsStore } from '@/store/notifications'
 
 const notifications = useNotificationsStore()
 const open = ref(false)
+const rootEl = ref(null)
 
 onMounted(() => {
   if (!notifications.loaded) notifications.fetchNotifications()
+  document.addEventListener('click', onDocumentClick)
 })
+
+onUnmounted(() => {
+  document.removeEventListener('click', onDocumentClick)
+})
+
+function onDocumentClick(e) {
+  if (open.value && rootEl.value && !rootEl.value.contains(e.target)) {
+    open.value = false
+  }
+}
 
 function toggle() {
   open.value = !open.value

@@ -340,6 +340,7 @@ function connectSocket() {
       if (snapshot.lifetimeDepositTotal !== undefined) auth.user.lifetimeDepositTotal = snapshot.lifetimeDepositTotal;
       if (snapshot.walletWithdrawPrincipal !== undefined) auth.user.walletWithdrawPrincipal = snapshot.walletWithdrawPrincipal;
       if (snapshot.status !== undefined) auth.user.status = snapshot.status;
+      if (snapshot.spinsAvailable !== undefined) auth.user.spinsAvailable = snapshot.spinsAvailable;
     }
   });
 }

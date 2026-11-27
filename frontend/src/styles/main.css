@@ -34,6 +34,16 @@
     -webkit-appearance: none;
     margin: 0;
   }
+
+  /* iOS Safari auto-zooms the whole page on focus of any form field whose
+     computed font-size is under 16px -- most of our inputs use text-sm/
+     text-xs (14px/12px) for visual density. Forcing 16px only below the sm
+     breakpoint fixes the zoom without changing how inputs look on desktop. */
+  @media (max-width: 639px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
 }
 
 @layer components {

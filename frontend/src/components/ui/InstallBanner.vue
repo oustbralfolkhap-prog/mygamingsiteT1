@@ -27,8 +27,9 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuthStore } from '@/store/auth'
+import { deferredInstallPrompt, promptInstall } from '@/pwaInstall'
 
 const auth = useAuthStore()
 
@@ -54,7 +55,6 @@ function wasInstalled() {
 const dismissed = ref(false)
 const alreadyInstalled = ref(isStandalone() || wasInstalled())
 const isIos = ref(/iphone|ipad|ipod/i.test(window.navigator.userAgent) && !/crios|fxios/i.test(window.navigator.userAgent))
-let deferredPrompt = null
 
 // Per product decision: only show right after a real login/register/OAuth
 // completes this session (see store/auth.js's justLoggedIn), not on every
@@ -67,28 +67,14 @@ function dismiss() {
 }
 
 async function install() {
-  if (!deferredPrompt) return
-  deferredPrompt.prompt()
-  const { outcome } = await deferredPrompt.userChoice
-  deferredPrompt = null
+  const outcome = await promptInstall()
   if (outcome === 'accepted') {
     try { localStorage.setItem(INSTALLED_KEY, '1') } catch {}
     alreadyInstalled.value = true
   }
 }
 
-function onBeforeInstallPrompt(e) {
-  e.preventDefault()
-  deferredPrompt = e
-}
-
-onMounted(() => {
-  if (alreadyInstalled.value) return
-  window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-})
-
 onUnmounted(() => {
-  window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
   document.documentElement.classList.remove('has-install-banner')
 })
 

@@ -10,7 +10,7 @@ const { getIO } = require('./socket');
 async function pushBalanceUpdate(userId) {
   try {
     const io = getIO();
-    const user = await User.findById(userId).select('depositBalance freeplayBalance vipTier lifetimeDepositTotal walletWithdrawPrincipal status').lean();
+    const user = await User.findById(userId).select('depositBalance freeplayBalance vipTier lifetimeDepositTotal walletWithdrawPrincipal status spinsAvailable').lean();
     if (user) {
       io.to(userId.toString()).emit('balance_update', {
         depositBalance: user.depositBalance,
@@ -18,7 +18,8 @@ async function pushBalanceUpdate(userId) {
         vipTier: user.vipTier,
         lifetimeDepositTotal: user.lifetimeDepositTotal,
         walletWithdrawPrincipal: user.walletWithdrawPrincipal,
-        status: user.status
+        status: user.status,
+        spinsAvailable: user.spinsAvailable
       });
     }
   } catch (e) {

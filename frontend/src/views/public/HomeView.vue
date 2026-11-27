@@ -11,26 +11,6 @@
         <div class="absolute inset-0 bg-gradient-to-r from-background/85 via-background/30 to-transparent"></div>
 
         <div class="relative z-10 p-md md:p-lg space-y-lg">
-          <!-- Top badges -->
-          <div class="flex flex-wrap gap-sm">
-            <span class="hero-badge">
-              <span class="material-symbols-outlined text-sm text-primary">nightlife</span>
-              Elite Nightlife Gaming
-            </span>
-            <span class="hero-badge">
-              <span class="material-symbols-outlined text-sm text-primary">redeem</span>
-              {{ depositBonusPercent }}% First Deposit Bonus
-            </span>
-            <span class="hero-badge">
-              <span class="material-symbols-outlined text-sm text-secondary">group_add</span>
-              {{ referralBonusPercent }}% Referral Match Perk
-            </span>
-            <span class="hero-badge">
-              <span class="material-symbols-outlined text-sm text-primary">verified</span>
-              {{ gameCount }}+ Official Verified Platforms Live
-            </span>
-          </div>
-
           <!-- Headline -->
           <h1 class="font-display font-extrabold text-3xl sm:text-4xl md:text-6xl text-white leading-tight">
             Where High Rollers Play.<br />
@@ -113,7 +93,7 @@
           </router-link>
         </div>
         <div ref="trendingScrollEl" class="flex gap-lg overflow-x-auto pb-md" style="scrollbar-width:none"
-          @mouseenter="stopTrendingAutoScroll" @mouseleave="startTrendingAutoScroll">
+          @mouseenter="pauseTrendingAutoScroll" @mouseleave="resumeTrendingAutoScroll" @scroll="onTrendingManualScroll">
           <div v-for="game in trendingGames" :key="game.id"
             class="min-w-[260px] h-[320px] rounded-2xl overflow-hidden glass relative group flex-shrink-0 cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300"
             @click="handleGameClick(game)">
@@ -349,31 +329,60 @@ function handleGameClick(game) {
 
 // Auto-advancing slider for Trending Now -- only actually moves once the
 // cards overflow a single row (scrollWidth > clientWidth is a no-op
-// otherwise), loops back to the start, and pauses while the user's cursor
-// is over the row so it doesn't fight manual scrolling. Driven by rAF at a
-// slow constant speed rather than discrete scrollBy() jumps so it reads as
-// one continuous slide instead of slide-then-pause-then-slide.
+// otherwise), bounces back and forth between the two ends (instead of
+// snapping back to the start), and pauses while the user's cursor is over
+// the row. Driven by rAF at a slow constant speed rather than discrete
+// scrollBy() jumps so it reads as one continuous slide instead of
+// slide-then-pause-then-slide. Any manual scroll (wheel/trackpad/drag)
+// disables the auto-slide permanently so it never fights the user.
 const trendingScrollEl = ref(null)
 let trendingRafId = null
 const TRENDING_SCROLL_SPEED = 0.6 // px per frame
+let trendingDirection = 1 // 1 = forward, -1 = backward
+let trendingProgrammaticScroll = false
+let trendingAutoScrollDisabled = false
 
 function stepTrendingScroll() {
   const el = trendingScrollEl.value
   if (el) {
     const maxScroll = el.scrollWidth - el.clientWidth
     if (maxScroll > 0) {
-      el.scrollLeft = el.scrollLeft >= maxScroll ? 0 : el.scrollLeft + TRENDING_SCROLL_SPEED
+      let next = el.scrollLeft + TRENDING_SCROLL_SPEED * trendingDirection
+      if (next >= maxScroll) {
+        next = maxScroll
+        trendingDirection = -1
+      } else if (next <= 0) {
+        next = 0
+        trendingDirection = 1
+      }
+      trendingProgrammaticScroll = true
+      el.scrollLeft = next
     }
   }
   trendingRafId = requestAnimationFrame(stepTrendingScroll)
 }
 function startTrendingAutoScroll() {
+  if (trendingAutoScrollDisabled) return
   stopTrendingAutoScroll()
   trendingRafId = requestAnimationFrame(stepTrendingScroll)
 }
 function stopTrendingAutoScroll() {
   if (trendingRafId) cancelAnimationFrame(trendingRafId)
   trendingRafId = null
+}
+function pauseTrendingAutoScroll() {
+  stopTrendingAutoScroll()
+}
+function resumeTrendingAutoScroll() {
+  startTrendingAutoScroll()
+}
+function onTrendingManualScroll() {
+  if (trendingProgrammaticScroll) {
+    trendingProgrammaticScroll = false
+    return
+  }
+  trendingAutoScrollDisabled = true
+  stopTrendingAutoScroll()
 }
 onMounted(startTrendingAutoScroll)
 onUnmounted(stopTrendingAutoScroll)

@@ -114,7 +114,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
@@ -170,6 +170,14 @@ async function loadEligibility() {
     await auth.fetchMe()
   } catch {}
 }
+
+// Keeps spinsAvailable live when the backend grants spins (admin grant,
+// approved deposit, signup bonus) while this page is already open -- those
+// all push a balance_update socket event that patches auth.user.spinsAvailable
+// (see ChatWidget.vue), so mirroring that here avoids needing a page refresh.
+watch(() => auth.user?.spinsAvailable, (val) => {
+  if (val !== undefined) spinData.value.spinsAvailable = val
+})
 
 function handleSpinClick() {
   if (!auth.isLoggedIn) {

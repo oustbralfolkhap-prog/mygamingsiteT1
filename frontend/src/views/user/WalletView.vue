@@ -245,7 +245,7 @@
                   </div>
 
                   <button @click="depositStep = 'verify'"
-                    class="w-full py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer text-on-primary !mt-auto"
+                    class="w-full py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer text-on-primary"
                     :class="depositMethod === 'chime' ? 'bg-gradient-to-r from-green-600 to-green-500 hover:brightness-110' : 'bg-gradient-to-r from-blue-600 to-blue-500 hover:brightness-110'">
                     I Have Sent The Payment <span class="material-symbols-outlined text-lg">arrow_forward</span>
                   </button>
@@ -310,7 +310,7 @@
                 </div>
 
                 <button @click="submitDeposit" :disabled="submittingDeposit || !senderTag.trim() || !depositAmount || Number(depositAmount) < 5 || !proofPreview"
-                  class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50 !mt-auto">
+                  class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                   <LoadingSpinner v-if="submittingDeposit" size="sm" color="#ffffff" />
                   <span>{{ submittingDeposit ? 'Submitting...' : 'Submit' }}</span>
                   <span v-if="!submittingDeposit" class="material-symbols-outlined text-lg">arrow_forward</span>

@@ -9,7 +9,7 @@
     class="fixed left-0 top-[var(--install-banner-h)] h-[calc(100%-var(--install-banner-h))] w-64 z-50 md:z-40 bg-surface-container shadow-xl flex flex-col p-lg transition-[top,height,transform] duration-300 ease-in-out">
     
     <!-- Branding -->
-    <div class="mb-xl pt-2 flex justify-between items-start">
+    <div class="mb-xl pt-2 flex items-start">
       <router-link to="/" @click="ui.closeSidebar()" class="flex items-center gap-sm no-underline group">
         <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-12 w-12 object-contain group-hover:scale-105 transition-transform duration-300" />
         <div>
@@ -17,11 +17,6 @@
           <p class="text-[9px] text-on-surface-variant mt-1 uppercase tracking-widest leading-none">Elite Nightlife Gaming</p>
         </div>
       </router-link>
-      
-      <!-- Mobile Close Button -->
-      <button @click="ui.closeSidebar()" class="md:hidden p-1 text-on-surface-variant hover:text-error transition-colors cursor-pointer flex items-center justify-center mt-1">
-        <span class="material-symbols-outlined text-2xl">close</span>
-      </button>
     </div>
 
     <!-- Nav Items -->

@@ -33,9 +33,9 @@
         <div class="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent z-[1]"></div>
         <div class="absolute inset-0 bg-gradient-to-r from-background via-transparent to-transparent z-[1]"></div>
 
-        <div class="relative z-10 h-full flex flex-col sm:flex-row items-end px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
+        <div class="relative z-10 h-full flex flex-col items-center sm:flex-row sm:items-end px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
           <!-- Game Cover Card on Left -->
-          <div v-if="game && getGameCover(game.id)" class="w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mr-xl flex-shrink-0 hidden sm:block transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative">
+          <div v-if="game && getGameCover(game.id)" class="w-28 sm:w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mb-md sm:mb-0 sm:mr-xl flex-shrink-0 transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative">
             <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover" />
           </div>
           
@@ -252,8 +252,7 @@
               <!-- Redemption Rules Quick Guide -->
               <div class="bg-surface-container-highest/20 rounded-xl p-sm border border-outline-variant/15 text-left">
                 <div class="flex flex-wrap items-center gap-xs text-[11px] font-medium">
-                  <div v-for="rule in redemptionRules" :key="rule.key" class="relative"
-                    @mouseenter="activeRuleTip = rule.key" @mouseleave="activeRuleTip = null">
+                  <div v-for="rule in redemptionRules" :key="rule.key" class="relative">
                     <button type="button" @click="activeRuleTip = activeRuleTip === rule.key ? null : rule.key"
                       class="inline-flex items-center gap-1 bg-[#171324]/60 border border-outline-variant/10 rounded-full px-2.5 py-1 text-on-surface-variant cursor-pointer hover:border-primary/40">
                       <span>{{ rule.emoji }}</span>
