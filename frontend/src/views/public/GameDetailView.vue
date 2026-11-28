@@ -23,7 +23,7 @@
 
       <template v-else>
       <!-- Hero -->
-      <section class="relative w-full h-[60vh] min-h-[420px] overflow-hidden">
+      <section class="relative w-full overflow-hidden sm:h-[60vh] sm:min-h-[420px]">
         <div class="absolute inset-0 z-0 bg-[#11091c]">
           <div v-if="game && getGameCover(game.id)" class="absolute inset-0 bg-cover bg-center opacity-25 blur-md scale-105"
             :style="`background-image: url(${getGameCover(game.id)})`"></div>
@@ -33,9 +33,9 @@
         <div class="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent z-[1]"></div>
         <div class="absolute inset-0 bg-gradient-to-r from-background via-transparent to-transparent z-[1]"></div>
 
-        <div class="relative z-10 h-full flex flex-col items-center justify-center sm:flex-row sm:items-end sm:justify-start px-margin-mobile md:px-margin-desktop pb-xl max-w-7xl mx-auto w-full">
+        <div class="relative z-10 flex flex-col items-center justify-center pt-xl sm:pt-0 sm:h-full sm:flex-row sm:items-end sm:justify-start px-margin-mobile md:px-margin-desktop pb-md sm:pb-xl max-w-7xl mx-auto w-full">
           <!-- Game Cover Card on Left -->
-          <div v-if="game && getGameCover(game.id)" class="w-28 sm:w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mb-md sm:mb-0 sm:mr-xl flex-shrink-0 transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative">
+          <div v-if="game && getGameCover(game.id)" class="w-48 sm:w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mb-lg sm:mb-0 sm:mr-xl flex-shrink-0 transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative">
             <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover" />
           </div>
 
@@ -47,7 +47,7 @@
             <h2 class="font-display font-extrabold text-3xl sm:text-5xl md:text-8xl text-white mb-lg tracking-tighter leading-tight">
               {{ game?.displayName }}
             </h2>
-            
+
             <div class="flex flex-wrap gap-xs sm:gap-md">
               <!-- 4 Button Row under game name -->
               <!-- Each link only shows up if the admin actually configured it --
@@ -88,7 +88,7 @@
       </section>
 
       <!-- Content Grid -->
-      <section class="px-margin-mobile md:px-margin-desktop py-xl max-w-7xl mx-auto w-full">
+      <section class="px-margin-mobile md:px-margin-desktop pt-lg sm:pt-xl pb-xl max-w-7xl mx-auto w-full">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-xl">
           <!-- Left -->
           <div class="lg:col-span-2 space-y-lg">
