@@ -1398,8 +1398,8 @@ router.post('/players/:id/balance-adjustment', requirePermission('players'), asy
 });
 
 // 3b. Manually grant a player free spins on the Daily VIP Wheel -- spins are
-// otherwise only earned via the signup bonus or an approved deposit (see
-// config/depositBonus.js); this is the support-driven exception to that.
+// otherwise only earned via the signup bonus or every 3rd approved deposit
+// (see config/depositBonus.js); this is the support-driven exception to that.
 router.post('/players/:id/grant-spins', requirePermission('players'), async (req, res) => {
   try {
     const { amount, reason } = req.body;

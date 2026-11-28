@@ -81,14 +81,19 @@ const userSchema = new mongoose.Schema({
   // Spins -- no longer time-based (used to be 1 free spin every 24h). A spin
   // is now a banked credit: 1 is granted on signup (see routes/auth.js
   // POST /verify-otp and config/passport.js's Google strategy), 1 more per
-  // approved deposit (see config/depositBonus.js, called from every
-  // deposit-crediting path), or whatever an admin manually grants (see
-  // routes/admin.js POST /players/:id/grant-spins). Consumed 1 at a time by
-  // POST /spin/spin. spinStreak/lastSpinDate are purely a "spun on
-  // consecutive calendar days" display stat now, unrelated to eligibility.
+  // every 3rd approved deposit (see config/depositBonus.js, called from
+  // every deposit-crediting path -- depositCount below tracks progress
+  // toward that), or whatever an admin manually grants (see routes/admin.js
+  // POST /players/:id/grant-spins). Consumed 1 at a time by POST /spin/spin.
+  // spinStreak/lastSpinDate are purely a "spun on consecutive calendar days"
+  // display stat now, unrelated to eligibility.
   spinsAvailable: { type: Number, default: 0 },
   spinStreak: { type: Number, default: 0 },
   lastSpinDate: { type: Date },
+  // Running count of every approved deposit, lifetime -- drives the "1 free
+  // spin every 3 deposits" cadence in config/depositBonus.js. Separate from
+  // lifetimeDepositTotal (a dollar sum, not a count).
+  depositCount: { type: Number, default: 0 },
 
   // Set whenever a deposit-sourced game redeem gets capped by the tier's
   // withdrawLimit (balance exceeded it, leaving a remainder in the game) --
