@@ -197,7 +197,7 @@
                 <template v-else>
                   <span class="material-symbols-outlined text-3xl text-on-surface-variant block mb-xs">cloud_upload</span>
                   <p class="text-xs text-on-surface">Drag and drop your document here, or <span class="text-primary font-bold">browse files</span></p>
-                  <p class="text-[10px] text-on-surface-variant mt-1">Supports high-resolution PNG, JPG, or PDF (Max 8MB)</p>
+                  <p class="text-[10px] text-on-surface-variant mt-1">Supports high-resolution PNG, JPG, or PDF (Max 10MB)</p>
                 </template>
               </div>
               <p v-if="errors.idFrontUrl" class="text-error text-xs mt-1">{{ errors.idFrontUrl }}</p>
@@ -491,8 +491,8 @@ function triggerFileInput(which) {
 }
 
 function processFile(file, field) {
-  if (file.size > 8 * 1024 * 1024) {
-    ui.error('Image must be less than 8MB')
+  if (file.size > 10 * 1024 * 1024) {
+    ui.error('Image must be less than 10MB')
     return
   }
   const reader = new FileReader()

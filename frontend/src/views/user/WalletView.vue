@@ -287,7 +287,7 @@
                     class="border-2 border-dashed border-outline-variant rounded-xl p-xl text-center cursor-pointer hover:border-primary/50 transition-colors">
                     <span class="material-symbols-outlined text-3xl text-on-surface-variant block mb-xs">photo_camera</span>
                     <p class="text-sm font-bold text-on-surface">Browse Screenshot or Drop Receipt File</p>
-                    <p class="text-[11px] text-on-surface-variant mt-xs">Accepts PNG or JPG (Max 5MB)</p>
+                    <p class="text-[11px] text-on-surface-variant mt-xs">Accepts PNG or JPG (Max 10MB)</p>
                   </div>
                   <div v-else class="flex items-center gap-md">
                     <div class="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-primary/30 shadow flex-shrink-0">
@@ -1014,8 +1014,8 @@ function triggerFileInput() {
 function onFileSelected(event) {
   const file = event.target.files[0]
   if (!file) return
-  if (file.size > 5 * 1024 * 1024) {
-    ui.error('Image size must be less than 5MB')
+  if (file.size > 10 * 1024 * 1024) {
+    ui.error('Image size must be less than 10MB')
     return
   }
   const reader = new FileReader()
@@ -1097,8 +1097,8 @@ function triggerWithdrawQrInput() {
 function onWithdrawQrSelected(event) {
   const file = event.target.files[0]
   if (!file) return
-  if (file.size > 5 * 1024 * 1024) {
-    ui.error('Image size must be less than 5MB')
+  if (file.size > 10 * 1024 * 1024) {
+    ui.error('Image size must be less than 10MB')
     return
   }
   const reader = new FileReader()

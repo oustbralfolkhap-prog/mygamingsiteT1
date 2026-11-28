@@ -67,8 +67,15 @@ const generalLimiter = rateLimit({ windowMs: 1 * 60 * 1000, max: 100, message: {
 // recompute its HMAC signature, since re-serializing the parsed JSON back to
 // a string isn't guaranteed to byte-for-byte match what Clover originally
 // sent (key order/whitespace), which would make the signature never match.
-app.use(express.json({ limit: '2mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
-app.use(express.urlencoded({ limit: '2mb', extended: true }));
+// 30mb headroom -- images (payment proof, withdrawal QR, chat/support
+// attachments, avatars, KYC ID photos, admin upload tools) are sent as
+// base64 data URLs in the JSON body rather than multipart, which inflates a
+// file's raw size by ~37%. The frontend caps a single image at 10MB
+// (10MB * 1.37 ≈ 13.7MB), but KYC submits front AND back ID photos together
+// in one request (routes/kyc.js), so the worst case is two of those in a
+// single body (~27.4MB) plus the rest of the form's text fields.
+app.use(express.json({ limit: '30mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
+app.use(express.urlencoded({ limit: '30mb', extended: true }));
 
 const envOrigins = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.split(',').map(o => o.trim())
@@ -297,6 +304,15 @@ app.get('/api/health', (req, res) => {
 
 // ─── Error Handler ────────────────────────────────────────────────────────────
 app.use((err, req, res, next) => {
+  // body-parser's own error for a request body over the express.json() limit
+  // above -- was previously falling through to the generic 500 message
+  // below, which told someone uploading an oversized photo nothing useful.
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({
+      success: false,
+      message: 'That image is too large. Please upload a file under 10MB.'
+    });
+  }
   console.error(err.stack);
   res.status(err.status || 500).json({
     success: false,

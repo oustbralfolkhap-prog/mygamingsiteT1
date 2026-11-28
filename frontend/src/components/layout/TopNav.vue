@@ -218,8 +218,8 @@ function triggerAvatarFileInput() {
 function onAvatarFileSelected(event) {
   const file = event.target.files[0]
   if (!file) return
-  if (file.size > 2 * 1024 * 1024) {
-    ui.error('Image must be less than 2MB')
+  if (file.size > 10 * 1024 * 1024) {
+    ui.error('Image must be less than 10MB')
     return
   }
   const reader = new FileReader()

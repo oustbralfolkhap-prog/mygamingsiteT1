@@ -645,8 +645,8 @@ function triggerQrFileInput() {
 function onQrFileSelected(event) {
   const file = event.target.files[0]
   if (!file) return
-  if (file.size > 3 * 1024 * 1024) {
-    ui.error('QR Image size must be less than 3MB')
+  if (file.size > 10 * 1024 * 1024) {
+    ui.error('QR Image size must be less than 10MB')
     return
   }
   const reader = new FileReader()
