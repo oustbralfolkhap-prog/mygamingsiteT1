@@ -11,6 +11,7 @@ const { notifyUser, pushBalanceUpdate } = require('../config/notifications');
 const { processTierDepositBonus } = require('../config/depositBonus');
 const { TIER_ORDER } = require('../config/tiers');
 const { validatePassword } = require('../config/passwordPolicy');
+const { invalidate } = require('../config/simpleCache');
 const router = express.Router();
 
 // Every admin route requires auth; which specific routes a given staff
@@ -377,6 +378,9 @@ router.post('/credentials', requirePermission('gameCredentials'), async (req, re
       updateFields,
       { upsert: true, new: true }
     );
+    invalidate('games:');
+    invalidate(`game:${gameName}`);
+    invalidate('stats:public-home');
 
     await AuditLog.create({
       actorId: req.user._id,
@@ -405,6 +409,9 @@ router.delete('/credentials/:id', requirePermission('gameCredentials'), async (r
   try {
     const cred = await GameCredential.findByIdAndDelete(req.params.id);
     if (!cred) return res.status(404).json({ success: false, message: 'Credential not found' });
+    invalidate('games:');
+    invalidate(`game:${cred.gameName}`);
+    invalidate('stats:public-home');
 
     await AuditLog.create({
       actorId: req.user._id,
@@ -452,6 +459,8 @@ router.patch('/panels/:id', requirePermission('panels'), async (req, res) => {
     const cred = await GameCredential.findByIdAndUpdate(req.params.id, updateFields, { new: true })
       .select('gameName gameDisplayName category isHot isNewGame isUnderUpdate updatedAt');
     if (!cred) return res.status(404).json({ success: false, message: 'Game not found' });
+    invalidate('games:');
+    invalidate(`game:${cred.gameName}`);
 
     await AuditLog.create({
       actorId: req.user._id,

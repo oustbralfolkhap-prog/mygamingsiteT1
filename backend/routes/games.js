@@ -7,6 +7,7 @@ const GameOrchestrator = require('../config/gameOrchestrator');
 const financialLimiter = require('../middleware/financialLimiter');
 const { decrypt } = require('../config/encryption');
 const { getTierConfig } = require('../config/tiers');
+const { getCached, setCached } = require('../config/simpleCache');
 const router = express.Router();
 
 // GameAccount.password is encrypted at rest (see models/GameAccount.js) — this
@@ -49,12 +50,24 @@ function toPublicGame(cred) {
 router.get('/', async (req, res) => {
   try {
     const { category, search } = req.query;
+
+    // Hit by every visitor on every page load, but only ever changes via an
+    // infrequent admin action (see the cache invalidation calls in
+    // routes/admin.js's credentials/panels write routes) -- caching this
+    // takes real, continuous load off the database instead of re-querying
+    // the same catalog on every request.
+    const cacheKey = `games:${category || ''}:${search || ''}`;
+    const cached = getCached(cacheKey);
+    if (cached) return res.json({ success: true, data: cached });
+
     const query = {};
     if (category && category !== 'all') query.category = category;
     if (search) query.gameDisplayName = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
     const games = await GameCredential.find(query).select(PUBLIC_GAME_FIELDS).lean();
-    res.json({ success: true, data: games.map(toPublicGame) });
+    const data = games.map(toPublicGame);
+    setCached(cacheKey, data, 60_000);
+    res.json({ success: true, data });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
@@ -64,9 +77,15 @@ router.get('/', async (req, res) => {
 // ─── Get Single Game ──────────────────────────────────────────────────────────
 router.get('/:gameId', async (req, res) => {
   try {
+    const cacheKey = `game:${req.params.gameId}`;
+    const cached = getCached(cacheKey);
+    if (cached) return res.json({ success: true, data: cached });
+
     const cred = await GameCredential.findOne({ gameName: req.params.gameId }).select(PUBLIC_GAME_FIELDS).lean();
     if (!cred) return res.status(404).json({ success: false, message: 'Game not found' });
-    res.json({ success: true, data: toPublicGame(cred) });
+    const data = toPublicGame(cred);
+    setCached(cacheKey, data, 60_000);
+    res.json({ success: true, data });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

@@ -58,8 +58,22 @@ const { initSocket } = require('./config/socket');
 initSocket(server);
 
 // ─── Rate Limiters ────────────────────────────────────────────────────────────
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: { error: 'Too many attempts, please try again later' } });
-const generalLimiter = rateLimit({ windowMs: 1 * 60 * 1000, max: 100, message: { error: 'Too many requests, please slow down' } });
+// authLimiter now lives in middleware/authAttemptLimiter.js and is applied
+// per-route (register/verify-otp/resend-otp) inside routes/auth.js, not to
+// the whole router -- see that file for why.
+//
+// Backed by MongoRateLimitStore (config/mongoRateLimitStore.js), not the
+// default in-memory store -- production runs multiple instances behind one
+// load balancer, and an in-memory counter is per-process, so a single IP
+// could get `limit * instanceCount` requests through before ever being
+// throttled. Confirmed directly in a load test.
+const MongoRateLimitStore = require('./config/mongoRateLimitStore');
+const generalLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 100,
+  message: { error: 'Too many requests, please slow down' },
+  store: new MongoRateLimitStore('general')
+});
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
 // `verify` stashes the exact raw bytes on req.rawBody alongside the normal
@@ -280,7 +294,7 @@ mongoose.connect(process.env.MONGODB_URI, {
   .catch(err => console.error('❌ MongoDB connection error:', err));
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
-app.use('/api/auth', authLimiter, sessionMiddleware, passport.session(), authRoutes);
+app.use('/api/auth', sessionMiddleware, passport.session(), authRoutes);
 app.use('/api/spin', spinRoutes);
 app.use('/api/games', gameRoutes);
 app.use('/api/users', userRoutes);

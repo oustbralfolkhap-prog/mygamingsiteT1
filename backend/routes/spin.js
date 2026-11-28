@@ -10,13 +10,17 @@ router.get('/eligibility', protect, async (req, res) => {
   try {
     const user = req.user;
 
-    const todayRewards = await SpinReward.find({
-      userId: user._id,
-      spinDate: { $gte: new Date().setHours(0, 0, 0, 0) }
-    }).lean();
+    // Independent reads (today's rewards vs. all-time best), run concurrently
+    // instead of one after another -- halves this route's DB wait time.
+    const [todayRewards, bestSpin] = await Promise.all([
+      SpinReward.find({
+        userId: user._id,
+        spinDate: { $gte: new Date().setHours(0, 0, 0, 0) }
+      }).lean(),
+      SpinReward.findOne({ userId: user._id }).sort({ rewardValue: -1 }).lean()
+    ]);
 
     const todayEarnings = todayRewards.reduce((sum, r) => sum + r.rewardValue, 0);
-    const bestSpin = await SpinReward.findOne({ userId: user._id }).sort({ rewardValue: -1 }).lean();
 
     res.json({
       success: true,

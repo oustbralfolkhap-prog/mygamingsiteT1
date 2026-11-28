@@ -3,6 +3,7 @@ const { protect, requirePermission } = require('../middleware/auth');
 const User = require('../models/User');
 const { BonusSettings, Referral, ScoreTransaction } = require('../models/index');
 const { generateUniqueReferralCode } = require('../config/referral');
+const { getCached, setCached, invalidate } = require('../config/simpleCache');
 const router = express.Router();
 
 // ─── Public: current bonus rates (for marketing copy like the homepage hero
@@ -13,16 +14,18 @@ const router = express.Router();
 // with what actually gets credited.
 router.get('/public-settings', async (req, res) => {
   try {
+    const cached = getCached('bonus:public-settings');
+    if (cached) return res.json({ success: true, data: cached });
+
     const settings = await BonusSettings.getSettings();
-    res.json({
-      success: true,
-      data: {
-        depositBonusEnabled: settings.depositBonusEnabled,
-        depositBonusPercent: settings.depositBonusPercent,
-        referralBonusEnabled: settings.referralBonusEnabled,
-        referralBonusPercent: settings.referralBonusPercent
-      }
-    });
+    const data = {
+      depositBonusEnabled: settings.depositBonusEnabled,
+      depositBonusPercent: settings.depositBonusPercent,
+      referralBonusEnabled: settings.referralBonusEnabled,
+      referralBonusPercent: settings.referralBonusPercent
+    };
+    setCached('bonus:public-settings', data, 60_000);
+    res.json({ success: true, data });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
@@ -105,6 +108,7 @@ router.patch('/settings', protect, requirePermission('bonuses'), async (req, res
 
     await BonusSettings.getSettings(); // ensure the singleton exists before updating
     const settings = await BonusSettings.findByIdAndUpdate('singleton', update, { new: true });
+    invalidate('bonus:public-settings');
     res.json({ success: true, data: settings });
   } catch (error) {
     console.error(error);

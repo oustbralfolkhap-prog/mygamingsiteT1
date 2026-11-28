@@ -8,7 +8,7 @@ const { sendOtpEmail, sendWelcomeEmail } = require('../config/mail');
 const { generateUniqueReferralCode, linkReferral, encodeOAuthState, parseOAuthState } = require('../config/referral');
 const { validatePassword } = require('../config/passwordPolicy');
 const { validateUsername } = require('../config/usernamePolicy');
-const { loginLimiter, passwordResetLimiter } = require('../middleware/authAttemptLimiter');
+const { loginLimiter, passwordResetLimiter, authLimiter } = require('../middleware/authAttemptLimiter');
 
 const router = express.Router();
 
@@ -110,7 +110,7 @@ router.get('/test-smtp', protect, requireRole('superadmin'), async (req, res) =>
 });
 
 // ─── Register with Email & Password ──────────────────────────────────────────
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, async (req, res) => {
   try {
     const { username, email, password, confirmPassword, referralCode } = req.body;
 
@@ -192,7 +192,7 @@ router.post('/register', async (req, res) => {
 });
 
 // ─── Verify OTP ──────────────────────────────────────────────────────────────
-router.post('/verify-otp', async (req, res) => {
+router.post('/verify-otp', authLimiter, async (req, res) => {
   try {
     const { email, otp } = req.body;
 
@@ -272,7 +272,7 @@ router.post('/verify-otp', async (req, res) => {
 });
 
 // ─── Resend OTP ──────────────────────────────────────────────────────────────
-router.post('/resend-otp', async (req, res) => {
+router.post('/resend-otp', authLimiter, async (req, res) => {
   try {
     const { email } = req.body;
 

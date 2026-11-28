@@ -319,6 +319,11 @@ const referralSchema = new mongoose.Schema({
 
 // ─── Indexes ──────────────────────────────────────────────────────────────────
 spinRewardSchema.index({ userId: 1, spinDate: -1 });
+// Backs GET /spin/eligibility's "best spin ever" lookup (sort by rewardValue,
+// not spinDate) -- without this it falls back to an in-memory sort over
+// every one of the player's spin records, which only gets slower as their
+// history grows.
+spinRewardSchema.index({ userId: 1, rewardValue: -1 });
 scoreTransactionSchema.index({ userId: 1, createdAt: -1 });
 scoreTransactionSchema.index({ gameAccountId: 1, createdAt: -1 });
 chatThreadSchema.index({ userId: 1, status: 1 });
