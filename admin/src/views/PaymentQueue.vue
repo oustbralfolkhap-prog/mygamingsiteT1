@@ -279,7 +279,7 @@
                   </div>
                   <div>
                     <label class="text-[10px] font-bold uppercase text-on-surface-variant block mb-1">Account Display Name</label>
-                    <input v-model="gatewayForm.name" placeholder="e.g. Hammad Maqsood"
+                    <input v-model="gatewayForm.name" placeholder="e.g. John Smith"
                       class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-sm text-xs text-on-surface focus:border-primary outline-none" />
                   </div>
                   <div>

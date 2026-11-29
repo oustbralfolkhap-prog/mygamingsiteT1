@@ -115,7 +115,7 @@ npm install
 
 ### 2. Configure Environment Variables
 
-Create a `.env` file inside the `backend/` directory and populate it based on [backend/.env.example](file:///Users/hammadmaqsood/Documents/uptown-slots/backend/.env.example):
+Create a `.env` file inside the `backend/` directory and populate it based on [backend/.env.example](backend/.env.example):
 
 ```env
 PORT=3000

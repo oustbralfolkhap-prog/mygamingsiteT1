@@ -423,7 +423,7 @@
                     </div>
                     <div class="space-y-xs">
                       <label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Account Holder Name</label>
-                      <input v-model="receiverName" placeholder="e.g. Hammad Maqsood"
+                      <input v-model="receiverName" placeholder="e.g. John Smith"
                         class="w-full bg-[#0F0A1A] border border-outline-variant rounded-xl p-md text-sm text-on-surface focus:border-secondary outline-none font-bold" />
                     </div>
                   </div>
