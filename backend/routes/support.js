@@ -9,7 +9,7 @@ const { getIO } = require('../config/socket');
 const { notifyUser } = require('../config/notifications');
 const router = express.Router();
 
-const WELCOME_MESSAGE = "👋 Welcome to Uptown Slots! Our support team is online and available right now — ask us anything, we're happy to help.";
+const WELCOME_MESSAGE = "👋 Welcome to Fortune Palace! Our support team is online and available right now — ask us anything, we're happy to help.";
 
 const CASE_NUMBER_COUNTER_ID = 'chatThreadCaseNumber';
 
@@ -57,7 +57,7 @@ async function seedCaseNumberCounter() {
 // concerned -- no parallel guest system, same single users collection.
 router.post('/guest', async (req, res) => {
   try {
-    const placeholderEmail = `guest-${crypto.randomBytes(8).toString('hex')}@guest.uptownslots.local`;
+    const placeholderEmail = `guest-${crypto.randomBytes(8).toString('hex')}@guest.fortunepalace.local`;
     const guest = await User.create({
       name: 'Guest',
       email: placeholderEmail,
@@ -139,7 +139,7 @@ router.get('/active', protect, async (req, res) => {
       isNew = true;
       thread = await ChatThread.create({
         userId: req.user._id,
-        subject: 'VIP Support Chat',
+        subject: 'Support Chat',
         priority: 'standard',
         caseNumber: await generateCaseNumber()
       });

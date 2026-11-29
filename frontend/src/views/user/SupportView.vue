@@ -55,7 +55,7 @@
           <div v-else class="flex-grow flex items-center justify-center h-full">
             <div class="text-center space-y-md">
               <LoadingSpinner size="lg" />
-              <p class="text-sm text-on-surface-variant">Connecting to VIP Support Concierge...</p>
+              <p class="text-sm text-on-surface-variant">Connecting to Support Concierge...</p>
             </div>
           </div>
         </div>
@@ -83,7 +83,7 @@
             <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
 
             <textarea v-model="reply" @keydown.enter.exact.prevent="sendReply"
-              placeholder="Message VIP support..."
+              placeholder="Message support..."
               class="flex-grow bg-transparent border-none outline-none focus:ring-0 text-sm text-on-surface resize-none max-h-32 min-h-[2.5rem] py-2.5 placeholder:text-on-surface-variant leading-relaxed"
               rows="1"></textarea>
             <button
@@ -141,7 +141,7 @@ const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx
 notificationSound.volume = 0.5
 
 onMounted(async () => {
-  ui.startLoading('Connecting to VIP Support Lounge...')
+  ui.startLoading('Connecting to Support Lounge...')
   try {
     // A logged-out visitor can still use this page: mint (or reuse) the same
     // anonymous guest session the floating ChatWidget uses, so /support/*

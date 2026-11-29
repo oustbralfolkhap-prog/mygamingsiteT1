@@ -2,8 +2,8 @@
   <footer class="w-full md:ml-64 md:w-[calc(100%-16rem)] bg-surface-container-lowest border-t border-outline-variant py-xl px-margin-mobile md:px-margin-desktop">
     <div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto gap-md">
       <div>
-        <h2 class="font-display font-bold text-xl text-primary">Uptown Slots</h2>
-        <p class="text-xs text-on-surface-variant mt-1">© 2024 Uptown Slots. Play Responsibly.</p>
+        <h2 class="font-display font-bold text-xl text-primary">Fortune Palace</h2>
+        <p class="text-xs text-on-surface-variant mt-1">© 2024 Fortune Palace. Play Responsibly.</p>
       </div>
       <div class="flex flex-wrap justify-center gap-lg">
         <router-link v-for="link in links" :key="link.label" :to="link.to"

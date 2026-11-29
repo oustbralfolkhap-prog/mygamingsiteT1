@@ -15,10 +15,10 @@
         <!-- Logo and Heading -->
         <div class="p-lg text-center border-b border-outline-variant/30">
           <div class="inline-flex items-center justify-center w-20 h-20 mb-md">
-            <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="w-full h-full object-contain" />
+            <img src="@/assets/logo.png" alt="Fortune Palace Logo" class="w-full h-full object-contain" />
           </div>
           <h1 class="font-display font-bold text-4xl tracking-tight text-primary mb-xs">
-            UPTOWN SLOTS
+            FORTUNE PALACE
           </h1>
           <p class="text-[10px] uppercase tracking-widest text-on-surface-variant font-semibold">
             Administrative Command Operations
@@ -45,7 +45,7 @@
             <!-- Email Input -->
             <div class="relative">
               <label class="absolute -top-2 left-3 bg-[#110e07] px-1.5 text-[10px] text-primary uppercase font-bold tracking-wider">EMAIL</label>
-              <input v-model="emailInput" type="email" placeholder="admin@uptownslots.com" required
+              <input v-model="emailInput" type="email" placeholder="admin@fortunepalace.us" required
                 class="w-full bg-[#110e07] border border-outline-variant rounded-xl p-md text-on-surface focus:border-primary outline-none transition-all text-sm" />
               <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center text-left gap-xs">
                 <span>⚠️ {{ formErrors.email }}</span>
@@ -81,7 +81,7 @@
               Security Audit Policy
             </div>
             <p class="text-[11px] text-on-surface-variant leading-relaxed">
-              This terminal is strictly for authorized Uptown Slots staff. All operations, IP addresses, session data, and database mutations are encrypted, audited, and logged. Unauthorized attempts are subject to disciplinary action and law enforcement prosecution.
+              This terminal is strictly for authorized Fortune Palace staff. All operations, IP addresses, session data, and database mutations are encrypted, audited, and logged. Unauthorized attempts are subject to disciplinary action and law enforcement prosecution.
             </p>
           </div>
         </div>
@@ -92,7 +92,7 @@
       
       <!-- Footer Copyright -->
       <p class="text-center text-[10px] text-on-surface-variant/40 mt-lg tracking-wide uppercase font-semibold">
-        © 2026 Uptown Slots. System Ops v2.4.1
+        © 2026 Fortune Palace. System Ops v2.4.1
       </p>
     </main>
 

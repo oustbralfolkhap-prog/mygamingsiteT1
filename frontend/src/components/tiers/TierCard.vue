@@ -10,7 +10,7 @@
 
         <div class="flex flex-col items-center text-center mb-md">
           <div class="w-24 h-24 rounded-2xl overflow-hidden mb-sm" :style="{ boxShadow: `0 0 16px ${color}55`, border: `1px solid ${color}aa` }">
-            <img :src="badgeUrl" :alt="`${tier.label} VIP badge`" class="w-full h-full object-cover" />
+            <img :src="badgeUrl" :alt="`${tier.label} tier badge`" class="w-full h-full object-cover" />
           </div>
           <h3 class="font-display font-bold text-2xl" :style="{ color }">{{ tier.label }}</h3>
           <p class="text-xs font-semibold mt-0.5" :style="{ color: color + 'cc' }">{{ tier.tagline }}</p>

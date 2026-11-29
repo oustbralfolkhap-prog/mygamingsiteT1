@@ -235,7 +235,7 @@
             <span class="material-symbols-outlined text-primary">fact_check</span>
             <h2 class="font-display font-bold text-xl text-on-surface">Review Your Information</h2>
           </div>
-          <p class="text-xs text-on-surface-variant">Please confirm everything below is correct before submitting for VIP approval.</p>
+          <p class="text-xs text-on-surface-variant">Please confirm everything below is correct before submitting for approval.</p>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-md text-sm bg-surface-container-low rounded-xl p-md">
             <div>
@@ -332,21 +332,21 @@
             <span class="material-symbols-outlined text-primary">encrypted</span>
             <div>
               <p class="font-bold text-xs text-on-surface">Bank-Grade Encryption</p>
-              <p class="text-[10px] text-on-surface-variant mt-0.5">All data encrypted with TLS 1.3 &amp; AES-256 VIP standards.</p>
+              <p class="text-[10px] text-on-surface-variant mt-0.5">All data encrypted with TLS 1.3 &amp; AES-256 standards.</p>
             </div>
           </div>
           <div class="glass rounded-xl p-md flex items-start gap-sm">
             <span class="material-symbols-outlined text-primary">bolt</span>
             <div>
               <p class="font-bold text-xs text-on-surface">Fast Review</p>
-              <p class="text-[10px] text-on-surface-variant mt-0.5">VIP submissions are prioritized and reviewed quickly.</p>
+              <p class="text-[10px] text-on-surface-variant mt-0.5">Submissions are prioritized and reviewed quickly.</p>
             </div>
           </div>
           <div class="glass rounded-xl p-md flex items-start gap-sm">
             <span class="material-symbols-outlined text-primary">verified_user</span>
             <div>
-              <p class="font-bold text-xs text-on-surface">GDPR &amp; VIP Privacy</p>
-              <p class="text-[10px] text-on-surface-variant mt-0.5">Strict confidentiality guaranteed for all elite players.</p>
+              <p class="font-bold text-xs text-on-surface">GDPR &amp; Privacy</p>
+              <p class="text-[10px] text-on-surface-variant mt-0.5">Strict confidentiality guaranteed for all players.</p>
             </div>
           </div>
         </div>

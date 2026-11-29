@@ -11,7 +11,7 @@
 
         <div class="glass rounded-2xl p-lg md:p-xl space-y-lg">
           <p class="text-on-surface-variant leading-relaxed">
-            Welcome to the Privacy Policy for Uptown Slots. This document explains how we collect, use, store, and
+            Welcome to the Privacy Policy for Fortune Palace. This document explains how we collect, use, store, and
             share your personal information when you use our online gaming services. Protecting your privacy is our
             priority. By using our Services, you consent to this policy.
           </p>
@@ -50,8 +50,8 @@
           <hr class="border-outline-variant/20" />
 
           <p class="text-on-surface-variant leading-relaxed text-sm">
-            By continuing to use Uptown Slots, you affirm that you acknowledge the data practices described in this
-            Privacy Policy. Thank you for trusting Uptown Slots — we are committed to protecting your privacy while
+            By continuing to use Fortune Palace, you affirm that you acknowledge the data practices described in this
+            Privacy Policy. Thank you for trusting Fortune Palace — we are committed to protecting your privacy while
             delivering a secure and enjoyable gaming experience.
           </p>
         </div>
@@ -74,13 +74,13 @@ const sections = [
     paragraphs: [
       'We collect personal data you voluntarily share when registering for our Services, contacting us, or participating in promotions. This may include your name, email address, payment information, and other account details. All data must be accurate and kept up to date.',
       'Information Automatically Collected: When you use our website and apps, we automatically gather technical information such as your IP address, device type, browser details, operating system, language preferences, referring URLs, and usage patterns.',
-      'Cookies and Tracking Technologies: Uptown Slots uses cookies, web beacons, and similar technologies to collect information, save preferences, and deliver personalized content. You can manage cookie preferences through your browser settings.'
+      'Cookies and Tracking Technologies: Fortune Palace uses cookies, web beacons, and similar technologies to collect information, save preferences, and deliver personalized content. You can manage cookie preferences through your browser settings.'
     ]
   },
   {
     id: 'how-we-process', num: 2, title: 'How Do We Process Your Information?',
     paragraphs: [
-      'We process your personal data to provide and improve the Uptown Slots platform; communicate with you regarding your account and promotions; secure the platform against fraud and unauthorized access; comply with legal and regulatory requirements; and conduct marketing with your consent where applicable. We only process data when we have a lawful basis.'
+      'We process your personal data to provide and improve the Fortune Palace platform; communicate with you regarding your account and promotions; secure the platform against fraud and unauthorized access; comply with legal and regulatory requirements; and conduct marketing with your consent where applicable. We only process data when we have a lawful basis.'
     ]
   },
   {
@@ -128,7 +128,7 @@ const sections = [
   {
     id: 'do-not-track', num: 10, title: 'Controls for Do-Not-Track Features',
     paragraphs: [
-      'Currently, Uptown Slots does not respond to Do-Not-Track signals as there is no uniform industry standard. Should this change, we will update this Policy accordingly.'
+      'Currently, Fortune Palace does not respond to Do-Not-Track signals as there is no uniform industry standard. Should this change, we will update this Policy accordingly.'
     ]
   },
   {

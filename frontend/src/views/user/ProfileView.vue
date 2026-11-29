@@ -131,7 +131,7 @@
 
       <!-- Sidebar -->
       <div class="lg:col-span-4 space-y-lg">
-        <!-- VIP Tier Card -->
+        <!-- Tier Card -->
         <section class="glass rounded-xl p-lg text-center flex flex-col items-center justify-center relative overflow-hidden shadow-2xl"
           :style="{ borderColor: tierColor + '55', borderWidth: '1px', borderStyle: 'solid' }">
           <div class="animate-shimmer absolute inset-0 opacity-10 pointer-events-none"></div>
@@ -163,7 +163,7 @@
               <span class="font-bold text-primary capitalize">{{ auth.user?.status }}</span>
             </div>
           </div>
-          <router-link to="/tiers" class="text-xs font-bold uppercase hover:underline mt-md inline-block" :style="{ color: tierColor }">View VIP Tiers &rarr;</router-link>
+          <router-link to="/tiers" class="text-xs font-bold uppercase hover:underline mt-md inline-block" :style="{ color: tierColor }">View Tiers &rarr;</router-link>
         </section>
       </div>
     </div>
@@ -292,7 +292,7 @@ const tierBadgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.en
 const vipProgress = computed(() => {
   const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeDepositTotal || 0)
   if (progress.isMaxTier || !progress.nextTier) {
-    return { pointsLabel: progress.isMaxTier ? 'Maximum VIP Tier Reached' : '', percent: progress.percent }
+    return { pointsLabel: progress.isMaxTier ? 'Maximum Tier Reached' : '', percent: progress.percent }
   }
   return {
     pointsLabel: `$${progress.amountNeeded.toFixed(2)} deposit to ${progress.nextTier.label}`,

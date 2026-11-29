@@ -304,7 +304,7 @@ const vipProgress = computed(() => {
   // that brief window (before ensureTiersLoaded() resolves) renders as a
   // harmless 0% bar instead of crashing on nextTier.label.
   if (progress.isMaxTier || !progress.nextTier) {
-    return { pointsLabel: progress.isMaxTier ? 'Maximum VIP Tier Reached' : '', percent: progress.percent }
+    return { pointsLabel: progress.isMaxTier ? 'Maximum Tier Reached' : '', percent: progress.percent }
   }
   return {
     pointsLabel: `$${progress.amountNeeded.toFixed(2)} deposit to ${progress.nextTier.label}`,

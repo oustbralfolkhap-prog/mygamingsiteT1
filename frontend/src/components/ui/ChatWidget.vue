@@ -11,7 +11,7 @@
               <span class="material-symbols-outlined text-md text-on-secondary-container" style="font-variation-settings:'FILL' 1">support_agent</span>
             </div>
             <div>
-              <p class="font-bold text-sm text-on-surface">VIP Support Chat</p>
+              <p class="font-bold text-sm text-on-surface">Support Chat</p>
               <div class="flex items-center gap-xs">
                 <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
                 <span class="text-xs text-on-surface-variant">Concierge Online</span>
@@ -102,7 +102,7 @@
             <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
 
             <input v-model="reply" @keyup.enter="sendReply"
-              placeholder="Send message to VIP support..." 
+              placeholder="Send message to support..."
               class="flex-grow bg-transparent border-none outline-none focus:ring-0 text-xs text-on-surface py-xs placeholder:text-on-surface-variant" />
             <button
               @click="sendReply"

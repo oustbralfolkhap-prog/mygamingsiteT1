@@ -1,12 +1,12 @@
 <template>
   <AppLayout>
     <div class="mb-xl">
-      <h2 class="font-display font-bold text-5xl text-on-surface">VIP Tiers</h2>
+      <h2 class="font-display font-bold text-5xl text-on-surface">Tiers</h2>
       <p class="text-on-surface-variant text-lg mt-1">Deposit more, unlock better bonuses, higher redeem limits, and lower withdrawal fees.</p>
     </div>
 
     <div v-if="!loaded" class="glass rounded-xl p-xl text-center text-on-surface-variant">
-      Loading your VIP status...
+      Loading your tier status...
     </div>
 
     <div v-else class="space-y-xl">

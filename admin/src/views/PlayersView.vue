@@ -47,7 +47,7 @@
               <tr class="bg-surface-container-high border-b border-outline-variant/50 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
                 <th class="p-4">Display Name</th>
                 <th class="p-4">Username</th>
-                <th class="p-4">VIP Tier</th>
+                <th class="p-4">Tier</th>
                 <th class="p-4 text-right">Cash Balance</th>
                 <th class="p-4 text-right">Promo Balance</th>
                 <th class="p-4">Status</th>

@@ -1,12 +1,12 @@
-# 👑 Uptown Slots — Elite Nightlife Gaming Platform
+# 👑 Fortune Palace — Gaming Platform
 
-A premium, full-stack gaming platform built with Vue 3 (Vite), Node.js (Express), and MongoDB Atlas. Uptown Slots manages user wallets, VIP rewards, daily spins, internal chat support, and integrates directly with external gaming systems (such as Orion Stars, Game Vault, Juwa, Egame, and more).
+A premium, full-stack gaming platform built with Vue 3 (Vite), Node.js (Express), and MongoDB Atlas. Fortune Palace manages user wallets, tier rewards, daily spins, internal chat support, and integrates directly with external gaming systems (such as Orion Stars, Game Vault, Juwa, Egame, and more).
 
 ---
 
 ## 🗺️ System Architecture & Data Flow
 
-Uptown Slots acts as a central player account management (PAM) platform, orchestrating balances, credentials, and customer support, while connecting to region-restricted external game engines.
+Fortune Palace acts as a central player account management (PAM) platform, orchestrating balances, credentials, and customer support, while connecting to region-restricted external game engines.
 
 ```mermaid
 graph TD
@@ -57,7 +57,7 @@ graph TD
 ## 📂 Project Structure
 
 ```
-uptown-slots/
+fortune-palace/
 ├── backend/                        # Express API & Orchestrator Services
 │   ├── config/
 │   │   ├── cloudinary.js           # Cloudinary image upload config
@@ -67,7 +67,7 @@ uptown-slots/
 │   ├── middleware/
 │   │   └── auth.js                 # JWT verification and user role guards
 │   ├── models/                     # Mongoose schemas & indexing rules
-│   │   ├── User.js                 # VIP status, daily spins, wallets
+│   │   ├── User.js                 # Tier status, daily spins, wallets
 │   │   ├── GameAccount.js          # Player credentials on external game engines
 │   │   └── index.js                # Support chat threads, transactions, payments
 │   ├── routes/                     # REST API endpoints
@@ -81,14 +81,14 @@ uptown-slots/
 │   │   ├── router/                 # Navigation guards
 │   │   ├── views/                  # Dashboard, Spin Wheel, Wallets, Support
 │   │   └── main.js
-│   └── tailwind.config.js          # Uptown UI design tokens
+│   └── tailwind.config.js          # Fortune Palace UI design tokens
 │
 └── admin/                          # Vue 3 SPA for administrative operations
     ├── src/
     │   ├── store/                  # Pinia stores (auth, admin, support)
     │   ├── views/                  # Admin KPIs, Payment approval, Tickets
     │   └── main.js
-    └── tailwind.config.js          # Uptown Admin UI design tokens
+    └── tailwind.config.js          # Fortune Palace Admin UI design tokens
 ```
 
 ---
@@ -122,7 +122,7 @@ PORT=3000
 NODE_ENV=development
 
 # Database connection
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/uptownslots
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/fortunepalace
 
 # Google OAuth Setup
 GOOGLE_CLIENT_ID=your_client_id
@@ -141,7 +141,7 @@ SMTP_HOST=smtp.resend.com
 SMTP_PORT=587
 SMTP_USER=resend
 SMTP_PASS=your_resend_smtp_key
-SMTP_FROM="Uptown Slots VIP Lounge" <no-reply@uptownslots.com>
+SMTP_FROM="Fortune Palace Lounge" <no-reply@fortunepalace.us>
 
 # Cloudinary Config
 CLOUDINARY_CLOUD_NAME=your_cloud_name
@@ -187,7 +187,7 @@ cd backend
 node resetDatabaseWithSuperadmin.js
 ```
 *   **Default Superadmin Credentials:**
-    *   **Email:** `superadmin@uptownslots.com`
+    *   **Email:** `superadmin@fortunepalace.us`
     *   **Password:** `zxcv321`
 
 ### Seed Game Credentials
@@ -213,7 +213,7 @@ node verifyIntegration.js
 
 ## 📈 Core Business Rules & Flows
 
-To maintain platform stability and protect game revenues, Uptown Slots enforces strict financial controls:
+To maintain platform stability and protect game revenues, Fortune Palace enforces strict financial controls:
 
 ### 1. Wallets Architecture
 Every user maintains two separate balances on the platform:

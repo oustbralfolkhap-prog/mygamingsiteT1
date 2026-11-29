@@ -13,7 +13,7 @@
 // safe because the filename itself changes whenever the content does, so a
 // cached entry can never go stale under a different name.
 
-const CACHE_NAME = 'uptown-slots-static-v1';
+const CACHE_NAME = 'fortune-palace-static-v1';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

@@ -1,7 +1,7 @@
 {
-  "name": "Uptown Slots",
-  "short_name": "Uptown Slots",
-  "description": "Elite digital gaming lounge. Spin the daily wheel, play premium arcade and slot games, and get instant payouts.",
+  "name": "Fortune Palace",
+  "short_name": "Fortune Palace",
+  "description": "Digital gaming lounge. Spin the daily wheel, play premium arcade and slot games, and get instant payouts.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

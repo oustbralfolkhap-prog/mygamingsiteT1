@@ -9,10 +9,10 @@
         </button>
 
         <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer md:hidden flex items-center gap-xs no-underline">
-          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-9 w-9 object-contain" />
+          <img src="@/assets/logo.png" alt="Fortune Palace Logo" class="h-9 w-9 object-contain" />
           <div class="flex flex-col leading-none">
-            <span class="text-sm font-bold text-primary">Uptown</span>
-            <span class="text-[9px] font-bold text-secondary uppercase tracking-wider mt-0.5">Slots</span>
+            <span class="text-sm font-bold text-primary">Fortune</span>
+            <span class="text-[9px] font-bold text-secondary uppercase tracking-wider mt-0.5">Palace</span>
           </div>
         </router-link>
       </div>

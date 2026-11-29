@@ -9,10 +9,10 @@
         </button>
 
         <router-link to="/" class="font-display font-bold text-primary tracking-tight cursor-pointer md:hidden flex items-center gap-[2px] no-underline shrink-0">
-          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-7 w-7 sm:h-9 sm:w-9 object-contain" />
+          <img src="@/assets/logo.png" alt="Fortune Palace Logo" class="h-7 w-7 sm:h-9 sm:w-9 object-contain" />
           <div class="flex flex-col leading-none">
-            <span class="text-xs sm:text-sm font-bold text-primary">Uptown</span>
-            <span class="text-[8px] sm:text-[9px] font-bold text-secondary uppercase tracking-wider mt-0.5">Slots</span>
+            <span class="text-xs sm:text-sm font-bold text-primary">Fortune</span>
+            <span class="text-[8px] sm:text-[9px] font-bold text-secondary uppercase tracking-wider mt-0.5">Palace</span>
           </div>
         </router-link>
       </div>
@@ -87,7 +87,7 @@
           <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
             <h3 class="font-display font-semibold text-xl text-primary flex items-center gap-sm">
               <span class="material-symbols-outlined">account_circle</span>
-              Edit VIP Profile
+              Edit Profile
             </h3>
             <button @click="showProfileModal = false" class="cursor-pointer">
               <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
@@ -107,14 +107,14 @@
                 </div>
                 <input type="file" ref="avatarFileInput" class="hidden" accept="image/*" @change="onAvatarFileSelected" />
               </div>
-              <p class="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">VIP Avatar Profile Picture</p>
+              <p class="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">Avatar Profile Picture</p>
               <p class="text-[10px] text-on-surface-variant/85 italic -mt-xs">💡 Click the photo or icon above to upload a picture from your device</p>
             </div>
             
             <!-- Nickname Input -->
             <div class="space-y-xs">
-              <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">VIP Name / Nickname</label>
-              <input v-model="profileForm.name" placeholder="Enter your VIP name" 
+              <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Name / Nickname</label>
+              <input v-model="profileForm.name" placeholder="Enter your name" 
                 class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary/50 outline-none transition-all" />
             </div>
 
@@ -175,7 +175,7 @@
             <button @click="saveProfile" :disabled="saving"
               class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
               <span v-if="saving" class="w-4 h-4 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
-              <span>{{ saving ? 'Saving Changes...' : 'Save VIP Profile' }}</span>
+              <span>{{ saving ? 'Saving Changes...' : 'Save Profile' }}</span>
             </button>
           </div>
         </div>
@@ -237,7 +237,7 @@ const navLinks = [
 ]
 
 const avatarPresets = [
-  { name: 'VIP Crown', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown' },
+  { name: 'Gold Crown', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=goldCrown' },
   { name: 'Diamond Jack', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=diamond' },
   { name: 'Ace Ace', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=ace' },
   { name: 'Royal Star', url: 'https://api.dicebear.com/7.x/bottts/svg?seed=star' },
@@ -294,7 +294,7 @@ async function saveProfile() {
     await api.patch('/users/profile', payload)
     await auth.fetchMe() // refresh central state
     showProfileModal.value = false
-    ui.success('VIP profile updated successfully!')
+    ui.success('Profile updated successfully!')
   } catch (e) {
     ui.error(e.response?.data?.message || 'Failed to update profile')
   } finally {

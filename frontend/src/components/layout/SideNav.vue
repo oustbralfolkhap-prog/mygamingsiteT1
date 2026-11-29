@@ -11,10 +11,10 @@
     <!-- Branding -->
     <div class="mb-xl pt-2 flex items-start">
       <router-link to="/" @click="ui.closeSidebar()" class="flex items-center gap-sm no-underline group">
-        <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-12 w-12 object-contain group-hover:scale-105 transition-transform duration-300" />
+        <img src="@/assets/logo.png" alt="Fortune Palace Logo" class="h-12 w-12 object-contain group-hover:scale-105 transition-transform duration-300" />
         <div>
-          <span class="font-display font-bold text-xl text-primary leading-none block">Uptown Slots</span>
-          <p class="text-[9px] text-on-surface-variant mt-1 uppercase tracking-widest leading-none">Elite Nightlife Gaming</p>
+          <span class="font-display font-bold text-xl text-primary leading-none block">Fortune Palace</span>
+          <p class="text-[9px] text-on-surface-variant mt-1 uppercase tracking-widest leading-none">Premium Gaming</p>
         </div>
       </router-link>
     </div>
@@ -107,7 +107,7 @@ const navItems = [
   { to: '/',          icon: 'home',              label: 'Home'      },
   { to: '/games',     icon: 'sports_esports',    label: 'Games'     },
   { to: '/dashboard', icon: 'dashboard',         label: 'Dashboard', authOnly: true },
-  { to: '/tiers',     icon: 'workspace_premium', label: 'VIP Tiers', authOnly: true },
+  { to: '/tiers',     icon: 'workspace_premium', label: 'Tiers', authOnly: true },
   { to: '/wallet',    icon: 'account_balance_wallet', label: 'Wallet', authOnly: true },
   { to: '/kyc',       icon: 'badge',             label: 'KYC Verification', authOnly: true },
   { to: '/spin',      icon: 'casino',            label: 'Spin Wheel'},

@@ -14,7 +14,7 @@
           <div>
             <h1 class="font-display font-bold text-2xl md:text-3xl text-on-surface flex items-center gap-sm">
               <span class="material-symbols-outlined text-primary text-2xl md:text-3xl" style="font-variation-settings:'FILL' 1">casino</span>
-              Daily VIP Wheel
+              Daily Spin Wheel
             </h1>
             <p class="text-on-surface-variant text-sm mt-0.5">Every 3rd deposit earns you a free spin for a shot at free play rewards.</p>
           </div>
@@ -93,7 +93,7 @@
                 {{ isSpinning ? 'SPINNING...' : (!auth.isLoggedIn ? 'SPIN NOW' : (spinData.spinsAvailable <= 0 ? '0 SPINS' : 'SPIN NOW')) }}
               </span>
             </button>
-            <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Tap to win elite rewards</p>
+            <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Tap to win rewards</p>
           </div>
         </div>
 
@@ -181,7 +181,7 @@ watch(() => auth.user?.spinsAvailable, (val) => {
 
 function handleSpinClick() {
   if (!auth.isLoggedIn) {
-    ui.warning('Please Sign In first to spin the Daily VIP Wheel!')
+    ui.warning('Please Sign In first to spin the Daily Spin Wheel!')
     router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }

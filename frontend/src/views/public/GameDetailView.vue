@@ -956,9 +956,9 @@ async function loadGame(id) {
     // The router only knows a generic title/description at navigation time
     // (game data hasn't loaded yet) -- refine both once we know the actual game.
     if (game.value?.displayName) {
-      document.title = `Play ${game.value.displayName} Online — Uptown Slots`
+      document.title = `Play ${game.value.displayName} Online — Fortune Palace`
       const desc = document.querySelector('meta[name="description"]')
-      if (desc) desc.setAttribute('content', `Play ${game.value.displayName} online at Uptown Slots. Launch instantly on web, Android, or iOS and win real daily rewards.`)
+      if (desc) desc.setAttribute('content', `Play ${game.value.displayName} online at Fortune Palace. Launch instantly on web, Android, or iOS and win real daily rewards.`)
     }
   } catch { router.push('/games') }
   finally { ui.stopLoading() }

@@ -2,7 +2,7 @@ const axios = require('axios');
 const crypto = require('crypto');
 const { decrypt } = require('./encryption');
 
-// Deliberately generic, not "Uptown Slots Deposit" -- a line item that names
+// Deliberately generic, not "Fortune Palace Deposit" -- a line item that names
 // a gambling-adjacent business on the Clover checkout page (and the
 // customer's card statement) raises issuer decline/chargeback risk versus a
 // neutral description.
@@ -49,7 +49,7 @@ async function createCheckoutSession({ amountCents, customer, redirectUrls }) {
         'X-Clover-Merchant-Id': merchantId,
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        'User-Agent': 'UptownSlots/1.0'
+        'User-Agent': 'FortunePalace/1.0'
       },
       timeout: 15000
     }

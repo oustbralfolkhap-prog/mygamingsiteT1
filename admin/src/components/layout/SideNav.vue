@@ -12,9 +12,9 @@
     <!-- Branding -->
     <div class="mb-xl pt-2 flex justify-between items-start">
       <router-link to="/" @click="ui.closeSidebar()" class="flex items-center gap-sm no-underline group">
-        <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="h-12 w-12 object-contain group-hover:scale-105 transition-transform duration-300" />
+        <img src="@/assets/logo.png" alt="Fortune Palace Logo" class="h-12 w-12 object-contain group-hover:scale-105 transition-transform duration-300" />
         <div>
-          <span class="font-display font-bold text-xl text-primary leading-none block">Uptown Slots</span>
+          <span class="font-display font-bold text-xl text-primary leading-none block">Fortune Palace</span>
           <p class="text-[9px] text-on-surface-variant mt-1 uppercase tracking-widest leading-none">Admin Command Center</p>
         </div>
       </router-link>

@@ -2,7 +2,7 @@
   <div class="glass rounded-xl p-lg flex flex-col md:flex-row md:items-center gap-lg justify-between">
     <div class="flex items-center gap-md">
       <div class="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0" :style="{ boxShadow: `0 0 16px ${color}55`, border: `1px solid ${color}` }">
-        <img :src="badgeUrl" :alt="`${currentTier.label} VIP badge`" class="w-full h-full object-cover" />
+        <img :src="badgeUrl" :alt="`${currentTier.label} tier badge`" class="w-full h-full object-cover" />
       </div>
       <div>
         <div class="flex items-center gap-sm mb-1">
@@ -12,7 +12,7 @@
             <span class="w-1.5 h-1.5 rounded-full" :style="{ backgroundColor: color }"></span> Active Tier
           </span>
         </div>
-        <h2 class="font-display font-bold text-3xl text-on-surface">{{ currentTier.label }} VIP Member</h2>
+        <h2 class="font-display font-bold text-3xl text-on-surface">{{ currentTier.label }} Member</h2>
         <p class="text-xs font-semibold" :style="{ color: color + 'cc' }">{{ currentTier.tagline }}</p>
         <p class="text-xs text-on-surface-variant mt-1">Deposits: ${{ currentTier.min.toLocaleString() }} &ndash; {{ currentTier.max === Infinity ? '&infin;' : '$' + currentTier.max.toLocaleString() }}</p>
       </div>

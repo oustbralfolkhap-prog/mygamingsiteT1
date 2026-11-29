@@ -41,7 +41,7 @@
               <p class="text-sm font-mono text-primary mt-0.5">@{{ dossier.player.username }}</p>
               <div class="flex items-center gap-3 mt-2">
                 <span class="badge-vip uppercase text-[10px]">{{ dossier.player.vipTier }}</span>
-                <span class="text-xs text-on-surface-variant font-medium">VIP Points: {{ dossier.player.vipPoints }}</span>
+                <span class="text-xs text-on-surface-variant font-medium">Points: {{ dossier.player.vipPoints }}</span>
               </div>
             </div>
           </div>
@@ -459,7 +459,7 @@
                 </select>
               </div>
               <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">VIP Tier</label>
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Tier</label>
                 <select v-model="editProfileForm.vipTier" class="input-field-dark bg-[#110e07]">
                   <option value="bronze">Bronze</option>
                   <option value="silver">Silver</option>
@@ -471,13 +471,13 @@
                 </select>
               </div>
               <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">VIP Points</label>
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Points</label>
                 <input v-model.number="editProfileForm.vipPoints" type="number" class="input-field-dark" />
               </div>
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Lifetime Deposit Total ($)</label>
                 <input v-model.number="editProfileForm.lifetimeDepositTotal" type="number" step="0.01" class="input-field-dark font-mono" />
-                <p class="text-[10px] text-on-surface-variant leading-relaxed">Drives auto tier-upgrade on future deposits -- edit this too if manually downgrading VIP Tier above, or their next deposit may silently re-upgrade them.</p>
+                <p class="text-[10px] text-on-surface-variant leading-relaxed">Drives auto tier-upgrade on future deposits -- edit this too if manually downgrading Tier above, or their next deposit may silently re-upgrade them.</p>
               </div>
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Deposit Cash Balance ($)</label>

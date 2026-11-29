@@ -28,7 +28,7 @@ if (isConfigured) {
  *   obtains the URL should not be able to view it indefinitely.
  * @returns {Promise<string>} Secure (optionally signed) URL, or the original string
  */
-async function uploadImage(fileStr, folder = 'uptown-slots', sensitive = false) {
+async function uploadImage(fileStr, folder = 'fortune-palace', sensitive = false) {
   if (!isConfigured) {
     return fileStr;
   }

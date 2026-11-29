@@ -26,11 +26,11 @@
         <div class="h-1 gold-gradient w-full opacity-70"></div>
         <!-- Branding Header -->
         <div class="p-sm flex flex-col items-center justify-center border-b border-outline-variant/30 bg-transparent">
-          <img src="@/assets/logo.png" alt="Uptown Slots Logo" class="w-12 h-12 object-contain mb-1" />
+          <img src="@/assets/logo.png" alt="Fortune Palace Logo" class="w-12 h-12 object-contain mb-1" />
           <h1 class="font-display font-extrabold text-xl tracking-tight mb-0.5">
-            <span class="text-on-surface">UPTOWN</span> <span class="text-primary">SLOTS</span>
+            <span class="text-on-surface">FORTUNE</span> <span class="text-primary">PALACE</span>
           </h1>
-          <p class="text-[10px] uppercase tracking-widest text-on-surface-variant">Elite Nightlife Gaming</p>
+          <p class="text-[10px] uppercase tracking-widest text-on-surface-variant">Premium Gaming</p>
         </div>
 
         <!-- Content -->
@@ -192,7 +192,7 @@
                 <span class="material-symbols-outlined text-primary text-3xl">lock_reset</span>
               </div>
               <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
-                <span class="material-symbols-outlined text-sm">verified_user</span> VIP Security Access
+                <span class="material-symbols-outlined text-sm">verified_user</span> Security Access
               </span>
               <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Reset Password</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">

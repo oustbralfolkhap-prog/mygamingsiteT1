@@ -70,13 +70,13 @@ async function discardGuestChatHistoryOnLogin(guestToken) {
 router.get('/test-smtp', protect, requireRole('superadmin'), async (req, res) => {
   try {
     const axios = require('axios');
-    const fromAddress = process.env.SMTP_FROM || '"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>';
+    const fromAddress = process.env.SMTP_FROM || '"Fortune Palace Lounge" <no-reply@fortunepalace.us>';
     
     console.log("ℹ️ [DIAGNOSTICS] Testing Resend HTTP API connection with API Key...");
     
     const response = await axios.post('https://api.resend.com/emails', {
       from: fromAddress,
-      to: ['superadmin@uptownslots.com'],
+      to: ['superadmin@fortunepalace.us'],
       subject: 'Diagnostics HTTP API Connection Test',
       html: '<p>Testing Resend REST API connection from live server.</p>'
     }, {
@@ -596,15 +596,15 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
         });
 
         const mailOptions = {
-          from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <${process.env.SMTP_USER}>`,
+          from: process.env.SMTP_FROM || `"Fortune Palace Lounge" <${process.env.SMTP_USER}>`,
           to: user.email,
-          subject: `👑 Reset Your Uptown Slots Password — Code: ${otp}`,
+          subject: `👑 Reset Your Fortune Palace Password — Code: ${otp}`,
           html: `
             <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 28px; border-radius: 16px; border: 1px solid #ffd700; max-width: 500px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
-              <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">UPTOWN SLOTS</h2>
-              <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Elite Nightlife Gaming</p>
+              <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">FORTUNE PALACE</h2>
+              <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Premium Gaming</p>
               <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
-                <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Forgot your password, VIP?</p>
+                <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Forgot your password?</p>
                 <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Use the secure One-Time Password (OTP) below to reset your password. If you did not request a password reset, you can safely ignore this email.</p>
                 <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
                   <span style="font-family: monospace; font-size: 36px; font-weight: bold; color: #ffd700; letter-spacing: 6px;">${otp}</span>
@@ -612,7 +612,7 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
                 <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes.</p>
               </div>
               <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
-                <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Uptown Slots VIP Lounge</p>
+                <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Fortune Palace Lounge</p>
               </div>
             </div>
           `

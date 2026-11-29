@@ -41,7 +41,7 @@ async function processTierDepositBonus({ userId, paymentAmount, method, ticketId
       type: 'free_spin_earned',
       tone: 'success',
       title: 'Free Spin Earned!',
-      message: 'Every 3rd deposit earns a free spin on the Daily VIP Wheel -- you just hit that mark!'
+      message: 'Every 3rd deposit earns a free spin on the Daily Spin Wheel -- you just hit that mark!'
     });
   }
 
@@ -54,7 +54,7 @@ async function processTierDepositBonus({ userId, paymentAmount, method, ticketId
     await notifyUser(userId, {
       type: 'vip_tier_upgraded',
       tone: 'success',
-      title: 'VIP Tier Upgraded!',
+      title: 'Tier Upgraded!',
       message: `Congratulations! Your lifetime deposits have unlocked ${newTier.label} tier.`
     });
   }

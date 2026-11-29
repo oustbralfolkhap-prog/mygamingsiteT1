@@ -19,7 +19,7 @@
 
           <!-- Subtext -->
           <p class="text-sm sm:text-base md:text-lg text-on-surface-variant">
-            Fund one master Uptown Vault to spawn instant game accounts, transfer credits in real-time, and cash out within seconds across Orion Stars, Fire Kirin, Game Vault, Juwa, and Milky Way.
+            Fund one master Fortune Vault to spawn instant game accounts, transfer credits in real-time, and cash out within seconds across Orion Stars, Fire Kirin, Game Vault, Juwa, and Milky Way.
           </p>
 
           <!-- Secondary pills -->
@@ -118,12 +118,12 @@
         </div>
       </section>
 
-      <!-- How Uptown Slots Operates -->
+      <!-- How Fortune Palace Operates -->
       <section class="mb-xl">
         <div class="flex flex-wrap items-start justify-between gap-lg mb-lg">
           <div>
             <p class="text-xs font-bold uppercase tracking-widest text-primary mb-xs">Architected For Trust</p>
-            <h3 class="font-display font-extrabold text-3xl md:text-4xl text-on-surface mb-sm">How Uptown Slots Operates</h3>
+            <h3 class="font-display font-extrabold text-3xl md:text-4xl text-on-surface mb-sm">How Fortune Palace Operates</h3>
             <p class="text-sm md:text-base text-on-surface-variant max-w-xl">
               Unlike sketchy chat-based agents, our centralized platform automatically provisions your unique platform credentials and secures your balance in an audited vault.
             </p>
@@ -137,7 +137,7 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-lg">
           <div class="card">
             <div class="w-12 h-12 rounded-xl gold-gradient text-on-primary font-display font-bold text-xl flex items-center justify-center mb-lg">1</div>
-            <h4 class="font-display font-semibold text-lg text-on-surface mb-xs">Deposit to Uptown Vault</h4>
+            <h4 class="font-display font-semibold text-lg text-on-surface mb-xs">Deposit to Fortune Vault</h4>
             <p class="text-sm text-on-surface-variant mb-lg">
               Load your master wallet using our attached payment methods. Receive an instant {{ depositBonusPercent }}% first deposit match bonus credited right away.
             </p>
@@ -161,7 +161,7 @@
             <div class="w-12 h-12 rounded-xl gold-gradient text-on-primary font-display font-bold text-xl flex items-center justify-center mb-lg">3</div>
             <h4 class="font-display font-semibold text-lg text-on-surface mb-xs">Load Credits &amp; Cash Out 24/7</h4>
             <p class="text-sm text-on-surface-variant mb-lg">
-              Move credits effortlessly from your Uptown balance into any linked game. When you're ready, pull winnings back into your attached bank instantly.
+              Move credits effortlessly from your Fortune balance into any linked game. When you're ready, pull winnings back into your attached bank instantly.
             </p>
             <p class="text-xs text-primary font-bold flex items-center gap-xs">
               <span class="material-symbols-outlined text-sm">credit_card</span>
@@ -403,7 +403,7 @@ const faqs = [
   },
   {
     q: 'What if a game disconnects or experiences a glitch?',
-    a: "Your credits stay safe in your Uptown Vault balance regardless of any single game session. If a platform glitches or disconnects mid-session, contact Support with your Game ID and we'll verify and resolve the balance directly with the provider."
+    a: "Your credits stay safe in your Fortune Vault balance regardless of any single game session. If a platform glitches or disconnects mid-session, contact Support with your Game ID and we'll verify and resolve the balance directly with the provider."
   }
 ]
 const openFaqIndex = ref(0)

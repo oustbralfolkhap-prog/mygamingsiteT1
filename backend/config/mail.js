@@ -7,7 +7,7 @@ async function sendMailUsingHttpApi(mailOptions) {
     return;
   }
 
-  const fromAddress = process.env.SMTP_FROM || '"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>';
+  const fromAddress = process.env.SMTP_FROM || '"Fortune Palace Lounge" <no-reply@fortunepalace.us>';
 
   try {
     const response = await axios.post('https://api.resend.com/emails', {
@@ -45,15 +45,15 @@ async function sendOtpEmail(email, otp) {
 
   try {
     const mailOptions = {
-      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>`,
+      from: process.env.SMTP_FROM || `"Fortune Palace Lounge" <no-reply@fortunepalace.us>`,
       to: email,
-      subject: `👑 Verify Your Uptown Slots VIP Account — Code: ${otp}`,
+      subject: `👑 Verify Your Fortune Palace Account — Code: ${otp}`,
       html: `
         <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 28px; border-radius: 16px; border: 1px solid #ffd700; max-width: 500px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
-          <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">UPTOWN SLOTS</h2>
-          <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Elite Nightlife Gaming</p>
+          <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">FORTUNE PALACE</h2>
+          <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Premium Gaming</p>
           <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
-            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Welcome to the elite inner circle, VIP.</p>
+            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Welcome to Fortune Palace.</p>
             <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Please use the secure One-Time Password (OTP) below to verify your email and activate your account:</p>
             <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
               <span style="font-family: monospace; font-size: 36px; font-weight: bold; color: #ffd700; letter-spacing: 6px;">${otp}</span>
@@ -61,7 +61,7 @@ async function sendOtpEmail(email, otp) {
             <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes. If you did not request this, you can safely ignore this email.</p>
           </div>
           <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
-            <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Uptown Slots VIP Lounge</p>
+            <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Fortune Palace Lounge</p>
           </div>
         </div>
       `
@@ -82,21 +82,21 @@ async function sendWelcomeEmail(email, name) {
 
   try {
     const mailOptions = {
-      from: process.env.SMTP_FROM || `"Uptown Slots VIP Lounge" <no-reply@uptownslots.com>`,
+      from: process.env.SMTP_FROM || `"Fortune Palace Lounge" <no-reply@fortunepalace.us>`,
       to: email,
-      subject: `👑 Welcome to Uptown Slots VIP — Your Elite Access is Ready!`,
+      subject: `👑 Welcome to Fortune Palace — Your Account is Ready!`,
       html: `
         <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 32px 20px; border-radius: 16px; border: 1px solid #ffd700; max-width: 550px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
           <!-- Header -->
           <div style="text-align: center; padding-bottom: 20px; border-bottom: 1px solid rgba(255, 215, 0, 0.2);">
-            <h1 style="color: #ffd700; font-size: 32px; font-weight: 800; margin: 0; letter-spacing: 2px;">UPTOWN SLOTS</h1>
-            <p style="text-transform: uppercase; font-size: 10px; letter-spacing: 4px; color: #a49fc6; margin: 5px 0 0 0;">Elite Nightlife Gaming</p>
+            <h1 style="color: #ffd700; font-size: 32px; font-weight: 800; margin: 0; letter-spacing: 2px;">FORTUNE PALACE</h1>
+            <p style="text-transform: uppercase; font-size: 10px; letter-spacing: 4px; color: #a49fc6; margin: 5px 0 0 0;">Premium Gaming</p>
           </div>
 
           <!-- Body Content -->
           <div style="padding: 24px 10px;">
             <h2 style="color: #ffffff; font-size: 22px; font-weight: 700; margin-top: 0;">Welcome to the Inner Circle, ${name}!</h2>
-            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Your elite player profile is officially active. Prepare to experience premium online arcade fish tables, high-limit slots, and instant payouts.</p>
+            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Your player profile is officially active. Prepare to experience premium online arcade fish tables, high-limit slots, and instant payouts.</p>
             
             <!-- Promotions Box -->
             <div style="background: linear-gradient(135deg, rgba(212,175,55,0.1) 0%, rgba(93,3,202,0.1) 100%); border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 20px; margin: 28px 0; text-align: center;">
@@ -145,19 +145,19 @@ async function sendWelcomeEmail(email, name) {
             <ul style="padding-left: 20px; font-size: 13px; color: #e2dff5; line-height: 1.8;">
               <li>⚡ <strong>Instant Wallet Transactions:</strong> Cash out your scores securely.</li>
               <li>🎮 <strong>Synced Accounts:</strong> View balances & copy play credentials instantly.</li>
-              <li>👑 <strong>VIP Support Concierge:</strong> Chat in real-time with our 24/7 support.</li>
+              <li>👑 <strong>Support Concierge:</strong> Chat in real-time with our 24/7 support.</li>
             </ul>
 
             <!-- Action Button -->
             <div style="text-align: center; margin-top: 32px;">
-              <a href="https://www.uptownslots.com/dashboard" target="_blank" style="background: linear-gradient(180deg, #d4af37 0%, #b8860b 100%); color: #3c2f00; font-size: 15px; font-weight: 800; text-decoration: none; padding: 14px 36px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3); text-transform: uppercase; letter-spacing: 1px;">Access Player Dashboard</a>
+              <a href="https://www.fortunepalace.us/dashboard" target="_blank" style="background: linear-gradient(180deg, #d4af37 0%, #b8860b 100%); color: #3c2f00; font-size: 15px; font-weight: 800; text-decoration: none; padding: 14px 36px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3); text-transform: uppercase; letter-spacing: 1px;">Access Player Dashboard</a>
             </div>
           </div>
 
           <!-- Footer -->
           <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
-            <p style="font-size: 10px; color: #a49fc6; margin: 0 0 5px 0;">👑 Play Responsibly · Uptown Slots VIP Lounge</p>
-            <p style="font-size: 9px; color: #696582; margin: 0;">You received this email because you signed up on uptownslots.com</p>
+            <p style="font-size: 10px; color: #a49fc6; margin: 0 0 5px 0;">👑 Play Responsibly · Fortune Palace Lounge</p>
+            <p style="font-size: 9px; color: #696582; margin: 0;">You received this email because you signed up on fortunepalace.us</p>
           </div>
         </div>
       `

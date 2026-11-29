@@ -311,7 +311,7 @@ app.use('/api/stats', statsRoutes);
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    message: 'Uptown Slots API is running',
+    message: 'Fortune Palace API is running',
     timestamp: new Date().toISOString()
   });
 });
@@ -337,7 +337,7 @@ app.use((err, req, res, next) => {
 // ─── Start ────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`🚀 Uptown Slots API running on http://localhost:${PORT}`);
+  console.log(`🚀 Fortune Palace API running on http://localhost:${PORT}`);
 });
 
 process.on('SIGTERM', async () => {

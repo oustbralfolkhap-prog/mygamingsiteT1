@@ -1267,10 +1267,10 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
       await notifyUser(player._id, {
         type: isUpgrade ? 'vip_tier_upgraded' : 'vip_tier_downgraded',
         tone: isUpgrade ? 'success' : 'error',
-        title: isUpgrade ? 'VIP Tier Upgraded!' : 'VIP Tier Changed',
+        title: isUpgrade ? 'Tier Upgraded!' : 'Tier Changed',
         message: isUpgrade
           ? `Congratulations! You've been upgraded to ${tierLabel} tier.`
-          : `Your VIP tier has been changed to ${tierLabel}.`
+          : `Your tier has been changed to ${tierLabel}.`
       });
     }
 
@@ -1406,7 +1406,7 @@ router.post('/players/:id/balance-adjustment', requirePermission('players'), asy
   }
 });
 
-// 3b. Manually grant a player free spins on the Daily VIP Wheel -- spins are
+// 3b. Manually grant a player free spins on the Daily Spin Wheel -- spins are
 // otherwise only earned via the signup bonus or every 3rd approved deposit
 // (see config/depositBonus.js); this is the support-driven exception to that.
 router.post('/players/:id/grant-spins', requirePermission('players'), async (req, res) => {
@@ -1438,7 +1438,7 @@ router.post('/players/:id/grant-spins', requirePermission('players'), async (req
       type: 'free_spin_earned',
       tone: 'success',
       title: 'Free Spin Granted!',
-      message: `You've been granted ${amt} free spin${amt === 1 ? '' : 's'} on the Daily VIP Wheel${reason ? ': ' + reason.trim() : ' by support'}.`
+      message: `You've been granted ${amt} free spin${amt === 1 ? '' : 's'} on the Daily Spin Wheel${reason ? ': ' + reason.trim() : ' by support'}.`
     });
 
     res.json({ success: true, data: { spinsAvailable: player.spinsAvailable } });

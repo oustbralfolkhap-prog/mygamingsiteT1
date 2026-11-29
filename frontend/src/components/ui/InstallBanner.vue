@@ -2,14 +2,14 @@
   <Transition name="slide-down">
     <div v-if="visible" class="fixed top-0 inset-x-0 z-[60] h-11 bg-primary text-on-primary shadow-gold-sm">
       <div class="h-full max-w-screen-2xl mx-auto px-sm sm:px-lg flex items-center justify-center gap-sm sm:gap-md">
-        <img src="@/assets/logo.png" alt="Uptown Slots" class="w-6 h-6 rounded-md object-cover shrink-0 hidden xs:block" />
+        <img src="@/assets/logo.png" alt="Fortune Palace" class="w-6 h-6 rounded-md object-cover shrink-0 hidden xs:block" />
 
         <p class="text-[11px] sm:text-xs font-bold truncate">
           <template v-if="isIos">
-            Install Uptown Slots: tap <span class="material-symbols-outlined align-middle text-[13px]">ios_share</span> then "Add to Home Screen"
+            Install Fortune Palace: tap <span class="material-symbols-outlined align-middle text-[13px]">ios_share</span> then "Add to Home Screen"
           </template>
           <template v-else>
-            Install the Uptown Slots app for instant one-tap access
+            Install the Fortune Palace app for instant one-tap access
           </template>
         </p>
 
