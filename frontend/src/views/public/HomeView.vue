@@ -272,7 +272,7 @@ const gamesWithCovers = [
 
 function getGameCover(gameId) {
   if (gamesWithCovers.includes(gameId)) {
-    return `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
+    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
   }
   return ''
 }

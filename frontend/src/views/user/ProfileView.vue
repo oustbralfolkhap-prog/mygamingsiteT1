@@ -287,7 +287,7 @@ const { ensureTiersLoaded, computeTierProgress, getTierColor } = useTiers()
 ensureTiersLoaded()
 
 const tierColor = computed(() => getTierColor(auth.user?.vipTier))
-const tierBadgeUrl = computed(() => `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/tier_badges/${auth.user?.vipTier || 'bronze'}.png`)
+const tierBadgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/tier_badges/${auth.user?.vipTier || 'bronze'}.png`)
 
 const vipProgress = computed(() => {
   const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeDepositTotal || 0)

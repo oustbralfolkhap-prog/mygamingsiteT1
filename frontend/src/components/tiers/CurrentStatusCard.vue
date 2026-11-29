@@ -53,5 +53,5 @@ const props = defineProps({
 
 const { getTierColor } = useTiers()
 const color = computed(() => getTierColor(props.currentTier.key))
-const badgeUrl = computed(() => `https://res.cloudinary.com/dc5lgryo3/image/upload/f_auto,q_auto/tier_badges/${props.currentTier.key}.png`)
+const badgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/tier_badges/${props.currentTier.key}.png`)
 </script>
