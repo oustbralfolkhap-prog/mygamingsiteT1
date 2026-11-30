@@ -60,6 +60,10 @@
   </head>
   <body class="bg-background text-on-surface">
     <div id="app"></div>
+    <!-- Cloudflare Turnstile -- rendered explicitly from LoginView.vue via
+         window.turnstile.render(), not the implicit cf-turnstile div, so it
+         can be reset after a failed login attempt. -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

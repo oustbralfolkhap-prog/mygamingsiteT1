@@ -9,6 +9,7 @@ const { generateUniqueReferralCode, linkReferral, encodeOAuthState, parseOAuthSt
 const { validatePassword } = require('../config/passwordPolicy');
 const { validateUsername } = require('../config/usernamePolicy');
 const { loginLimiter, passwordResetLimiter, authLimiter } = require('../middleware/authAttemptLimiter');
+const { verifyTurnstileToken } = require('../config/turnstile');
 
 const router = express.Router();
 
@@ -300,7 +301,7 @@ router.post('/resend-otp', authLimiter, async (req, res) => {
 // ─── Login with Email & Password ─────────────────────────────────────────────
 router.post('/login', loginLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, turnstileToken } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Email and password are required.' });
@@ -309,6 +310,18 @@ router.post('/login', loginLimiter, async (req, res) => {
     const user = await User.findOne({ email: email.toLowerCase() });
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    }
+
+    // Turnstile is only rendered on the admin panel's login screen (not the
+    // player-facing one, by product decision) -- so only enforce it for
+    // staff/superadmin accounts. Checked before the lockout/password logic
+    // below so a bot that never solves the widget doesn't even burn one of
+    // the account's limited failed-attempt slots.
+    if (user.role === 'staff' || user.role === 'superadmin') {
+      const captchaOk = await verifyTurnstileToken(turnstileToken, req.ip);
+      if (!captchaOk) {
+        return res.status(400).json({ success: false, message: 'Captcha verification failed. Please try again.' });
+      }
     }
 
     // Account-level lockout (see User.js registerFailedLogin/isLoginLocked) --

@@ -66,6 +66,14 @@
               </p>
             </div>
 
+            <!-- Cloudflare Turnstile -- rendered explicitly in onMounted below
+                 so it can be reset after a failed attempt (tokens are
+                 single-use and expire after a few minutes). -->
+            <div ref="turnstileEl" class="flex justify-center"></div>
+            <p v-if="formErrors.turnstile" class="text-[10px] text-error font-semibold text-center animate-fade-in">
+              ⚠️ {{ formErrors.turnstile }}
+            </p>
+
             <!-- Submit Login -->
             <button type="submit" :disabled="loading"
               class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
@@ -125,7 +133,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
@@ -147,12 +155,47 @@ const showLockedModal = ref(false)
 const formErrors = ref({
   email: '',
   password: '',
-  general: ''
+  general: '',
+  turnstile: ''
+})
+
+// Explicit render (not the implicit `cf-turnstile` div) so the widget can be
+// reset after a failed login -- tokens are single-use and expire after a
+// few minutes, so without this a second attempt would always fail captcha
+// verification even with the right password.
+const turnstileEl = ref(null)
+const turnstileToken = ref('')
+let turnstileWidgetId = null
+
+function renderTurnstile() {
+  if (!window.turnstile || !turnstileEl.value) {
+    // api.js loads async -- poll briefly until it's ready rather than
+    // assuming it's available the instant this component mounts.
+    setTimeout(renderTurnstile, 150)
+    return
+  }
+  turnstileWidgetId = window.turnstile.render(turnstileEl.value, {
+    sitekey: import.meta.env.VITE_TURNSTILE_SITE_KEY,
+    theme: 'dark',
+    callback: (token) => { turnstileToken.value = token },
+    'expired-callback': () => { turnstileToken.value = '' },
+    'error-callback': () => { turnstileToken.value = '' }
+  })
+}
+
+onMounted(() => {
+  renderTurnstile()
+})
+
+onBeforeUnmount(() => {
+  if (turnstileWidgetId !== null && window.turnstile) {
+    window.turnstile.remove(turnstileWidgetId)
+  }
 })
 
 async function handleLogin() {
-  formErrors.value = { email: '', password: '', general: '' }
-  
+  formErrors.value = { email: '', password: '', general: '', turnstile: '' }
+
   let hasErrors = false
   if (!emailInput.value.trim()) {
     formErrors.value.email = 'Email address is required.'
@@ -165,13 +208,17 @@ async function handleLogin() {
     formErrors.value.password = 'Password is required.'
     hasErrors = true
   }
+  if (!turnstileToken.value) {
+    formErrors.value.turnstile = 'Please complete the security check.'
+    hasErrors = true
+  }
 
   if (hasErrors) return
 
   loading.value = true
   try {
-    const data = await auth.loginWithEmail(emailInput.value.trim(), passwordInput.value)
-    
+    const data = await auth.loginWithEmail(emailInput.value.trim(), passwordInput.value, turnstileToken.value)
+
     // Check role to verify they are administrative staff
     if (!['staff', 'superadmin'].includes(data.user?.role)) {
       formErrors.value.general = 'Access Denied: You do not have staff permissions.'
@@ -189,6 +236,12 @@ async function handleLogin() {
     }
   } finally {
     loading.value = false
+    // Tokens are single-use regardless of outcome -- always reset so the
+    // next attempt (if any) gets a fresh one.
+    turnstileToken.value = ''
+    if (turnstileWidgetId !== null && window.turnstile) {
+      window.turnstile.reset(turnstileWidgetId)
+    }
   }
 }
 </script>

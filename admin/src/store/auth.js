@@ -49,10 +49,10 @@ export const useAuthStore = defineStore('auth', () => {
     window.location.href = `${base}?redirect=${encodeURIComponent(fullRedirect)}`
   }
 
-  async function loginWithEmail(email, password) {
+  async function loginWithEmail(email, password, turnstileToken) {
     loading.value = true
     try {
-      const { data } = await api.post('/auth/login', { email, password })
+      const { data } = await api.post('/auth/login', { email, password, turnstileToken })
       setToken(data.token)
       user.value = data.user
       return data
