@@ -606,8 +606,11 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
               <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
                 <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Forgot your password?</p>
                 <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Use the secure One-Time Password (OTP) below to reset your password. If you did not request a password reset, you can safely ignore this email.</p>
-                <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
-                  <span style="font-family: monospace; font-size: 36px; font-weight: bold; color: #ffd700; letter-spacing: 6px;">${otp}</span>
+                <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 20px 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
+                  <span style="font-family: monospace; font-size: 38px; font-weight: bold; color: #ffd700; letter-spacing: 8px; -webkit-user-select: all; user-select: all;">${otp}</span>
+                  <div style="margin-top: 16px;">
+                    <span style="display: inline-block; background: rgba(255,215,0,0.12); border: 1px solid rgba(255,215,0,0.35); border-radius: 8px; padding: 8px 18px; font-size: 11px; font-weight: 700; color: #ffd700; text-transform: uppercase; letter-spacing: 1px;">👆 Tap &amp; Hold to Copy</span>
+                  </div>
                 </div>
                 <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes.</p>
               </div>

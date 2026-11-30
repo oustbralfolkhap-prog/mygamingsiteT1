@@ -427,13 +427,17 @@
                     v-model.number="addScoreForm.amount"
                     type="number"
                     min="1"
+                    step="1"
                     :max="addScoreForm.walletType === 'deposit' ? auth.user?.depositBalance : auth.user?.freeplayBalance"
                     placeholder="Enter amount"
-                    class="input-field pl-8 text-lg font-bold"
+                    class="input-field pl-8 pr-8 text-lg font-bold"
                     :class="addScoreError ? '!border-red-500 !focus:border-red-500 !focus:ring-red-500/50' : ''"
+                    @keydown="blockDecimalKey"
+                    @input="sanitizeAddScoreAmount"
                   />
+                  <span class="absolute right-4 text-on-surface-variant font-bold text-lg">$</span>
                 </div>
-                <p v-if="addScoreError" class="text-xs text-red-500 font-bold mt-1 pl-1 leading-relaxed">{{ addScoreError }}</p>
+                <p v-if="addScoreError && addScoreForm.amount !== null" class="text-xs text-red-500 font-bold mt-1 pl-1 leading-relaxed">{{ addScoreError }}</p>
               </div>
 
               <!-- Mixing Wallet Rule Helper -->
@@ -756,7 +760,7 @@ const submittingWithdraw = ref(false)
 const submittingAddBack = ref(false)
 const passwordVisible   = ref(false)
 
-const addScoreForm = ref({ amount: 5, walletType: 'deposit' })
+const addScoreForm = ref({ amount: null, walletType: 'deposit' })
 const addBackForm = ref({ gameAccountId: '', amount: 5, walletType: 'deposit' })
 const lastWithdrawResult = ref(null)
 const confirmedWithdrawBalance = ref(0)
@@ -852,6 +856,10 @@ const addScoreError = computed(() => {
 
   if (isNaN(amount) || amount <= 0) {
     return 'Please enter a valid transfer amount.'
+  }
+
+  if (!Number.isInteger(amount)) {
+    return 'Amount must be a whole number (no cents).'
   }
 
   // 1. Minimum limit check
@@ -1047,6 +1055,25 @@ async function createAccount() {
   }
 }
 
+// Blocks '.', '-', and scientific-notation 'e'/'E' keys so a whole-dollar
+// amount can't even be typed with a decimal in the first place, rather than
+// relying solely on step="1" (which browsers don't enforce while typing).
+function blockDecimalKey(e) {
+  if (['.', '-', 'e', 'E'].includes(e.key)) {
+    e.preventDefault()
+  }
+}
+
+// Backstop for paste events (keydown blocking doesn't cover those) --
+// truncates to a whole number immediately if a decimal slips through.
+function sanitizeAddScoreAmount(e) {
+  const value = e.target.value
+  if (value.includes('.')) {
+    const truncated = Math.trunc(Number(value))
+    addScoreForm.value.amount = isNaN(truncated) ? null : truncated
+  }
+}
+
 function openAddScore() {
   if (myAccount.value.balance >= 1) {
     ui.error(`Your current score ($${myAccount.value.balance.toFixed(2)}) must be less than $1 to add score.`)
@@ -1058,7 +1085,7 @@ function openAddScore() {
   } else if (auth.user?.freeplayBalance > 1) {
     addScoreForm.value.walletType = 'freeplay'
   }
-  addScoreForm.value.amount = 5
+  addScoreForm.value.amount = null
   showAddScore.value = true
 }
 

@@ -55,8 +55,11 @@ async function sendOtpEmail(email, otp) {
           <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
             <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Welcome to Fortune Palace.</p>
             <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Please use the secure One-Time Password (OTP) below to verify your email and activate your account:</p>
-            <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
-              <span style="font-family: monospace; font-size: 36px; font-weight: bold; color: #ffd700; letter-spacing: 6px;">${otp}</span>
+            <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 20px 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
+              <span style="font-family: monospace; font-size: 38px; font-weight: bold; color: #ffd700; letter-spacing: 8px; -webkit-user-select: all; user-select: all;">${otp}</span>
+              <div style="margin-top: 16px;">
+                <span style="display: inline-block; background: rgba(255,215,0,0.12); border: 1px solid rgba(255,215,0,0.35); border-radius: 8px; padding: 8px 18px; font-size: 11px; font-weight: 700; color: #ffd700; text-transform: uppercase; letter-spacing: 1px;">👆 Tap &amp; Hold to Copy</span>
+              </div>
             </div>
             <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes. If you did not request this, you can safely ignore this email.</p>
           </div>
@@ -102,7 +105,7 @@ async function sendWelcomeEmail(email, name) {
             <div style="background: linear-gradient(135deg, rgba(212,175,55,0.1) 0%, rgba(93,3,202,0.1) 100%); border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 20px; margin: 28px 0; text-align: center;">
               <span style="font-size: 11px; font-weight: 800; color: #ffd700; letter-spacing: 2px; text-transform: uppercase; display: block; margin-bottom: 8px;">Exclusive Sign-Up Rewards</span>
               <span style="font-size: 26px; font-weight: 900; color: #ffffff; text-shadow: 0 2px 10px rgba(212,175,55,0.4); display: block; margin-bottom: 12px;">🎁 100% SIGNUP BONUS</span>
-              <span style="font-size: 18px; font-weight: 700; color: #c7aaff; display: block; margin-bottom: 8px;">🔄 1 FREE SPIN EVERY 24H</span>
+              <span style="font-size: 18px; font-weight: 700; color: #c7aaff; display: block; margin-bottom: 8px;">🔄 FREE SPINS EVERYDAY</span>
               <p style="font-size: 12px; color: #e2dff5; margin: 8px 0 0 0;">Your daily spin wheel is active! Claim your spins and bonuses right now in the lobby.</p>
             </div>
 
@@ -120,23 +123,31 @@ async function sendWelcomeEmail(email, name) {
                 </tr>
                 <tr>
                   <td style="padding: 4px 8px; font-weight: bold;">• Game Vault</td>
-                  <td style="padding: 4px 8px; font-weight: bold;">• Vegas Sweep</td>
-                </tr>
-                <tr>
-                  <td style="padding: 4px 8px; font-weight: bold;">• Panda Masters</td>
-                  <td style="padding: 4px 8px; font-weight: bold;">• Golden Treasure</td>
-                </tr>
-                <tr>
-                  <td style="padding: 4px 8px; font-weight: bold;">• Vblink</td>
                   <td style="padding: 4px 8px; font-weight: bold;">• Milky Way</td>
                 </tr>
                 <tr>
-                  <td style="padding: 4px 8px; font-weight: bold;">• Ultra Panda</td>
-                  <td style="padding: 4px 8px; font-weight: bold;">• Egame</td>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Panda Masters</td>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Game Room</td>
                 </tr>
                 <tr>
                   <td style="padding: 4px 8px; font-weight: bold;">• Cash Machine</td>
-                  <td style="padding: 4px 8px; font-weight: bold;">• Game Room</td>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Dragon Fury</td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Ultra Thunder</td>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Royal Treasure</td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Noble 777</td>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Mr All In One</td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Mafia Panda</td>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Lucky Stars</td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Yolo 777</td>
+                  <td style="padding: 4px 8px; font-weight: bold;">• Blue Dragon</td>
                 </tr>
               </table>
             </div>
