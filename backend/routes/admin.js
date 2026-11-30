@@ -688,6 +688,15 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
   try {
     const { status, internalNotes, amount } = req.body;
 
+    // findOneAndUpdate below doesn't run schema validators, so an unchecked
+    // status here could write a value outside PaymentConfirmation's enum --
+    // not a money-theft path (only 'approved' triggers crediting, checked by
+    // exact string match below), but it'd orphan the record outside the
+    // normal pending/approved/rejected/under_review flow.
+    if (!['approved', 'rejected', 'under_review'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status value.' });
+    }
+
     const updateFields = {
       status,
       internalNotes,

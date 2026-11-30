@@ -18,9 +18,9 @@
           <div class="p-sm rounded-lg" :class="kpi.iconBg">
             <span class="material-symbols-outlined" :class="kpi.iconColor">{{ kpi.icon }}</span>
           </div>
-          <span class="text-xs font-bold flex items-center gap-1" :class="kpi.trendColor">
+          <span v-if="kpi.trend" class="text-xs font-bold flex items-center gap-1" :class="kpi.trendColor">
             {{ kpi.trend }}
-            <span class="material-symbols-outlined text-sm">{{ kpi.trendIcon }}</span>
+            <span v-if="kpi.trendIcon" class="material-symbols-outlined text-sm">{{ kpi.trendIcon }}</span>
           </span>
         </div>
         <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-xs">{{ kpi.label }}</p>
@@ -78,15 +78,6 @@
                 <div class="h-full bg-primary transition-all duration-1000" :style="`width: ${Math.min(100, latency)}%`"></div>
               </div>
             </div>
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="text-on-surface">Storage Capacity</span>
-                <span class="text-on-surface-variant">64%</span>
-              </div>
-              <div class="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
-                <div class="h-full bg-secondary w-[64%]"></div>
-              </div>
-            </div>
           </div>
         </section>
       </div>
@@ -104,11 +95,11 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 const latency = ref(0)
 
 const kpis = ref([
-  { label: 'GROSS REVENUE',  value: '$0.00', icon: 'payments', iconBg: 'bg-primary/10',   iconColor: 'text-primary',   trend: '+12.5%', trendColor: 'text-primary',   trendIcon: 'trending_up' },
-  { label: 'ACTIVE PLAYERS', value: '0',     icon: 'group',    iconBg: 'bg-secondary/10', iconColor: 'text-secondary', trend: '+4.2%',  trendColor: 'text-secondary', trendIcon: 'trending_up' },
+  { label: 'GROSS REVENUE',  value: '$0.00', icon: 'payments', iconBg: 'bg-primary/10',   iconColor: 'text-primary',   trend: '', trendColor: 'text-primary',   trendIcon: '' },
+  { label: 'ACTIVE PLAYERS', value: '0',     icon: 'group',    iconBg: 'bg-secondary/10', iconColor: 'text-secondary', trend: '',  trendColor: 'text-secondary', trendIcon: '' },
   { label: 'DEPOSITS TODAY', value: '$0.00', icon: 'download', iconBg: 'bg-primary/10',   iconColor: 'text-primary',   trend: 'Today',  trendColor: 'text-primary',   trendIcon: 'trending_up' },
   { label: 'WITHDRAWALS TODAY', value: '$0.00', icon: 'upload', iconBg: 'bg-error/10',   iconColor: 'text-error',   trend: 'Today',  trendColor: 'text-error',   trendIcon: 'trending_down' },
-  { label: 'CHAT VOLUME',    value: '0/day', icon: 'forum',    iconBg: 'bg-tertiary/10',  iconColor: 'text-tertiary',  trend: 'Stable', trendColor: 'text-on-surface-variant', trendIcon: 'horizontal_rule' },
+  { label: 'CHAT VOLUME',    value: '0/day', icon: 'forum',    iconBg: 'bg-tertiary/10',  iconColor: 'text-tertiary',  trend: 'Stable', trendColor: 'text-on-surface-variant', trendIcon: '' },
 ])
 
 const logsLoading = ref(false)
