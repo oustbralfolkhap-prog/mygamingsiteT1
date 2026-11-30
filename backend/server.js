@@ -57,6 +57,30 @@ const server = http.createServer(app);
 const { initSocket } = require('./config/socket');
 initSocket(server);
 
+// ─── Cloudflare-only origin enforcement ────────────────────────────────────────
+// Railway's own `*.up.railway.app` fallback URL is still reachable directly,
+// bypassing Cloudflare (and its WAF/US-only geo-block/edge rate limiting)
+// entirely. True "Authenticated Origin Pulls" (mTLS) isn't available to us --
+// Railway manages the TLS-terminating layer, so there's no way to plug
+// origin-side client-cert validation into it. This is the practical
+// equivalent: a Cloudflare Transform Rule injects this header into every
+// request it proxies, so anything missing/mismatching it never came through
+// Cloudflare. Gated on CLOUDFLARE_ORIGIN_SECRET being set so this fails OPEN
+// (skipped, not blocking everything) until that Transform Rule + env var are
+// actually configured -- otherwise deploying this code before finishing the
+// Cloudflare side would take the whole site down. /api/health is exempt --
+// Railway's own container health check hits the service directly, never
+// through the public domain.
+if (process.env.NODE_ENV === 'production' && process.env.CLOUDFLARE_ORIGIN_SECRET) {
+  app.use((req, res, next) => {
+    if (req.path === '/api/health') return next();
+    if (req.headers['x-origin-verify'] !== process.env.CLOUDFLARE_ORIGIN_SECRET) {
+      return res.status(403).json({ success: false, message: 'Direct access to this API is not permitted.' });
+    }
+    next();
+  });
+}
+
 // ─── Rate Limiters ────────────────────────────────────────────────────────────
 // authLimiter now lives in middleware/authAttemptLimiter.js and is applied
 // per-route (register/verify-otp/resend-otp) inside routes/auth.js, not to

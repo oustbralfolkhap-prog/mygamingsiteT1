@@ -430,12 +430,11 @@
                     step="1"
                     :max="addScoreForm.walletType === 'deposit' ? auth.user?.depositBalance : auth.user?.freeplayBalance"
                     placeholder="Enter amount"
-                    class="input-field pl-8 pr-8 text-lg font-bold"
+                    class="input-field pl-8 text-lg font-bold"
                     :class="addScoreError ? '!border-red-500 !focus:border-red-500 !focus:ring-red-500/50' : ''"
                     @keydown="blockDecimalKey"
                     @input="sanitizeAddScoreAmount"
                   />
-                  <span class="absolute right-4 text-on-surface-variant font-bold text-lg">$</span>
                 </div>
                 <p v-if="addScoreError && addScoreForm.amount !== null" class="text-xs text-red-500 font-bold mt-1 pl-1 leading-relaxed">{{ addScoreError }}</p>
               </div>

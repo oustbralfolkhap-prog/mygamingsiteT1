@@ -57,11 +57,18 @@ async function createCheckoutSession({ amountCents, customer, redirectUrls }) {
   return data;
 }
 
+// A valid signature alone doesn't stop a captured request+signature pair
+// from being replayed later -- the hash itself never expires. Rejecting
+// anything whose `t` is more than this many seconds old/in the future closes
+// that gap (same tolerance Stripe defaults to for the same reason).
+const WEBHOOK_TOLERANCE_SECONDS = 5 * 60;
+
 // Verifies Clover's `Clover-Signature: t=<unix_ts>,v1=<hex_hmac>` webhook
 // header: HMAC-SHA256(secret, `${t}.${rawBody}`), timing-safe compared
-// against v1. Never throws -- any malformed/missing input just fails closed
-// (returns false) so a bad signature is always treated as "reject", never
-// as a crash that could be misread as "skip verification".
+// against v1, plus a freshness check on `t` to reject replays of an old
+// captured request. Never throws -- any malformed/missing input just fails
+// closed (returns false) so a bad signature is always treated as "reject",
+// never as a crash that could be misread as "skip verification".
 function verifyWebhookSignature(rawBody, signatureHeader, secret) {
   try {
     if (!signatureHeader || !secret) return false;
@@ -73,6 +80,11 @@ function verifyWebhookSignature(rawBody, signatureHeader, secret) {
     );
     const { t, v1 } = parts;
     if (!t || !v1) return false;
+
+    const timestamp = Number(t);
+    if (!Number.isFinite(timestamp)) return false;
+    const ageSeconds = Math.abs(Math.floor(Date.now() / 1000) - timestamp);
+    if (ageSeconds > WEBHOOK_TOLERANCE_SECONDS) return false;
 
     const bodyStr = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody || '');
     const expectedHex = crypto.createHmac('sha256', secret).update(`${t}.${bodyStr}`).digest('hex');
