@@ -342,9 +342,19 @@ router.post('/login', loginLimiter, async (req, res) => {
     }
 
     // Correct password proves this wasn't a guess -- clear any accumulated
-    // failed attempts now, even if the email-verification check below still
-    // blocks the login itself.
+    // failed attempts now, even if the email-verification/status checks below
+    // still block the login itself.
     await user.resetFailedLogins();
+
+    // Block a banned/suspended account from ever getting a fresh token in
+    // the first place, not just from using an already-issued one (see
+    // middleware/auth.js's protect for that side of the same check).
+    if (user.status === 'banned') {
+      return res.status(403).json({ success: false, message: 'This account has been banned.' });
+    }
+    if (user.status === 'suspended') {
+      return res.status(403).json({ success: false, message: 'This account has been suspended. Contact support for assistance.' });
+    }
 
     // Enforce Rule: If email is not verified yet, block login and redirect to verify OTP!
     if (!user.isEmailVerified) {
@@ -427,6 +437,17 @@ router.get('/google/callback',
   },
   async (req, res) => {
     try {
+      const envOrigins = process.env.FRONTEND_URL
+        ? process.env.FRONTEND_URL.split(',').map(o => o.trim())
+        : [];
+      const defaultFrontendUrl = envOrigins[0] || 'http://localhost:5173';
+
+      // Same enforcement as the email/password login path -- a banned/
+      // suspended account must not get a fresh token via Google either.
+      if (req.user.status === 'banned' || req.user.status === 'suspended') {
+        return res.redirect(`${defaultFrontendUrl}/login?error=account_${req.user.status}`);
+      }
+
       const token = generateToken(req.user._id, req.user.tokenVersion);
 
       await AuditLog.create({
@@ -443,12 +464,6 @@ router.get('/google/callback',
       // Redirect to frontend or admin with token
       const { redirect: state } = parseOAuthState(req.query.state);
       let redirectUrl;
-
-      const envOrigins = process.env.FRONTEND_URL
-        ? process.env.FRONTEND_URL.split(',').map(o => o.trim())
-        : [];
-      
-      const defaultFrontendUrl = envOrigins[0] || 'http://localhost:5173';
 
       // Security check: Only allow redirects to local development origins or process.env.FRONTEND_URL origins
       const allowedOrigins = [

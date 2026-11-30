@@ -353,6 +353,16 @@ const auth          = useAuthStore()
 const ui            = useUiStore()
 const adminUrl      = import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'
 
+// Surfaces the reason when Google OAuth's callback redirects back here after
+// rejecting a banned/suspended account (see routes/auth.js's /google/callback)
+// -- otherwise that redirect lands silently with no visible explanation.
+if (route.query.error === 'account_banned' || route.query.error === 'account_suspended') {
+  ui.error(route.query.error === 'account_banned'
+    ? 'This account has been banned.'
+    : 'This account has been suspended. Contact support for assistance.')
+  router.replace({ query: { ...route.query, error: undefined } })
+}
+
 const loading       = ref(false)
 const termsAccepted = ref(true)
 const showPassword  = ref(false)

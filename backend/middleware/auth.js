@@ -23,6 +23,17 @@ const protect = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'User not found' });
     }
 
+    // A still-valid JWT issued before an admin banned/suspended this account
+    // must stop working immediately, not just on its next natural
+    // login/expiry -- otherwise the ban/suspend admin action does nothing
+    // for up to the token's full life.
+    if (req.user.status === 'banned') {
+      return res.status(403).json({ success: false, message: 'This account has been banned.' });
+    }
+    if (req.user.status === 'suspended') {
+      return res.status(403).json({ success: false, message: 'This account has been suspended. Contact support for assistance.' });
+    }
+
     // Reject tokens issued before the account's last logout/password change —
     // otherwise a stolen token keeps working for its full 7-day life
     // regardless of what the real user does to try to secure their account.
