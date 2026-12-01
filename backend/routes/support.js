@@ -6,7 +6,6 @@ const User = require('../models/User');
 const { ChatThread, ChatMessage, Counter, SavedReply } = require('../models/index');
 const { uploadImage } = require('../config/cloudinary');
 const { getIO } = require('../config/socket');
-const { notifyUser } = require('../config/notifications');
 const router = express.Router();
 
 const WELCOME_MESSAGE = "👋 Welcome to Fortune Palace! Our support team is online and available right now — ask us anything, we're happy to help.";
@@ -264,19 +263,12 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
       console.error('[SOCKET EMIT ERROR]', socketErr.message);
     }
 
-    // Also logged into the unified notification bell for discoverability --
-    // deliberately NOT surfaced as a banner/sound there too (see
-    // store/notifications.js on the frontend): the chat widget already shows
-    // this live in the open conversation and has its own badge/chime, so a
-    // second popup for the same message would just be noise.
-    if (isStaffSender) {
-      await notifyUser(thread.userId, {
-        type: 'chat_reply',
-        tone: 'info',
-        title: 'New Support Message',
-        message: message && message.trim() ? message.trim().slice(0, 140) : 'Support sent you an image.'
-      });
-    }
+    // Deliberately NOT logged into the unified notification bell -- a long
+    // chat session would otherwise fill it with one entry per message,
+    // burying the account-level notifications (deposits, withdrawals, KYC)
+    // that actually need attention. The chat widget/page already shows new
+    // messages live with their own badge/chime, which covers discoverability
+    // without needing a second copy in the bell.
 
     res.status(201).json({ success: true, data: populated });
   } catch (error) {

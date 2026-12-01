@@ -1,8 +1,20 @@
 <template>
-  <AppLayout>
-    <div class="flex h-[calc(100dvh-140px-var(--install-banner-h))] overflow-hidden rounded-2xl glass border border-outline-variant">
-      <!-- Chat Panel -->
-      <div class="flex-grow flex flex-col bg-background/20 min-w-0">
+  <!-- Dedicated full-height chat page -- no AppLayout/AppFooter here on
+       purpose: a footer below the chat box (and the extra padding
+       AppLayout's wrapper adds) competed with this page actually filling
+       the screen like a real chat app. pb-[...] on <main> clears the fixed
+       MobileBottomNav (which still renders here -- this is additive on top
+       of the app shell, not a full takeover of it) using its exact height
+       (h-16) plus the safe-area inset it itself pads with. -->
+  <div class="h-[100dvh] bg-background overflow-hidden">
+    <TopNav />
+    <SideNav />
+    <MobileBottomNav />
+    <main class="md:ml-64 h-full flex flex-col pt-[calc(5rem+var(--install-banner-h))] pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+      <div class="flex-grow min-h-0 px-margin-mobile md:px-margin-desktop py-sm md:py-lg">
+        <div class="flex h-full overflow-hidden rounded-2xl glass border border-outline-variant">
+          <!-- Chat Panel -->
+          <div class="flex-grow flex flex-col bg-background/20 min-w-0">
 
         <!-- Message list -->
         <div ref="chatEl" class="flex-grow overflow-y-auto p-lg space-y-md bg-background/20" style="scrollbar-width: thin;">
@@ -98,10 +110,12 @@
         </div>
       </div>
     </div>
+      </div>
+    </main>
 
     <!-- Lightbox Modal -->
     <Transition name="fade">
-      <div v-if="lightboxImage" 
+      <div v-if="lightboxImage"
         class="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-lg"
         @click="lightboxImage = null">
         <button class="absolute top-6 right-6 text-white/80 hover:text-white transition-colors cursor-pointer bg-white/10 hover:bg-white/20 p-2 rounded-full flex items-center justify-center">
@@ -110,12 +124,14 @@
         <img :src="lightboxImage" class="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl border border-white/10 animate-scale-in" />
       </div>
     </Transition>
-  </AppLayout>
+  </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
-import AppLayout from '@/components/layout/AppLayout.vue'
+import TopNav from '@/components/layout/TopNav.vue'
+import SideNav from '@/components/layout/SideNav.vue'
+import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api, { getGuestToken, ensureGuestSession } from '@/composables/useApi'
