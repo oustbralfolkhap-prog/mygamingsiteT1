@@ -1,8 +1,13 @@
 <template>
-  <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end max-w-[calc(100vw-2rem)] sm:max-w-none">
+  <!-- Lifted clear of the mobile bottom nav when logged in (it only renders
+       on mobile for a logged-in player -- see MobileBottomNav), since that
+       bar is also fixed to the bottom of the screen and would otherwise
+       overlap this panel/button. -->
+  <div class="fixed right-6 z-50 flex flex-col items-end max-w-[calc(100vw-2rem)] sm:max-w-none"
+    :class="auth.isLoggedIn ? 'bottom-[5.5rem] md:bottom-6' : 'bottom-6'">
     <!-- Mini Chat Panel -->
     <Transition name="slide-up">
-      <div v-if="open"
+      <div v-if="ui.isChatOpen"
         class="w-[calc(100vw-2rem)] sm:w-96 h-[480px] sm:h-[500px] max-h-[80vh] mb-md glass-purple rounded-2xl overflow-hidden shadow-2xl border border-primary/20 flex flex-col">
         <!-- Header -->
         <div class="p-md bg-surface-container border-b border-outline-variant flex items-center justify-between">
@@ -19,7 +24,7 @@
             </div>
           </div>
           <!-- Close inside header -->
-          <button @click="open = false" class="text-on-surface-variant hover:text-error transition-colors cursor-pointer">
+          <button @click="ui.isChatOpen = false" class="text-on-surface-variant hover:text-error transition-colors cursor-pointer">
             <span class="material-symbols-outlined text-lg">close</span>
           </button>
         </div>
@@ -117,16 +122,20 @@
       </div>
     </Transition>
 
-    <!-- Chat Button -->
-    <button @click="toggleChat"
+    <!-- Chat Button: hidden on mobile once logged in -- the bottom nav's
+         Chat icon is the trigger there instead; still used on desktop
+         regardless of login state (no bottom nav there), and on mobile for
+         a logged-out guest (no bottom nav for them either). -->
+    <button @click="ui.toggleChat()"
+      :class="auth.isLoggedIn ? 'hidden md:flex' : 'flex'"
       class="w-14 h-14 bg-secondary-container text-on-secondary-container rounded-full shadow-purple
-             flex items-center justify-center transition-all hover:scale-110 active:scale-95 cursor-pointer relative"
+             items-center justify-center transition-all hover:scale-110 active:scale-95 cursor-pointer relative"
       style="box-shadow: 0 0 15px rgba(93,3,202,0.4)">
       <!-- Unread Indicator (pulsing dot) -->
-      <span v-if="hasUnread" class="absolute top-0 right-0 w-3.5 h-3.5 bg-primary rounded-full border border-background shadow animate-pulse"></span>
-      
+      <span v-if="ui.hasUnreadChat" class="absolute top-0 right-0 w-3.5 h-3.5 bg-primary rounded-full border border-background shadow animate-pulse"></span>
+
       <span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">
-        {{ open ? 'close' : 'chat' }}
+        {{ ui.isChatOpen ? 'close' : 'chat' }}
       </span>
     </button>
 
@@ -153,14 +162,12 @@ import api, { getGuestToken, ensureGuestSession } from '@/composables/useApi'
 
 const auth             = useAuthStore()
 const ui               = useUiStore()
-const open             = ref(false)
 const loading          = ref(false)
 const sending          = ref(false)
 const reply            = ref('')
 const activeThread     = ref(null)
 const selectedMessages = ref([])
 const chatEl           = ref(null)
-const hasUnread        = ref(false)
 
 const fileInput         = ref(null)
 const attachmentPreview = ref(null)
@@ -231,7 +238,7 @@ onMounted(async () => {
     disconnectSocket()
     activeThread.value = null
     selectedMessages.value = []
-    hasUnread.value = false
+    ui.hasUnreadChat = false
     // Logging in consumes/merges the guest token server-side (see
     // routes/auth.js) and the login views already clear it locally; logging
     // out just needs a fresh guest session so chat keeps working.
@@ -246,9 +253,9 @@ onUnmounted(() => {
 })
 
 // Watch the open state.
-watch(open, async (newVal) => {
+watch(() => ui.isChatOpen, async (newVal) => {
   if (newVal) {
-    hasUnread.value = false
+    ui.hasUnreadChat = false
     if (!activeThread.value) {
       loading.value = true
       try {
@@ -312,8 +319,8 @@ function connectSocket() {
       selectedMessages.value.push(msg);
       if (!isMessageFromMe(msg) && msg.senderRole !== 'system') {
         playChime();
-        if (!open.value) {
-          hasUnread.value = true;
+        if (!ui.isChatOpen) {
+          ui.hasUnreadChat = true;
         }
       }
       nextTick(() => {
@@ -345,10 +352,6 @@ function connectSocket() {
   });
 }
 
-async function toggleChat() {
-  open.value = !open.value
-}
-
 async function fetchActiveThread() {
   try {
     const { data } = await api.get('/support/active')
@@ -357,8 +360,8 @@ async function fetchActiveThread() {
     // (not delivered over the socket like a live reply, so it never hits the
     // new_message handler below) -- flag it unread so a first-time visitor
     // actually notices there's a message waiting, same as any other reply.
-    if (data.data.isNew && !open.value) {
-      hasUnread.value = true
+    if (data.data.isNew && !ui.isChatOpen) {
+      ui.hasUnreadChat = true
     }
   } catch (e) {
     console.error("Failed to load active support thread in widget", e)

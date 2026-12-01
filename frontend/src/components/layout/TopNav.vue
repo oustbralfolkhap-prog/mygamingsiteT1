@@ -27,7 +27,7 @@
                These chips are still clickable through to /wallet either way. -->
           <div class="flex items-center gap-1.5 sm:gap-md">
             <!-- Deposit Cash Wallet -->
-            <router-link to="/wallet" class="flex items-center gap-1 bg-[#1f1b13] px-2 py-1.5 sm:px-md sm:py-2 rounded-xl border border-primary/25 shadow-gold-sm hover:scale-102 transition-transform duration-300 no-underline">
+            <router-link to="/wallet?deposit=1" class="flex items-center gap-1 bg-[#1f1b13] px-2 py-1.5 sm:px-md sm:py-2 rounded-xl border border-primary/25 shadow-gold-sm hover:scale-102 transition-transform duration-300 no-underline">
               <span class="material-symbols-outlined text-primary text-xs sm:text-base" style="font-variation-settings:'FILL' 1">payments</span>
               <div class="flex flex-col leading-none">
                 <span class="text-[8px] sm:text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Deposit</span>

@@ -53,8 +53,8 @@
             </router-link>
           </div>
 
-          <!-- Bottom stats -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-sm pt-md border-t border-outline-variant/20">
+          <!-- Bottom stats -- hidden on mobile per request, shown from sm+ -->
+          <div class="hidden sm:grid sm:grid-cols-3 gap-sm pt-md border-t border-outline-variant/20">
             <div class="flex items-center gap-sm">
               <span class="material-symbols-outlined text-primary">bolt</span>
               <div>

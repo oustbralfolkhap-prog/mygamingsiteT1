@@ -39,7 +39,7 @@
 
     <!-- Deposit & Logout CTA Footer -->
     <div class="mt-auto flex flex-col gap-sm">
-      <router-link v-if="auth.isLoggedIn" to="/wallet"
+      <router-link v-if="auth.isLoggedIn" to="/wallet?deposit=1"
         @click="ui.closeSidebar()"
         class="gold-gradient text-on-primary font-bold py-md rounded-xl text-center uppercase tracking-wider text-sm shadow-gold active:scale-95 transition-transform block">
         DEPOSIT NOW

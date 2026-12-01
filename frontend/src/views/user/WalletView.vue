@@ -36,7 +36,7 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-xl">
       <!-- Deposit / Withdrawal Methods Panel -->
-      <div class="lg:col-span-7 glass rounded-2xl p-sm sm:p-lg flex flex-col h-full">
+      <div ref="depositPanelEl" class="lg:col-span-7 glass rounded-2xl p-sm sm:p-lg flex flex-col h-full">
         <!-- Tabs Header -->
         <div class="flex gap-sm sm:gap-lg border-b border-outline-variant/30 pb-md mb-lg">
           <button @click="activeTab = 'deposit'"
@@ -584,7 +584,8 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
@@ -602,8 +603,10 @@ import { useTiers } from '@/composables/useTiers'
 const auth               = useAuthStore()
 const ui                 = useUiStore()
 const notifications      = useNotificationsStore()
+const route              = useRoute()
 
 const activeTab          = ref('deposit') // 'deposit' or 'withdraw'
+const depositPanelEl     = ref(null) // scroll target for ?deposit=1 (see onMounted)
 const depositAmount      = ref('')
 const senderTag          = ref('')
 const payments           = ref([])
@@ -973,6 +976,19 @@ onMounted(async () => {
   await fetchMyPayments(false)
   startWalletPolling()
   document.addEventListener('visibilitychange', handleWalletVisibility)
+
+  // Every "Deposit" button/link across the app (top bar, sidebar, mobile
+  // bottom nav, dashboard) points here with ?deposit=1 so arriving from any
+  // of them scrolls straight to the deposit methods list, instead of
+  // landing on the balance cards up top. activeTab already defaults to
+  // 'deposit' and expandedDepositMethod already defaults to null, so the
+  // methods list (not a specific method's expanded form) is what's visible
+  // here to scroll to. Router's own scrollBehavior resets to top first;
+  // this runs after mount, so it has the final say.
+  if (route.query.deposit) {
+    await nextTick()
+    depositPanelEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 })
 
 onUnmounted(() => {

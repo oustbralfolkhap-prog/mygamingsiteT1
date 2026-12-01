@@ -47,6 +47,17 @@ export const useUiStore = defineStore('ui', () => {
     isSidebarOpen.value = false
   }
 
+  // Chat panel open state lives here (not as a local ref inside ChatWidget)
+  // so the mobile bottom nav's Chat icon -- a separate component -- can open
+  // the same panel ChatWidget renders, without ChatWidget itself needing to
+  // know the trigger came from somewhere else.
+  const isChatOpen = ref(false)
+  const hasUnreadChat = ref(false)
+
+  function toggleChat() {
+    isChatOpen.value = !isChatOpen.value
+  }
+
   function info(msg, duration = 4000)    { return showSnackbar(msg, 'info', duration) }
 
   return {
@@ -64,5 +75,8 @@ export const useUiStore = defineStore('ui', () => {
     info,
     toggleSidebar,
     closeSidebar,
+    isChatOpen,
+    hasUnreadChat,
+    toggleChat,
   }
 })

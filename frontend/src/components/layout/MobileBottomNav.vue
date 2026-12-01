@@ -1,6 +1,6 @@
 <template>
   <!-- Persistent mobile quick-access bar -- a supplement to the full nav
-       drawer (SideNav), not a replacement for it; only the 5 most-used
+       drawer (SideNav), not a replacement for it; only the most-used
        destinations live here. Deposit needs an account, so the whole bar
        (including its center action) only shows once logged in, matching
        TopNav's own balance/deposit cluster which is gated the same way. -->
@@ -14,30 +14,39 @@
         <span class="text-[9px] font-bold uppercase tracking-wide">Home</span>
       </router-link>
 
-      <router-link to="/wallet" class="flex flex-col items-center justify-center gap-0.5 h-full no-underline"
-        :class="isActive('/wallet') ? 'text-primary' : 'text-on-surface-variant'">
-        <span class="material-symbols-outlined text-xl">account_balance_wallet</span>
-        <span class="text-[9px] font-bold uppercase tracking-wide">Wallet</span>
-      </router-link>
-
-      <div class="flex items-center justify-center h-full">
-        <router-link to="/wallet"
-          class="flex items-center justify-center w-14 h-14 -mt-8 rounded-full gold-gradient text-on-primary shadow-gold border-4 border-surface-container active:scale-95 transition-transform no-underline">
-          <span class="material-symbols-outlined text-3xl">add</span>
-        </router-link>
-      </div>
-
       <router-link to="/dashboard" class="flex flex-col items-center justify-center gap-0.5 h-full no-underline"
         :class="isActive('/dashboard') ? 'text-primary' : 'text-on-surface-variant'">
         <span class="material-symbols-outlined text-xl">dashboard</span>
         <span class="text-[9px] font-bold uppercase tracking-wide">Dashboard</span>
       </router-link>
 
+      <!-- Deposit also goes to /wallet, so there's no separate Wallet icon --
+           ?deposit=1 tells WalletView to auto-scroll to the deposit methods
+           list once it lands, same as every other Deposit button/link. -->
+      <div class="flex flex-col items-center justify-center h-full gap-0.5">
+        <router-link to="/wallet?deposit=1"
+          class="flex items-center justify-center w-14 h-14 -mt-8 rounded-full gold-gradient text-on-primary shadow-gold border-4 border-surface-container active:scale-95 transition-transform no-underline">
+          <span class="material-symbols-outlined text-3xl">add</span>
+        </router-link>
+        <span class="text-[9px] font-bold uppercase tracking-wide text-primary">Deposit</span>
+      </div>
+
       <router-link to="/games" class="flex flex-col items-center justify-center gap-0.5 h-full no-underline"
         :class="isActive('/games') ? 'text-primary' : 'text-on-surface-variant'">
         <span class="material-symbols-outlined text-xl">sports_esports</span>
         <span class="text-[9px] font-bold uppercase tracking-wide">Games</span>
       </router-link>
+
+      <!-- Opens the same chat panel ChatWidget renders (shared via the ui
+           store) -- ChatWidget's own floating trigger button hides itself on
+           mobile once logged in, specifically so this is the only trigger. -->
+      <button type="button" @click="ui.toggleChat()"
+        class="flex flex-col items-center justify-center gap-0.5 h-full relative cursor-pointer bg-transparent border-none"
+        :class="ui.isChatOpen ? 'text-primary' : 'text-on-surface-variant'">
+        <span v-if="ui.hasUnreadChat" class="absolute top-2 right-[calc(50%-14px)] w-2 h-2 bg-primary rounded-full border border-surface-container animate-pulse"></span>
+        <span class="material-symbols-outlined text-xl">chat</span>
+        <span class="text-[9px] font-bold uppercase tracking-wide">Chat</span>
+      </button>
     </div>
   </nav>
 </template>
@@ -45,9 +54,11 @@
 <script setup>
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
+import { useUiStore } from '@/store/ui'
 
 const route = useRoute()
 const auth = useAuthStore()
+const ui = useUiStore()
 
 function isActive(path) {
   if (path === '/') return route.path === '/'

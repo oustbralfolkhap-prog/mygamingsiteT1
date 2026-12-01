@@ -25,7 +25,7 @@
               </div>
             </div>
             <div class="flex flex-wrap gap-md mt-lg relative">
-              <router-link to="/wallet" class="btn-primary text-sm">DEPOSIT</router-link>
+              <router-link to="/wallet?deposit=1" class="btn-primary text-sm">DEPOSIT</router-link>
               <router-link to="/wallet" class="btn-ghost text-sm">WITHDRAW</router-link>
             </div>
           </div>
