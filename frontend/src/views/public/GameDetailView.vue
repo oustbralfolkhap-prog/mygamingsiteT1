@@ -153,14 +153,6 @@
                       </div>
                     </div>
 
-                    <!-- External Native Player ID -->
-                    <div v-if="myAccount.externalId" class="flex flex-col sm:flex-row sm:items-center justify-between py-2 gap-1 sm:gap-0">
-                      <div class="flex items-center gap-xs">
-                        <span class="material-symbols-outlined text-xs text-on-surface-variant">tag</span>
-                        <span class="text-xs text-on-surface-variant font-medium">Player ID:</span>
-                      </div>
-                      <span class="font-mono text-xs font-semibold text-[#8b9bb4] select-all">{{ myAccount.externalId }}</span>
-                    </div>
                   </div>
 
                   <!-- Reset password button inside credentials card -->

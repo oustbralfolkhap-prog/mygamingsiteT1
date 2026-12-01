@@ -57,7 +57,12 @@
             </thead>
             <tbody class="divide-y divide-outline-variant/20">
               <tr v-for="p in players" :key="p._id" class="hover:bg-surface-container-high/50 transition-colors">
-                <td class="p-4 font-bold text-on-surface">{{ p.name }}</td>
+                <td class="p-4 font-bold text-on-surface">
+                  <span class="inline-flex items-center gap-xs">
+                    {{ p.name }}
+                    <span v-if="!p.isEmailVerified" class="material-symbols-outlined text-error text-sm" title="Email not verified">warning</span>
+                  </span>
+                </td>
                 <td class="p-4 font-mono text-xs text-primary">@{{ p.username }}</td>
                 <td class="p-4">
                   <span class="badge-vip uppercase text-[10px]">{{ p.vipTier }}</span>

@@ -1153,7 +1153,7 @@ router.get('/players', requirePermission('players'), async (req, res) => {
 
     // Explicit allowlist — the players table only renders these fields
     const players = await User.find(query)
-      .select('name username vipTier depositBalance freeplayBalance status createdAt')
+      .select('name username vipTier depositBalance freeplayBalance status createdAt isEmailVerified')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
