@@ -92,7 +92,7 @@
                 We sent a 6-digit verification code to
                 <br />
                 <span class="inline-flex items-center gap-xs mt-1 bg-[#1b152a] border border-outline-variant/30 rounded-full px-md py-1">
-                  <strong class="text-primary font-mono">{{ emailInput }}</strong>
+                  <strong class="text-primary font-body font-semibold">{{ emailInput }}</strong>
                 </span>
               </p>
 

@@ -431,17 +431,6 @@
                 <p v-if="addScoreError && addScoreForm.amount !== null" class="text-xs text-red-500 font-bold mt-1 pl-1 leading-relaxed">{{ addScoreError }}</p>
               </div>
 
-              <!-- Mixing Wallet Rule Helper -->
-              <div class="p-md bg-[#251b14] border border-[#443021]/30 rounded-xl space-y-sm text-left">
-                <p class="text-xs text-[#ffba75] font-bold flex items-center gap-1">
-                  <span class="material-symbols-outlined text-sm">gavel</span>
-                  WALLET LOCKING RULE
-                </p>
-                <p class="text-[11px] text-on-surface-variant leading-relaxed">
-                  You can only load from one wallet source at a time. The selected wallet will dictate the redemption rules for this session. You must play down the score below $1 to load again or switch wallets.
-                </p>
-              </div>
-
               <!-- Submit button -->
               <button
                 @click="handleAddScore"
@@ -789,6 +778,12 @@ const redemptionRules = computed(() => [
     emoji: '🚪',
     label: 'Exit Game Rule',
     detail: `Always exit the game before attempting to withdraw.`
+  },
+  {
+    key: 'wallet-lock',
+    emoji: '🔒',
+    label: 'Wallet Lock Rule',
+    detail: `You can only load from one wallet source at a time. The selected wallet will dictate the redemption rules for this session. You must play down the score below $1 to load again or switch wallets.`
   }
 ])
 

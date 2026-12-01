@@ -99,8 +99,18 @@ const showLogoutConfirm = ref(false)
 async function handleLogout() {
   showLogoutConfirm.value = false
   ui.closeSidebar()
-  await auth.logout()
-  router.push('/login')
+  // Covers the whole gap between clicking logout and the login page actually
+  // being ready -- without this, a slow logout API call clears the user's
+  // session (hiding the auth-only nav items) well before router.push
+  // resolves (which also waits on the lazy-loaded LoginView chunk), leaving
+  // a visibly broken-looking page in between on a slow connection.
+  ui.startLoading('Logging out...')
+  try {
+    await auth.logout()
+    await router.push('/login')
+  } finally {
+    ui.stopLoading()
+  }
 }
 
 const navItems = [

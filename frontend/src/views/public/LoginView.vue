@@ -92,8 +92,7 @@
                 We sent a 6-digit verification code to
                 <br />
                 <span class="inline-flex items-center gap-xs mt-1 bg-[#1b152a] border border-outline-variant/30 rounded-full px-md py-1">
-                  <strong class="text-primary font-mono">{{ emailInput }}</strong>
-                  <button @click="viewMode = 'login'" type="button" class="text-[10px] text-secondary font-bold hover:underline cursor-pointer bg-transparent border-none p-0">Edit</button>
+                  <strong class="text-primary font-body font-semibold">{{ emailInput }}</strong>
                 </span>
               </p>
 
@@ -240,7 +239,7 @@
               <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Set New Password</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
                 We sent a 6-digit reset code to:<br />
-                <strong class="text-primary font-mono">{{ emailInput }}</strong>
+                <strong class="text-primary font-body font-semibold">{{ emailInput }}</strong>
               </p>
 
               <!-- OTP 6-Digit input -->

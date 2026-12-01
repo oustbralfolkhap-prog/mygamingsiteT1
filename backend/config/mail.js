@@ -49,23 +49,28 @@ async function sendOtpEmail(email, otp) {
       to: email,
       subject: `👑 Verify Your Fortune Palace Account — Code: ${otp}`,
       html: `
-        <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 28px; border-radius: 16px; border: 1px solid #ffd700; max-width: 500px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
-          <h2 style="color: #ffd700; text-align: center; font-size: 28px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px;">FORTUNE PALACE</h2>
-          <p style="text-align: center; text-transform: uppercase; font-size: 10px; letter-spacing: 3px; color: #a49fc6; margin-top: 0;">Premium Gaming</p>
-          <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 20px; padding-top: 20px;">
-            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Welcome to Fortune Palace.</p>
-            <p style="font-size: 14px; line-height: 1.6; color: #e2dff5;">Please use the secure One-Time Password (OTP) below to verify your email and activate your account:</p>
-            <div style="background-color: #1b152a; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 12px; padding: 20px 18px; margin: 28px 0; text-align: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
-              <span style="font-family: monospace; font-size: 38px; font-weight: bold; color: #ffd700; letter-spacing: 8px; -webkit-user-select: all; user-select: all;">${otp}</span>
-              <div style="margin-top: 16px;">
-                <span style="display: inline-block; background: rgba(255,215,0,0.12); border: 1px solid rgba(255,215,0,0.35); border-radius: 8px; padding: 8px 18px; font-size: 11px; font-weight: 700; color: #ffd700; text-transform: uppercase; letter-spacing: 1px;">👆 Tap &amp; Hold to Copy</span>
-              </div>
-            </div>
-            <p style="font-size: 11px; color: #a49fc6; line-height: 1.5; text-align: center;">This code is valid for 15 minutes. If you did not request this, you can safely ignore this email.</p>
+        <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
+          <div style="font-size: 28px; line-height: 1; margin-bottom: 20px;">👑</div>
+
+          <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 16px 0;">Verify your email</h1>
+
+          <p style="font-size: 14px; line-height: 1.6; color: #c9c5db; margin: 0 0 24px 0;">
+            Please use the code below to verify your email and activate your Fortune Palace account.
+          </p>
+
+          <div style="background-color: #1b152a; border-radius: 8px; padding: 24px; text-align: center; margin-bottom: 20px;">
+            <span style="font-family: 'SFMono-Regular', Consolas, monospace; font-size: 32px; font-weight: 700; color: #ffd700; letter-spacing: 8px; -webkit-user-select: all; user-select: all;">${otp}</span>
           </div>
-          <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
-            <p style="font-size: 10px; color: #a49fc6; margin: 0;">👑 Play Responsibly · Fortune Palace Lounge</p>
-          </div>
+
+          <p style="font-size: 13px; color: #8b86a3; line-height: 1.6; margin: 0 0 24px 0;">
+            This code expires in 15 minutes.
+          </p>
+
+          <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 24px 0;" />
+
+          <p style="font-size: 12px; color: #696582; line-height: 1.6; margin: 0;">
+            If you didn't request this, you can safely ignore this email -- no account will be created. Fortune Palace will never ask for this code by phone, chat, or email.
+          </p>
         </div>
       `
     };
