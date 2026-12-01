@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-background">
+  <div class="min-h-screen bg-background pb-20 md:pb-0">
     <TopNav />
     <SideNav />
     <main class="md:ml-64 pt-[calc(6rem+var(--install-banner-h))] pb-xl px-margin-mobile md:px-margin-desktop">
@@ -54,13 +54,15 @@
       </div>
     </main>
     <AppFooter />
+    <MobileBottomNav />
   </div>
 </template>
 
 <script setup>
-import TopNav    from '@/components/layout/TopNav.vue'
-import SideNav   from '@/components/layout/SideNav.vue'
-import AppFooter from '@/components/layout/AppFooter.vue'
+import TopNav          from '@/components/layout/TopNav.vue'
+import SideNav         from '@/components/layout/SideNav.vue'
+import AppFooter       from '@/components/layout/AppFooter.vue'
+import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 
 const lastUpdated = 'September 2026'
 

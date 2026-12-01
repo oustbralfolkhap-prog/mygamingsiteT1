@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-background">
+  <div class="min-h-screen bg-background pb-20 md:pb-0">
     <TopNav />
     <SideNav />
     <main class="md:ml-64 pt-[calc(5rem+var(--install-banner-h))] pb-12 px-margin-mobile md:px-margin-desktop">
@@ -205,6 +205,7 @@
       </section>
     </main>
     <AppFooter />
+    <MobileBottomNav />
   </div>
 </template>
 
@@ -212,9 +213,10 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
-import TopNav    from '@/components/layout/TopNav.vue'
-import SideNav   from '@/components/layout/SideNav.vue'
-import AppFooter from '@/components/layout/AppFooter.vue'
+import TopNav          from '@/components/layout/TopNav.vue'
+import SideNav         from '@/components/layout/SideNav.vue'
+import AppFooter       from '@/components/layout/AppFooter.vue'
+import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'

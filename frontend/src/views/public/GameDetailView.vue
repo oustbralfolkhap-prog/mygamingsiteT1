@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-background">
+  <div class="min-h-screen bg-background pb-20 md:pb-0">
     <TopNav />
     <SideNav />
     <main class="md:ml-64 min-h-screen flex flex-col pt-[calc(5rem+var(--install-banner-h))]">
@@ -689,15 +689,17 @@
       </Transition>
     </Teleport>
     <AppFooter />
+    <MobileBottomNav />
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import TopNav    from '@/components/layout/TopNav.vue'
-import SideNav   from '@/components/layout/SideNav.vue'
-import AppFooter from '@/components/layout/AppFooter.vue'
+import TopNav          from '@/components/layout/TopNav.vue'
+import SideNav         from '@/components/layout/SideNav.vue'
+import AppFooter       from '@/components/layout/AppFooter.vue'
+import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'

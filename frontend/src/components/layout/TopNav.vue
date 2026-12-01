@@ -20,32 +20,29 @@
       <!-- Right Side -->
       <div class="flex items-center gap-[2px] sm:gap-md">
         <template v-if="auth.isLoggedIn">
-          <!-- Balances (Deposit Cash and Freeplay Promo credit) -->
-          <div class="flex items-center gap-[3px] sm:gap-md">
+          <!-- Balances (Deposit Cash and Freeplay Promo credit) -- the
+               standalone icon-only Deposit button that used to sit here is
+               gone; on mobile the bottom nav's center "+" covers that, and
+               on desktop the sidebar's own "DEPOSIT NOW" CTA already does.
+               These chips are still clickable through to /wallet either way. -->
+          <div class="flex items-center gap-1.5 sm:gap-md">
             <!-- Deposit Cash Wallet -->
-            <router-link to="/wallet" class="flex items-center gap-[2px] bg-[#1f1b13] px-1.5 py-1 sm:px-md sm:py-2 rounded-lg sm:rounded-xl border border-primary/25 shadow-gold-sm hover:scale-102 transition-transform duration-300 no-underline">
-              <span class="material-symbols-outlined text-primary text-[10px] sm:text-base" style="font-variation-settings:'FILL' 1">payments</span>
+            <router-link to="/wallet" class="flex items-center gap-1 bg-[#1f1b13] px-2 py-1.5 sm:px-md sm:py-2 rounded-xl border border-primary/25 shadow-gold-sm hover:scale-102 transition-transform duration-300 no-underline">
+              <span class="material-symbols-outlined text-primary text-xs sm:text-base" style="font-variation-settings:'FILL' 1">payments</span>
               <div class="flex flex-col leading-none">
-                <span class="text-[6px] sm:text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Deposit</span>
-                <span class="text-[10px] sm:text-sm font-black text-primary">${{ formatBalance(auth.user?.depositBalance) }}</span>
+                <span class="text-[8px] sm:text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Deposit</span>
+                <span class="text-xs sm:text-sm font-black text-primary">${{ formatBalance(auth.user?.depositBalance) }}</span>
               </div>
             </router-link>
             <!-- Freeplay Wallet -->
-            <div class="flex items-center gap-[2px] bg-[#190a2e] px-1.5 py-1 sm:px-md sm:py-2 rounded-lg sm:rounded-xl border border-secondary/25 shadow-purple hover:scale-102 transition-transform duration-300">
-              <span class="material-symbols-outlined text-secondary text-[10px] sm:text-base" style="font-variation-settings:'FILL' 1">stars</span>
+            <div class="flex items-center gap-1 bg-[#190a2e] px-2 py-1.5 sm:px-md sm:py-2 rounded-xl border border-secondary/25 shadow-purple hover:scale-102 transition-transform duration-300">
+              <span class="material-symbols-outlined text-secondary text-xs sm:text-base" style="font-variation-settings:'FILL' 1">stars</span>
               <div class="flex flex-col leading-none">
-                <span class="text-[6px] sm:text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Freeplay</span>
-                <span class="text-[10px] sm:text-sm font-black text-secondary">${{ formatBalance(auth.user?.freeplayBalance) }}</span>
+                <span class="text-[8px] sm:text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Freeplay</span>
+                <span class="text-xs sm:text-sm font-black text-secondary">${{ formatBalance(auth.user?.freeplayBalance) }}</span>
               </div>
             </div>
           </div>
-
-          <!-- Deposit Button: icon-only below 430px, full text button from 430px up -->
-          <router-link to="/wallet"
-            class="flex items-center justify-center gold-gradient text-on-primary w-6 h-6 shrink-0 min-[430px]:w-auto min-[430px]:h-auto min-[430px]:px-md min-[430px]:py-2 rounded-full min-[430px]:rounded-lg font-bold text-xs uppercase active:scale-95 transition-transform cursor-pointer shadow-gold hover:brightness-110">
-            <span class="material-symbols-outlined text-sm min-[430px]:hidden">add</span>
-            <span class="hidden min-[430px]:inline">DEPOSIT</span>
-          </router-link>
 
           <!-- Notifications -->
           <NotificationBell />
