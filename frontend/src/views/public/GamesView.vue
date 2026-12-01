@@ -24,14 +24,22 @@
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-lg">
         <router-link v-for="game in filteredGames" :key="game.id" :to="`/games/${game.id}`"
           @click="handleGameClick($event, game)"
-          class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40">
-          
+          class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40 relative">
+
+          <!-- Corner Badges -- overlaid on the cover image, not in the text
+               flow, so a badge's presence never shifts the title's position
+               between cards. -->
+          <div v-if="game.hot || game.isNew" class="absolute top-2 left-2 z-30 flex gap-1">
+            <span v-if="game.hot"  class="badge-hot">HOT</span>
+            <span v-if="game.isNew" class="badge-new">NEW</span>
+          </div>
+
           <!-- Game Cover Graphic -->
           <div v-if="getGameCover(game.id)" class="aspect-[143/209] w-full overflow-hidden relative bg-[#171324]">
             <img :src="getGameCover(game.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
             <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
           </div>
-          
+
           <div v-else class="aspect-[143/209] w-full flex flex-col items-center justify-center p-md relative"
             :style="`background: linear-gradient(135deg, ${game.color1} 0%, ${game.color2} 100%)`">
             <span class="material-symbols-outlined text-primary text-5xl mb-sm">{{ game.icon }}</span>
@@ -39,10 +47,6 @@
 
           <div class="p-md flex-grow flex flex-col justify-between">
             <div>
-              <div class="flex gap-1 mb-1.5">
-                <span v-if="game.hot"  class="badge-hot">HOT</span>
-                <span v-if="game.isNew" class="badge-new">NEW</span>
-              </div>
               <p class="font-display font-semibold text-sm text-on-surface leading-snug">{{ game.displayName }}</p>
             </div>
             <p class="text-xs text-primary font-bold uppercase tracking-wider mt-3 flex items-center gap-1 group-hover:text-white transition-colors">
@@ -82,7 +86,6 @@ const categories = [
   { value: 'all',   label: 'All Games' },
   { value: 'fish',  label: 'Fish Games' },
   { value: 'slots', label: 'Slots' },
-  { value: 'table', label: 'Table Games' },
 ]
 
 const gamesWithCovers = [

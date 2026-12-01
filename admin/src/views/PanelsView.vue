@@ -38,7 +38,6 @@
             <select :value="panel.category" @change="saveCategory(panel, $event.target.value)" :disabled="savingId === panel.id" class="input-field">
               <option value="fish">Fish</option>
               <option value="slots">Slots</option>
-              <option value="table">Table</option>
             </select>
           </div>
 

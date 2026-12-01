@@ -24,6 +24,12 @@
       </div>
 
       <div v-else class="space-y-6">
+        <!-- Unverified Email Warning -->
+        <div v-if="!dossier.player.isEmailVerified" class="bg-error-container/20 border border-error/30 text-error p-4 rounded-xl text-sm font-semibold flex items-center gap-2">
+          <span class="material-symbols-outlined">warning</span>
+          <span>This player's email has not been verified. Account creation, score transfers, and other restricted actions are blocked until verification is complete.</span>
+        </div>
+
         <!-- Player Overview Summary Header Card -->
         <div class="glass rounded-2xl p-6 border border-outline-variant/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 shadow-xl relative overflow-hidden">
           <div class="absolute -right-20 -bottom-20 w-60 h-60 bg-primary/5 blur-3xl rounded-full pointer-events-none"></div>

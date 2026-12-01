@@ -40,7 +40,7 @@ const gameCredentialSchema = new mongoose.Schema({
   iosLink: { type: String, default: '' },
   // Public catalog metadata, admin-editable via the Credentials screen --
   // replaces what used to be a hardcoded GAME_CATALOG array in routes/games.js.
-  category: { type: String, enum: ['fish', 'slots', 'table'], default: 'slots' },
+  category: { type: String, enum: ['fish', 'slots'], default: 'slots' },
   isHot: { type: Boolean, default: false },
   // Named isNewGame, not isNew -- `isNew` is a reserved Mongoose document
   // property (tracks whether the document itself is unsaved) and defining a

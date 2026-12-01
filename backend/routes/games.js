@@ -123,6 +123,10 @@ router.get('/accounts/my', protect, async (req, res) => {
 // ─── Create Game Account ──────────────────────────────────────────────────────
 router.post('/accounts', protect, async (req, res) => {
   try {
+    if (!req.user.isEmailVerified) {
+      return res.status(403).json({ success: false, message: 'Please verify your email before creating a game account.' });
+    }
+
     const { gameName, username, nickname, password, notes, autoGenerate } = req.body;
 
     const game = await GameCredential.findOne({ gameName }).select('gameDisplayName isUnderUpdate').lean();
@@ -386,6 +390,10 @@ router.post('/accounts/:id/reset-password', protect, async (req, res) => {
 // ─── Add Score ────────────────────────────────────────────────────────────────
 router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, res) => {
   try {
+    if (!req.user.isEmailVerified) {
+      return res.status(403).json({ success: false, message: 'Please verify your email before adding score.' });
+    }
+
     let { amount, notes, walletType } = req.body;
     amount = Number(amount);
 

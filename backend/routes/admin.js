@@ -454,7 +454,7 @@ router.patch('/panels/:id', requirePermission('panels'), async (req, res) => {
     if (isHot !== undefined) updateFields.isHot = !!isHot;
     if (isNewGame !== undefined) updateFields.isNewGame = !!isNewGame;
     if (isUnderUpdate !== undefined) updateFields.isUnderUpdate = !!isUnderUpdate;
-    if (['fish', 'slots', 'table'].includes(category)) updateFields.category = category;
+    if (['fish', 'slots'].includes(category)) updateFields.category = category;
 
     const cred = await GameCredential.findByIdAndUpdate(req.params.id, updateFields, { new: true })
       .select('gameName gameDisplayName category isHot isNewGame isUnderUpdate updatedAt');
@@ -1590,10 +1590,13 @@ router.post('/players/:id/game-accounts', requirePermission('players'), async (r
       });
     }
 
-    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } }, '_id').lean();
+    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } }, '_id isEmailVerified').lean();
 
     if (!player) {
       return res.status(404).json({ success: false, message: 'Player not found.' });
+    }
+    if (!player.isEmailVerified) {
+      return res.status(403).json({ success: false, message: 'This player has not verified their email yet. Game accounts cannot be created for them until they do.' });
     }
 
     const existing = await GameAccount.findOne({ userId: player._id, gameName }, '_id').lean();

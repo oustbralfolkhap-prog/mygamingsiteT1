@@ -98,6 +98,14 @@
             class="min-w-[260px] h-[320px] rounded-2xl overflow-hidden glass relative group flex-shrink-0 cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300"
             @click="handleGameClick(game)">
             
+            <!-- Corner Badges -- overlaid on the cover image, not in the
+                 bottom text block, so a badge's presence never shifts the
+                 title's position between cards. -->
+            <div v-if="game.hot || game.isNew" class="absolute top-2 left-2 z-30 flex gap-1">
+              <span v-if="game.hot"  class="badge-hot">HOT</span>
+              <span v-if="game.isNew" class="badge-new">NEW</span>
+            </div>
+
             <div v-if="getGameCover(game.id)" class="w-full h-full bg-[#171324] relative overflow-hidden">
               <img :src="getGameCover(game.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/95 via-transparent to-transparent pointer-events-none z-20"></div>
@@ -105,12 +113,8 @@
             <div v-else class="w-full h-full"
               :style="`background: linear-gradient(135deg, ${game.color1} 0%, ${game.color2} 100%)`">
             </div>
-            
+
             <div class="absolute inset-x-0 bottom-0 p-lg bg-gradient-to-t from-background/95 via-background/40 to-transparent z-30">
-              <div class="flex gap-1 mb-1">
-                <span v-if="game.hot"  class="badge-hot">HOT</span>
-                <span v-if="game.isNew" class="badge-new">NEW</span>
-              </div>
               <h4 class="font-display font-semibold text-lg text-primary mt-1">{{ game.displayName }}</h4>
               <p class="text-sm text-on-surface-variant leading-snug">{{ game.subtitle }}</p>
             </div>
@@ -299,7 +303,7 @@ const GAME_STYLE = {
   game_room:       { icon: 'meeting_room',            color1: '#2e1a2e', color2: '#442244' }
 }
 const DEFAULT_STYLE = { icon: 'sports_esports', color1: '#1a0a2e', color2: '#2d1144' }
-const CATEGORY_LABELS = { fish: 'Fish Games', slots: 'Slots', table: 'Table Games' }
+const CATEGORY_LABELS = { fish: 'Fish Games', slots: 'Slots' }
 
 const gameLibrary = computed(() => gamesStore.games.map(g => ({
   ...g,

@@ -330,8 +330,25 @@
 
         <!-- Tab 2: WITHDRAW FUNDS -->
         <div v-else class="space-y-lg animate-fade-in flex-grow flex flex-col min-h-0">
+          <!-- Balance Eligibility Gate -- checked first, before KYC, so a
+               player with too little balance sees why right away instead of
+               being sent to verify identity for a withdrawal they couldn't
+               submit anyway. -->
+          <div v-if="!canShowWithdrawMethods" class="text-center p-xl glass rounded-2xl border border-secondary/20">
+            <span class="material-symbols-outlined text-secondary text-5xl mb-sm block">account_balance_wallet</span>
+            <p class="text-on-surface font-bold">Not Eligible for Withdrawal Yet</p>
+            <p class="text-xs text-on-surface-variant mt-xs max-w-sm mx-auto">
+              <template v-if="(auth.user?.depositBalance || 0) <= 0">
+                You don't have any funds in your deposit wallet yet. Make a deposit or play through your winnings to build a withdrawable balance.
+              </template>
+              <template v-else>
+                The scores in your wallet aren't enough for withdrawal yet. At your {{ currentTierConfig?.label }} tier, your balance must reach ${{ walletUnlockTarget.toFixed(2) }} before you can withdraw -- play it through a game and redeem to grow your balance.
+              </template>
+            </p>
+          </div>
+
           <!-- KYC Gate -->
-          <div v-if="auth.user?.kycStatus !== 'approved'" class="text-center p-xl glass rounded-2xl border border-secondary/20">
+          <div v-else-if="auth.user?.kycStatus !== 'approved'" class="text-center p-xl glass rounded-2xl border border-secondary/20">
             <span class="material-symbols-outlined text-secondary text-5xl mb-sm block">badge</span>
             <p class="text-on-surface font-bold">Identity Verification Required</p>
             <p class="text-xs text-on-surface-variant mt-xs max-w-sm mx-auto">
@@ -923,6 +940,12 @@ const currentTierConfig = computed(() => {
 const walletWithdrawPrincipal = computed(() => auth.user?.walletWithdrawPrincipal || 0)
 const walletUnlockTarget = computed(() => Number((walletWithdrawPrincipal.value * (currentTierConfig.value?.minRedeemMultiplier || 0)).toFixed(2)))
 const isWalletWithdrawEligible = computed(() => (auth.user?.depositBalance || 0) >= walletUnlockTarget.value)
+// Gate for showing the withdrawal methods list at all -- isWalletWithdrawEligible
+// alone can read as "eligible" for a brand new $0 balance with no unplayed
+// principal (0 >= 0), which is technically true but meaningless since there's
+// nothing to actually withdraw. Requiring a positive balance too avoids
+// showing methods to someone with nothing in their wallet.
+const canShowWithdrawMethods = computed(() => (auth.user?.depositBalance || 0) > 0 && isWalletWithdrawEligible.value)
 const walletUnlockProgressPercent = computed(() => {
   if (walletUnlockTarget.value <= 0) return 100
   return Math.min(100, Math.floor(((auth.user?.depositBalance || 0) / walletUnlockTarget.value) * 100))

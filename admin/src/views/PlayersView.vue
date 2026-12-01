@@ -60,7 +60,12 @@
                 <td class="p-4 font-bold text-on-surface">
                   <span class="inline-flex items-center gap-xs">
                     {{ p.name }}
-                    <span v-if="!p.isEmailVerified" class="material-symbols-outlined text-error text-sm" title="Email not verified">warning</span>
+                    <span v-if="!p.isEmailVerified" class="relative group/tooltip inline-flex">
+                      <span class="material-symbols-outlined text-error text-sm cursor-help">warning</span>
+                      <span class="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 whitespace-nowrap bg-surface-container-highest border border-outline-variant text-on-surface text-[10px] font-semibold px-2 py-1 rounded-lg opacity-0 group-hover/tooltip:opacity-100 transition-opacity z-20 shadow-lg">
+                        Email not verified
+                      </span>
+                    </span>
                   </span>
                 </td>
                 <td class="p-4 font-mono text-xs text-primary">@{{ p.username }}</td>
