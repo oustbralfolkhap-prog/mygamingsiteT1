@@ -39,11 +39,11 @@
 
     <!-- Deposit & Logout CTA Footer -->
     <div class="mt-auto flex flex-col gap-sm">
-      <router-link v-if="auth.isLoggedIn" to="/wallet?deposit=1"
-        @click="ui.closeSidebar()"
-        class="gold-gradient text-on-primary font-bold py-md rounded-xl text-center uppercase tracking-wider text-sm shadow-gold active:scale-95 transition-transform block">
+      <button v-if="auth.isLoggedIn" type="button"
+        @click="ui.closeSidebar(); goToDeposit()"
+        class="gold-gradient text-on-primary font-bold py-md rounded-xl text-center uppercase tracking-wider text-sm shadow-gold active:scale-95 transition-transform block cursor-pointer">
         DEPOSIT NOW
-      </router-link>
+      </button>
 
       <button v-if="auth.isLoggedIn" @click="showLogoutConfirm = true"
         class="border border-outline-variant/30 text-on-surface-variant hover:text-error hover:bg-error/5 hover:border-error/30 font-bold py-sm rounded-xl text-center uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-xs">
@@ -87,11 +87,13 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { useDepositLink } from '@/composables/useDepositLink'
 
 const route  = useRoute()
 const router = useRouter()
 const auth   = useAuthStore()
 const ui     = useUiStore()
+const { goToDeposit } = useDepositLink()
 const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'
 
 const showLogoutConfirm = ref(false)

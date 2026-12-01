@@ -36,7 +36,7 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-xl">
       <!-- Deposit / Withdrawal Methods Panel -->
-      <div ref="depositPanelEl" class="lg:col-span-7 glass rounded-2xl p-sm sm:p-lg flex flex-col h-full">
+      <div id="deposit-panel" class="lg:col-span-7 glass rounded-2xl p-sm sm:p-lg flex flex-col h-full scroll-mt-[calc(6rem+var(--install-banner-h))]">
         <!-- Tabs Header -->
         <div class="flex gap-sm sm:gap-lg border-b border-outline-variant/30 pb-md mb-lg">
           <button @click="activeTab = 'deposit'"
@@ -606,7 +606,6 @@ const notifications      = useNotificationsStore()
 const route              = useRoute()
 
 const activeTab          = ref('deposit') // 'deposit' or 'withdraw'
-const depositPanelEl     = ref(null) // scroll target for ?deposit=1 (see onMounted)
 const depositAmount      = ref('')
 const senderTag          = ref('')
 const payments           = ref([])
@@ -987,7 +986,19 @@ onMounted(async () => {
   // this runs after mount, so it has the final say.
   if (route.query.deposit) {
     await nextTick()
-    depositPanelEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    document.getElementById('deposit-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+})
+
+// Covers navigating here from elsewhere while WalletView is already mounted
+// (Vue Router updates the route in place for a same-route query change --
+// no remount, so onMounted above never re-runs). Clicking Deposit while
+// already sitting on /wallet is handled separately by useDepositLink, which
+// scrolls directly instead of relying on a query change at all.
+watch(() => route.query.deposit, async (val) => {
+  if (val) {
+    await nextTick()
+    document.getElementById('deposit-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 })
 

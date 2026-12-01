@@ -25,7 +25,7 @@
               </div>
             </div>
             <div class="flex flex-wrap gap-md mt-lg relative">
-              <router-link to="/wallet?deposit=1" class="btn-primary text-sm">DEPOSIT</router-link>
+              <button type="button" @click="goToDeposit" class="btn-primary text-sm cursor-pointer">DEPOSIT</button>
               <router-link to="/wallet" class="btn-ghost text-sm">WITHDRAW</router-link>
             </div>
           </div>
@@ -201,7 +201,9 @@ import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
 import api from '@/composables/useApi'
 import { useTiers } from '@/composables/useTiers'
+import { useDepositLink } from '@/composables/useDepositLink'
 
+const { goToDeposit } = useDepositLink()
 const auth         = useAuthStore()
 const ui           = useUiStore()
 const router       = useRouter()

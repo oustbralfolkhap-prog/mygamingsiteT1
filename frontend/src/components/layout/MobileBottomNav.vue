@@ -21,13 +21,13 @@
       </router-link>
 
       <!-- Deposit also goes to /wallet, so there's no separate Wallet icon --
-           ?deposit=1 tells WalletView to auto-scroll to the deposit methods
-           list once it lands, same as every other Deposit button/link. -->
+           goToDeposit scrolls straight to the deposit methods list, whether
+           that means navigating there or (already on /wallet) just scrolling. -->
       <div class="flex flex-col items-center justify-center h-full gap-0.5">
-        <router-link to="/wallet?deposit=1"
-          class="flex items-center justify-center w-14 h-14 -mt-8 rounded-full gold-gradient text-on-primary shadow-gold border-4 border-surface-container active:scale-95 transition-transform no-underline">
+        <button type="button" @click="goToDeposit"
+          class="flex items-center justify-center w-14 h-14 -mt-8 rounded-full gold-gradient text-on-primary shadow-gold border-4 border-surface-container active:scale-95 transition-transform cursor-pointer">
           <span class="material-symbols-outlined text-3xl">add</span>
-        </router-link>
+        </button>
         <span class="text-[9px] font-bold uppercase tracking-wide text-primary">Deposit</span>
       </div>
 
@@ -55,10 +55,12 @@
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { useDepositLink } from '@/composables/useDepositLink'
 
 const route = useRoute()
 const auth = useAuthStore()
 const ui = useUiStore()
+const { goToDeposit } = useDepositLink()
 
 function isActive(path) {
   if (path === '/') return route.path === '/'
