@@ -14,6 +14,7 @@ export const PERMISSIONS = [
   { key: 'panels',          label: 'Panels',           icon: 'dashboard_customize', description: 'Toggle each configured game\'s Hot/New badges and put it into/out of vendor-update maintenance mode.' },
   { key: 'bonuses',         label: 'Bonuses',          icon: 'redeem',         description: 'Configure the deposit and referral bonus rules, and review referral activity.' },
   { key: 'auditLogs',       label: 'Audit Logs',       icon: 'history',        description: 'View the full staff action audit trail.' },
+  { key: 'offers',          label: 'Offers',           icon: 'card_giftcard',  description: 'View engagement segments (no deposit yet, inactive after playing) and send them marketing/reminder emails.' },
   { key: 'staffManagement', label: 'Staff Management', icon: 'admin_panel_settings', description: 'Create/edit staff accounts and assign their permissions. Cannot self-grant, promote to superadmin, or edit own access -- only a superadmin can.' }
 ]
 

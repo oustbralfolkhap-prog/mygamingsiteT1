@@ -116,6 +116,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'bonuses' }
   },
   {
+    path: '/offers',
+    name: 'Offers',
+    component: lazyLoad(() => import('@/views/OffersView.vue')),
+    meta: { requiresAuth: true, requiresPermission: 'offers' }
+  },
+  {
     path: '/support',
     name: 'AdminSupport',
     component: lazyLoad(() => import('@/views/AdminSupport.vue')),

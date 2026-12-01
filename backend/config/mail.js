@@ -186,7 +186,95 @@ async function sendWelcomeEmail(email, name) {
   }
 }
 
+async function sendSignupBonusReminderEmail(email, name) {
+  if (!process.env.SMTP_PASS) {
+    console.log('ℹ️ [OFFER EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
+    return;
+  }
+
+  try {
+    const mailOptions = {
+      from: process.env.SMTP_FROM || `"Fortune Palace Lounge" <no-reply@fortunepalace.us>`,
+      to: email,
+      subject: `👑 Your 100% Signup Bonus Is Still Waiting, ${name}`,
+      html: `
+        <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
+          <div style="font-size: 28px; line-height: 1; margin-bottom: 20px;">👑</div>
+
+          <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 16px 0;">Your bonus hasn't been claimed yet</h1>
+
+          <p style="font-size: 14px; line-height: 1.6; color: #c9c5db; margin: 0 0 24px 0;">
+            Hey ${name}, your Fortune Palace account is all set up, but your <strong style="color: #ffd700;">100% signup bonus</strong> is still sitting there unclaimed. Make your first deposit and we'll match it dollar for dollar.
+          </p>
+
+          <div style="background-color: #1b152a; border-radius: 8px; padding: 24px; text-align: center; margin-bottom: 20px;">
+            <span style="font-size: 26px; font-weight: 900; color: #ffd700;">🎁 100% DEPOSIT BONUS</span>
+          </div>
+
+          <div style="text-align: center; margin-bottom: 24px;">
+            <a href="https://www.fortunepalace.us/wallet" target="_blank" style="background: linear-gradient(180deg, #d4af37 0%, #b8860b 100%); color: #3c2f00; font-size: 14px; font-weight: 800; text-decoration: none; padding: 12px 28px; border-radius: 10px; display: inline-block; text-transform: uppercase; letter-spacing: 1px;">Claim Your Bonus</a>
+          </div>
+
+          <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 24px 0;" />
+
+          <p style="font-size: 12px; color: #696582; line-height: 1.6; margin: 0;">
+            You're receiving this because you signed up on fortunepalace.us. If you'd rather not get reminders like this, just ignore it -- we won't chase you about it.
+          </p>
+        </div>
+      `
+    };
+
+    await sendMailUsingHttpApi(mailOptions);
+    console.log(`✉️ [OFFER EMAIL] Signup bonus reminder successfully sent to ${email}`);
+  } catch (error) {
+    console.error('❌ [OFFER EMAIL] Signup bonus reminder delivery failed:', error.message);
+  }
+}
+
+async function sendReengagementEmail(email, name) {
+  if (!process.env.SMTP_PASS) {
+    console.log('ℹ️ [OFFER EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
+    return;
+  }
+
+  try {
+    const mailOptions = {
+      from: process.env.SMTP_FROM || `"Fortune Palace Lounge" <no-reply@fortunepalace.us>`,
+      to: email,
+      subject: `👑 We Miss You, ${name} -- The Games Are Hitting`,
+      html: `
+        <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
+          <div style="font-size: 28px; line-height: 1; margin-bottom: 20px;">👑</div>
+
+          <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 16px 0;">It's been quiet without you</h1>
+
+          <p style="font-size: 14px; line-height: 1.6; color: #c9c5db; margin: 0 0 24px 0;">
+            Hey ${name}, we noticed you stepped away for a bit. The tables and slots have been hitting -- come back and see what you've been missing.
+          </p>
+
+          <div style="text-align: center; margin-bottom: 24px;">
+            <a href="https://www.fortunepalace.us/games" target="_blank" style="background: linear-gradient(180deg, #d4af37 0%, #b8860b 100%); color: #3c2f00; font-size: 14px; font-weight: 800; text-decoration: none; padding: 12px 28px; border-radius: 10px; display: inline-block; text-transform: uppercase; letter-spacing: 1px;">Back To The Games</a>
+          </div>
+
+          <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 24px 0;" />
+
+          <p style="font-size: 12px; color: #696582; line-height: 1.6; margin: 0;">
+            You're receiving this because you have an account on fortunepalace.us. If you'd rather not get reminders like this, just ignore it -- we won't chase you about it.
+          </p>
+        </div>
+      `
+    };
+
+    await sendMailUsingHttpApi(mailOptions);
+    console.log(`✉️ [OFFER EMAIL] Re-engagement email successfully sent to ${email}`);
+  } catch (error) {
+    console.error('❌ [OFFER EMAIL] Re-engagement email delivery failed:', error.message);
+  }
+}
+
 module.exports = {
   sendOtpEmail,
-  sendWelcomeEmail
+  sendWelcomeEmail,
+  sendSignupBonusReminderEmail,
+  sendReengagementEmail
 };
