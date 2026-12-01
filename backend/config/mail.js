@@ -50,7 +50,7 @@ async function sendOtpEmail(email, otp) {
       subject: `👑 Verify Your Fortune Palace Account — Code: ${otp}`,
       html: `
         <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
-          <div style="font-size: 28px; line-height: 1; margin-bottom: 20px;">👑</div>
+          <img src="https://www.fortunepalace.us/logo.png" alt="Fortune Palace" width="40" height="40" style="width: 40px; height: 40px; object-fit: contain; margin-bottom: 20px; display: block;" />
 
           <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 16px 0;">Verify your email</h1>
 
@@ -205,7 +205,7 @@ async function sendPasswordResetEmail(email, otp) {
       subject: `👑 Reset Your Fortune Palace Password — Code: ${otp}`,
       html: `
         <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
-          <div style="font-size: 28px; line-height: 1; margin-bottom: 20px;">👑</div>
+          <img src="https://www.fortunepalace.us/logo.png" alt="Fortune Palace" width="40" height="40" style="width: 40px; height: 40px; object-fit: contain; margin-bottom: 20px; display: block;" />
 
           <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 16px 0;">Reset your password</h1>
 
@@ -250,7 +250,7 @@ async function sendSignupBonusReminderEmail(email, name) {
       subject: `👑 Your 100% Signup Bonus Is Still Waiting, ${name}`,
       html: `
         <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
-          <div style="font-size: 28px; line-height: 1; margin-bottom: 20px;">👑</div>
+          <img src="https://www.fortunepalace.us/logo.png" alt="Fortune Palace" width="40" height="40" style="width: 40px; height: 40px; object-fit: contain; margin-bottom: 20px; display: block;" />
 
           <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 16px 0;">Your bonus hasn't been claimed yet</h1>
 
@@ -295,7 +295,7 @@ async function sendReengagementEmail(email, name) {
       subject: `👑 We Miss You, ${name} -- The Games Are Hitting`,
       html: `
         <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
-          <div style="font-size: 28px; line-height: 1; margin-bottom: 20px;">👑</div>
+          <img src="https://www.fortunepalace.us/logo.png" alt="Fortune Palace" width="40" height="40" style="width: 40px; height: 40px; object-fit: contain; margin-bottom: 20px; display: block;" />
 
           <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 16px 0;">It's been quiet without you</h1>
 
