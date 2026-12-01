@@ -186,6 +186,57 @@ async function sendWelcomeEmail(email, name) {
   }
 }
 
+async function sendPasswordResetEmail(email, otp) {
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('\n==================================================');
+    console.log(`👑 [OTP SERVICE] PASSWORD RESET CODE FOR ${email.toUpperCase()}: ${otp}`);
+    console.log('==================================================\n');
+  }
+
+  if (!process.env.SMTP_PASS) {
+    console.log('ℹ️ [PASSWORD RESET] SMTP_PASS not set in .env. Skipping real email delivery.');
+    return;
+  }
+
+  try {
+    const mailOptions = {
+      from: process.env.SMTP_FROM || `"Fortune Palace Lounge" <no-reply@fortunepalace.us>`,
+      to: email,
+      subject: `👑 Reset Your Fortune Palace Password — Code: ${otp}`,
+      html: `
+        <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
+          <div style="font-size: 28px; line-height: 1; margin-bottom: 20px;">👑</div>
+
+          <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 16px 0;">Reset your password</h1>
+
+          <p style="font-size: 14px; line-height: 1.6; color: #c9c5db; margin: 0 0 24px 0;">
+            Use the code below to reset your Fortune Palace account password.
+          </p>
+
+          <div style="background-color: #1b152a; border-radius: 8px; padding: 24px; text-align: center; margin-bottom: 20px;">
+            <span style="font-family: 'SFMono-Regular', Consolas, monospace; font-size: 32px; font-weight: 700; color: #ffd700; letter-spacing: 8px; -webkit-user-select: all; user-select: all;">${otp}</span>
+          </div>
+
+          <p style="font-size: 13px; color: #8b86a3; line-height: 1.6; margin: 0 0 24px 0;">
+            This code expires in 15 minutes.
+          </p>
+
+          <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 24px 0;" />
+
+          <p style="font-size: 12px; color: #696582; line-height: 1.6; margin: 0;">
+            If you didn't request a password reset, you can safely ignore this email -- your password will not be changed. Fortune Palace will never ask for this code by phone, chat, or email.
+          </p>
+        </div>
+      `
+    };
+
+    await sendMailUsingHttpApi(mailOptions);
+    console.log(`✉️ [PASSWORD RESET] Reset code successfully sent to ${email}`);
+  } catch (error) {
+    console.error('❌ [PASSWORD RESET] Reset code delivery failed:', error.message);
+  }
+}
+
 async function sendSignupBonusReminderEmail(email, name) {
   if (!process.env.SMTP_PASS) {
     console.log('ℹ️ [OFFER EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
@@ -275,6 +326,7 @@ async function sendReengagementEmail(email, name) {
 module.exports = {
   sendOtpEmail,
   sendWelcomeEmail,
+  sendPasswordResetEmail,
   sendSignupBonusReminderEmail,
   sendReengagementEmail
 };

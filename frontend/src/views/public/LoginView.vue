@@ -228,15 +228,15 @@
               </div>
             </div>
 
-            <!-- Reset Password View -->
-            <div v-else-if="viewMode === 'reset'" class="space-y-md animate-fade-in text-center">
+            <!-- Forgot Password OTP View -->
+            <div v-else-if="viewMode === 'forgotOtp'" class="space-y-md animate-fade-in text-center">
               <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
-                <span class="material-symbols-outlined text-primary text-3xl">lock_open</span>
+                <span class="material-symbols-outlined text-primary text-3xl">mark_email_unread</span>
               </div>
               <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
                 <span class="material-symbols-outlined text-sm">shield</span> Two-Factor Auth
               </span>
-              <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Set New Password</h2>
+              <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Enter Reset Code</h2>
               <p class="text-xs text-on-surface-variant leading-relaxed px-md">
                 We sent a 6-digit reset code to:<br />
                 <strong class="text-primary font-body font-semibold">{{ emailInput }}</strong>
@@ -251,8 +251,51 @@
                 </p>
               </div>
 
+              <!-- Submit OTP Code -->
+              <button type="submit" :disabled="loading || otpInput.trim().length !== 6"
+                class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
+                <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
+                <span>{{ loading ? 'Verifying...' : 'Verify Code' }}</span>
+                <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
+              </button>
+
+              <!-- Resend code drawer -->
+              <div class="text-xs text-on-surface-variant pt-sm">
+                Didn't get the code?
+                <button v-if="resendCooldown === 0" @click="handleSendForgotOtp" type="button"
+                  class="text-primary font-bold hover:underline cursor-pointer bg-transparent border-none p-0 inline">
+                  Resend Code
+                </button>
+                <span v-else class="text-on-surface-variant/70 font-semibold font-mono">
+                  Resend available in {{ resendCooldown }}s
+                </span>
+              </div>
+
+              <!-- Back to Sign In link -->
+              <div class="pt-xs">
+                <button @click="viewMode = 'login'; formErrors = { email: '', password: '', confirmPassword: '', otp: '', general: '' }" type="button"
+                  class="text-[10px] text-on-surface-variant/80 hover:text-white cursor-pointer bg-transparent border-none">
+                  ← Cancel & Back to Sign In
+                </button>
+              </div>
+            </div>
+
+            <!-- Reset Password View -->
+            <div v-else-if="viewMode === 'resetPassword'" class="space-y-md animate-fade-in text-center">
+              <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
+                <span class="material-symbols-outlined text-primary text-3xl">lock_open</span>
+              </div>
+              <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
+                <span class="material-symbols-outlined text-sm">verified_user</span> Code Verified
+              </span>
+              <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Set New Password</h2>
+              <p class="text-xs text-on-surface-variant leading-relaxed px-md">
+                Choose a new password for:<br />
+                <strong class="text-primary font-body font-semibold">{{ emailInput }}</strong>
+              </p>
+
               <!-- New Password Input -->
-              <div class="text-left">
+              <div class="text-left pt-sm">
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none">lock</span>
                   <input v-model="passwordInput" :type="showPassword ? 'text' : 'password'" placeholder="New Password" required
@@ -289,24 +332,12 @@
               </div>
 
               <!-- Submit Reset -->
-              <button type="submit" :disabled="loading || otpInput.trim().length !== 6"
+              <button type="submit" :disabled="loading"
                 class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 <LoadingSpinner v-if="loading" size="sm" color="#ffffff" />
                 <span>{{ loading ? 'Updating Password...' : 'Save New Password' }}</span>
                 <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
-
-              <!-- Resend code drawer -->
-              <div class="text-xs text-on-surface-variant pt-sm">
-                Didn't get the code?
-                <button v-if="resendCooldown === 0" @click="handleSendForgotOtp" type="button"
-                  class="text-primary font-bold hover:underline cursor-pointer bg-transparent border-none p-0 inline">
-                  Resend Code
-                </button>
-                <span v-else class="text-on-surface-variant/70 font-semibold font-mono">
-                  Resend available in {{ resendCooldown }}s
-                </span>
-              </div>
 
               <!-- Back to Sign In link -->
               <div class="pt-xs">
@@ -368,7 +399,7 @@ const showPassword  = ref(false)
 const showConfirmPassword = ref(false)
 
 // State management
-const viewMode      = ref('login') // 'login' | 'verify' | 'forgot' | 'reset'
+const viewMode      = ref('login') // 'login' | 'verify' | 'forgot' | 'forgotOtp' | 'resetPassword'
 
 // Form Fields
 const emailInput           = ref('')
@@ -409,7 +440,9 @@ async function handleSubmit() {
     await verifyOtpCode()
   } else if (viewMode.value === 'forgot') {
     await handleSendForgotOtp()
-  } else if (viewMode.value === 'reset') {
+  } else if (viewMode.value === 'forgotOtp') {
+    await verifyForgotOtp()
+  } else if (viewMode.value === 'resetPassword') {
     await handleResetPassword()
   }
 }
@@ -565,13 +598,41 @@ async function handleSendForgotOtp() {
       email: emailInput.value.trim()
     })
     ui.success(data.message || 'OTP reset code sent successfully!')
-    viewMode.value = 'reset'
+    viewMode.value = 'forgotOtp'
     otpInput.value = ''
     passwordInput.value = ''
     confirmPasswordInput.value = ''
     startResendCooldown()
   } catch (e) {
     formErrors.value.email = e.response?.data?.message || 'Failed to send password reset code.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function verifyForgotOtp() {
+  formErrors.value = {
+    email: '',
+    password: '',
+    confirmPassword: '',
+    otp: '',
+    general: ''
+  }
+
+  if (otpInput.value.trim().length !== 6) {
+    formErrors.value.otp = 'Please enter the 6-digit reset code.'
+    return
+  }
+
+  loading.value = true
+  try {
+    await api.post('/auth/verify-reset-otp', {
+      email: emailInput.value.trim(),
+      otp: otpInput.value.trim()
+    })
+    viewMode.value = 'resetPassword'
+  } catch (e) {
+    formErrors.value.otp = e.response?.data?.message || 'Invalid or expired reset code.'
   } finally {
     loading.value = false
   }

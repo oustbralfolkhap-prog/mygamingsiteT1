@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const { protect, requireRole } = require('../middleware/auth');
 const { AuditLog, ChatThread, ChatMessage } = require('../models/index');
 const User = require('../models/User');
-const { sendOtpEmail, sendWelcomeEmail } = require('../config/mail');
+const { sendOtpEmail, sendWelcomeEmail, sendPasswordResetEmail } = require('../config/mail');
 const { generateUniqueReferralCode, linkReferral, encodeOAuthState, parseOAuthState } = require('../config/referral');
 const { validatePassword } = require('../config/passwordPolicy');
 const { validateUsername } = require('../config/usernamePolicy');
@@ -601,68 +601,46 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
     const otp = user.generateEmailOtp();
     await user.save();
 
-    // Print to logs for local developer comfort only — never in production,
-    // where anyone with log/console access could take over any account
-    // within the OTP's validity window.
-    if (process.env.NODE_ENV !== 'production') {
-      console.log('\n==================================================');
-      console.log(`👑 [OTP SERVICE] PASSWORD RESET OTP FOR ${email.toUpperCase()}: ${otp}`);
-      console.log('==================================================\n');
-    }
-
-    // NodeMailer Send code
-    if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-      try {
-        const transporter = nodemailer.createTransport({
-          host: process.env.SMTP_HOST,
-          port: parseInt(process.env.SMTP_PORT || '587'),
-          secure: process.env.SMTP_PORT === '465',
-          auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS
-          }
-        });
-
-        const mailOptions = {
-          from: process.env.SMTP_FROM || `"Fortune Palace Lounge" <${process.env.SMTP_USER}>`,
-          to: user.email,
-          subject: `👑 Reset Your Fortune Palace Password — Code: ${otp}`,
-          html: `
-            <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
-              <div style="font-size: 28px; line-height: 1; margin-bottom: 20px;">👑</div>
-
-              <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 16px 0;">Reset your password</h1>
-
-              <p style="font-size: 14px; line-height: 1.6; color: #c9c5db; margin: 0 0 24px 0;">
-                Use the code below to reset your Fortune Palace account password.
-              </p>
-
-              <div style="background-color: #1b152a; border-radius: 8px; padding: 24px; text-align: center; margin-bottom: 20px;">
-                <span style="font-family: 'SFMono-Regular', Consolas, monospace; font-size: 32px; font-weight: 700; color: #ffd700; letter-spacing: 8px; -webkit-user-select: all; user-select: all;">${otp}</span>
-              </div>
-
-              <p style="font-size: 13px; color: #8b86a3; line-height: 1.6; margin: 0 0 24px 0;">
-                This code expires in 15 minutes.
-              </p>
-
-              <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 24px 0;" />
-
-              <p style="font-size: 12px; color: #696582; line-height: 1.6; margin: 0;">
-                If you didn't request a password reset, you can safely ignore this email -- your password will not be changed. Fortune Palace will never ask for this code by phone, chat, or email.
-              </p>
-            </div>
-          `
-        };
-        await transporter.sendMail(mailOptions);
-      } catch (err) {
-        console.error('❌ Forgot password email delivery failed:', err.message);
-      }
-    }
+    sendPasswordResetEmail(user.email, otp);
 
     res.json({
       success: true,
       message: 'If this email address is registered, we have sent a password reset OTP code.'
     });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Verify Password Reset OTP ────────────────────────────────────────────────
+// Lets the reset-password screen check the code BEFORE asking for a new
+// password, so a wrong/expired code is caught on its own step instead of only
+// surfacing after the user has already typed and confirmed a new password.
+// Doesn't consume/clear the OTP -- /reset-password below still re-verifies it
+// against the same stored code when the new password is actually submitted.
+router.post('/verify-reset-otp', passwordResetLimiter, async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+    if (!email || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Email address is required.' });
+    }
+    if (!otp || otp.trim().length !== 6) {
+      return res.status(400).json({ success: false, message: '6-digit reset code is required.' });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    if (!user) {
+      return res.status(400).json({ success: false, message: 'Invalid email address or expired reset code.' });
+    }
+
+    const otpCheck = user.verifyEmailOtp(otp);
+    if (!otpCheck.valid) {
+      await user.save(); // persist the incremented attempt counter
+      return res.status(400).json({ success: false, message: otpCheck.reason });
+    }
+
+    res.json({ success: true, message: 'Code verified.' });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
