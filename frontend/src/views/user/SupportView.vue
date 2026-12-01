@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="flex h-[calc(100vh-140px)] overflow-hidden rounded-2xl glass border border-outline-variant">
+    <div class="flex h-[calc(100dvh-140px-var(--install-banner-h))] overflow-hidden rounded-2xl glass border border-outline-variant">
       <!-- Chat Panel -->
       <div class="flex-grow flex flex-col bg-background/20 min-w-0">
 

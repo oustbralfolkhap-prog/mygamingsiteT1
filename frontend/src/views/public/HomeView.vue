@@ -93,7 +93,7 @@
           </router-link>
         </div>
         <div ref="trendingScrollEl" class="flex gap-lg overflow-x-auto pb-md" style="scrollbar-width:none"
-          @mouseenter="pauseTrendingAutoScroll" @mouseleave="resumeTrendingAutoScroll" @scroll="onTrendingManualScroll">
+          @mouseenter="pauseTrendingAutoScroll" @mouseleave="resumeTrendingAutoScroll" @scroll="onTrendingManualScroll" @touchstart="disableTrendingAutoScroll">
           <div v-for="game in trendingGames" :key="game.id"
             class="min-w-[260px] h-[320px] rounded-2xl overflow-hidden glass relative group flex-shrink-0 cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300"
             @click="handleGameClick(game)">
@@ -385,6 +385,15 @@ function onTrendingManualScroll() {
     trendingProgrammaticScroll = false
     return
   }
+  trendingAutoScrollDisabled = true
+  stopTrendingAutoScroll()
+}
+// Touch devices never fire mouseenter/mouseleave, so without this the rAF
+// loop keeps forcibly overwriting scrollLeft every frame while the user is
+// mid-drag, fighting the native touch-scroll and making the row feel stuck.
+// Disabling permanently on first touch (same as a manual wheel/trackpad
+// scroll already does) hands the row over to native touch scrolling cleanly.
+function disableTrendingAutoScroll() {
   trendingAutoScrollDisabled = true
   stopTrendingAutoScroll()
 }
