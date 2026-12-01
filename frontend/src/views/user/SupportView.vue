@@ -11,10 +11,12 @@
     <SideNav />
     <MobileBottomNav />
     <main class="md:ml-64 h-full flex flex-col pt-[calc(5rem+var(--install-banner-h))] pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-      <div class="flex-grow min-h-0 px-margin-mobile md:px-margin-desktop py-sm md:py-lg">
-        <div class="flex h-full overflow-hidden rounded-2xl glass border border-outline-variant">
-          <!-- Chat Panel -->
-          <div class="flex-grow flex flex-col bg-background/20 min-w-0">
+      <!-- No padding/rounding/border around this -- a dedicated chat page
+           should fill the space edge to edge like a real chat app, not sit
+           inside a card. -->
+      <div class="flex h-full min-h-0 overflow-hidden glass">
+        <!-- Chat Panel -->
+        <div class="flex-grow flex flex-col bg-background/20 min-w-0">
 
         <!-- Message list -->
         <div ref="chatEl" class="flex-grow overflow-y-auto p-lg space-y-md bg-background/20" style="scrollbar-width: thin;">
@@ -110,7 +112,6 @@
         </div>
       </div>
     </div>
-      </div>
     </main>
 
     <!-- Lightbox Modal -->
