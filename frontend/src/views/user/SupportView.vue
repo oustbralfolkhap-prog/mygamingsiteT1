@@ -4,17 +4,13 @@
        AppLayout's wrapper adds) competed with this page actually filling
        the screen like a real chat app. pb-[...] on <main> clears the fixed
        MobileBottomNav (which still renders here -- this is additive on top
-       of the app shell, not a full takeover of it): its bar is h-16 (4rem),
-       but the raised center Deposit button pops up an extra 2rem above
-       that via its own -mt-8, so 4rem alone left it overlapping the
-       message input box above -- 6.5rem clears the button too, plus a
-       little breathing room, on top of the safe-area inset the bar itself
-       pads with. -->
+       of the app shell, not a full takeover of it) using its exact height
+       (h-16) plus the safe-area inset it itself pads with. -->
   <div class="h-[100dvh] bg-background overflow-hidden">
     <TopNav />
     <SideNav />
     <MobileBottomNav />
-    <main class="md:ml-64 h-full flex flex-col pt-[calc(5rem+var(--install-banner-h))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-0">
+    <main class="md:ml-64 h-full flex flex-col pt-[calc(5rem+var(--install-banner-h))] pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       <!-- No padding/rounding/border around this -- a dedicated chat page
            should fill the space edge to edge like a real chat app, not sit
            inside a card. -->
