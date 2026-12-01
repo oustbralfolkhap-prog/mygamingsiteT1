@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-background flex items-center justify-center overflow-hidden relative">
     <!-- Atmospheric Background: a single pre-composed mosaic image (built
-         from our own game cover art, see src/assets/auth-background.jpg)
+         from our own game cover art, see src/assets/auth-background.webp)
          instead of a live CSS grid -- no per-tile aspect-ratio/crop logic
          to fight with, it's just one static image. -->
     <div class="fixed inset-0 z-0 overflow-hidden">
@@ -362,7 +362,7 @@ import { useUiStore } from '@/store/ui'
 import api, { getGuestToken, clearGuestToken } from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import OtpInput from '@/components/ui/OtpInput.vue'
-import authBackground from '@/assets/auth-background.jpg'
+import authBackground from '@/assets/auth-background.webp'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
