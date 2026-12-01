@@ -3,13 +3,18 @@
     <!-- Atmospheric Background: a single pre-composed mosaic image (built
          from our own game cover art, see src/assets/auth-background.webp)
          instead of a live CSS grid -- no per-tile aspect-ratio/crop logic
-         to fight with, it's just one static image. -->
-    <div class="fixed inset-0 z-0 overflow-hidden">
+         to fight with, it's just one static image. `absolute`, not `fixed` --
+         a fixed full-bleed background gets resized by mobile browsers as
+         their address bar collapses/expands during scroll, which made this
+         image visibly zoom in/out while scrolling on mobile. `absolute`
+         anchors it to this (already `relative`) page wrapper instead of the
+         viewport, so it's immune to that. -->
+    <div class="absolute inset-0 z-0 overflow-hidden">
       <img :src="authBackground" alt="" class="absolute inset-0 w-full h-full object-cover" />
       <div class="absolute inset-0 bg-[#16130B]/50"></div>
     </div>
-    <div class="fixed top-1/4 left-1/4 w-64 h-64 bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
-    <div class="fixed bottom-1/4 right-1/4 w-96 h-96 bg-secondary/10 rounded-full blur-[120px] pointer-events-none"></div>
+    <div class="absolute top-1/4 left-1/4 w-64 h-64 bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
+    <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-secondary/10 rounded-full blur-[120px] pointer-events-none"></div>
 
     <!-- Back to Lobby link in top-left -->
     <div class="fixed top-6 left-6 z-20">
