@@ -81,17 +81,6 @@
               <span>{{ loading ? 'Signing In...' : 'Sign In to Terminal' }}</span>
             </button>
           </form>
-
-          <!-- Audit Policy & Warning -->
-          <div class="bg-[#1c1407] rounded-lg border border-primary/10 p-md space-y-xs">
-            <div class="flex items-center gap-xs text-[10px] font-bold text-primary tracking-wider uppercase">
-              <span class="material-symbols-outlined text-sm">gavel</span>
-              Security Audit Policy
-            </div>
-            <p class="text-[11px] text-on-surface-variant leading-relaxed">
-              This terminal is strictly for authorized Fortune Palace staff. All operations, IP addresses, session data, and database mutations are encrypted, audited, and logged. Unauthorized attempts are subject to disciplinary action and law enforcement prosecution.
-            </p>
-          </div>
         </div>
         
         <!-- Gold Accent Line -->
