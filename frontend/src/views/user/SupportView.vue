@@ -92,7 +92,7 @@
         </div>
 
         <!-- Message Input box -->
-        <div class="p-md sm:p-lg border-t border-outline-variant bg-surface-container">
+        <div class="p-md sm:p-lg pb-lg sm:pb-xl border-t border-outline-variant bg-surface-container">
           <div class="flex gap-sm sm:gap-md items-center bg-surface-container-low rounded-2xl border border-outline-variant/60 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 transition-all p-sm pl-md">
             <button @click="triggerFileInput" class="w-10 h-10 text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center flex-shrink-0">
               <span class="material-symbols-outlined">image</span>
