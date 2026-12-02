@@ -3,7 +3,7 @@
        on mobile for a logged-in player -- see MobileBottomNav), since that
        bar is also fixed to the bottom of the screen and would otherwise
        overlap this panel/button. -->
-  <div class="fixed right-6 z-50 flex flex-col items-end max-w-[calc(100vw-2rem)] sm:max-w-none"
+  <div ref="widgetEl" class="fixed right-6 z-50 flex flex-col items-end max-w-[calc(100vw-2rem)] sm:max-w-none"
     :class="auth.isLoggedIn ? 'bottom-[5.5rem] md:bottom-6' : 'bottom-6'">
     <!-- Mini Chat Panel -->
     <Transition name="slide-up">
@@ -172,6 +172,18 @@ const chatEl           = ref(null)
 const fileInput         = ref(null)
 const attachmentPreview = ref(null)
 const lightboxImage     = ref(null)
+const widgetEl          = ref(null)
+
+// Closes the panel on any click that lands outside this whole widget
+// (button + panel + lightbox, all under the same ref). mousedown, not
+// click, so it fires before whatever was clicked handles its own click
+// -- otherwise a click inside the newly-focused element right behind the
+// panel could get swallowed by the panel's own disappearing act.
+function handleClickOutside(event) {
+  if (ui.isChatOpen && widgetEl.value && !widgetEl.value.contains(event.target)) {
+    ui.isChatOpen = false
+  }
+}
 
 import { io } from 'socket.io-client'
 
@@ -223,6 +235,8 @@ function waitForAuthResolved(timeoutMs = 4000) {
 // Initialize widget features for whoever is here -- a real session or a
 // freshly-minted guest one.
 onMounted(async () => {
+  document.addEventListener('mousedown', handleClickOutside)
+
   if (auth.token && !auth.user) {
     await waitForAuthResolved()
   }
@@ -250,6 +264,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   disconnectSocket()
+  document.removeEventListener('mousedown', handleClickOutside)
 })
 
 // Watch the open state.

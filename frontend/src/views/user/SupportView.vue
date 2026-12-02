@@ -5,12 +5,15 @@
        the screen like a real chat app. pb-[...] on <main> clears the fixed
        MobileBottomNav (which still renders here -- this is additive on top
        of the app shell, not a full takeover of it) using its exact height
-       (h-16) plus the safe-area inset it itself pads with. -->
+       (h-16) plus the safe-area inset it itself pads with -- only while
+       logged in, since MobileBottomNav itself only renders then too; a
+       guest has no bar to clear, so the page should use the full height. -->
   <div class="h-[100dvh] bg-background overflow-hidden">
     <TopNav />
     <SideNav />
     <MobileBottomNav />
-    <main class="md:ml-64 h-full flex flex-col pt-[calc(5rem+var(--install-banner-h))] pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+    <main class="md:ml-64 h-full flex flex-col pt-[calc(5rem+var(--install-banner-h))]"
+      :class="auth.isLoggedIn ? 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0' : 'pb-0'">
       <!-- No padding/rounding/border around this -- a dedicated chat page
            should fill the space edge to edge like a real chat app, not sit
            inside a card. -->
