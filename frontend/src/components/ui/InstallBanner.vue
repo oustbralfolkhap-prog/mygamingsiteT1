@@ -54,7 +54,14 @@ function wasInstalled() {
 
 const dismissed = ref(false)
 const alreadyInstalled = ref(isStandalone() || wasInstalled())
-const isIos = ref(/iphone|ipad|ipod/i.test(window.navigator.userAgent) && !/crios|fxios/i.test(window.navigator.userAgent))
+// No browser on iOS -- Safari, Chrome, Firefox, whatever -- ever fires
+// beforeinstallprompt; Apple only allows its own WebKit engine on iOS, and
+// that engine never supports it. Previously excluded Chrome/Firefox here
+// (crios/fxios), which showed them the real "Install" button instead of
+// manual instructions -- promptInstall() silently no-ops with nothing to
+// prompt, since deferredInstallPrompt never gets set on iOS regardless of
+// browser, so the button just did nothing when tapped.
+const isIos = ref(/iphone|ipad|ipod/i.test(window.navigator.userAgent))
 
 // Per product decision: only show right after a real login/register/OAuth
 // completes this session (see store/auth.js's justLoggedIn), not on every
