@@ -39,6 +39,19 @@ function splitCustomerName(user) {
 // have no way to know which user/amount it belongs to.
 const CLOVER_DEPOSIT_METHODS = ['card', 'google_pay', 'apple_pay'];
 
+// Lets the Wallet page hide Card/Google Pay/Apple Pay from the available
+// methods list entirely when Clover hasn't been set up yet, instead of
+// showing buttons that would just fail at checkout-session creation.
+router.get('/status', protect, async (req, res) => {
+  try {
+    const { merchantId, privateToken } = await getCloverCredentials();
+    res.json({ success: true, data: { configured: !!(merchantId && privateToken) } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
 router.post('/checkout-session', protect, financialLimiter, async (req, res) => {
   try {
     const amount = Number(req.body.amount);

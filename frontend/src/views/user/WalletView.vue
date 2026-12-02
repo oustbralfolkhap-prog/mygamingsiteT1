@@ -84,6 +84,10 @@
                   </span>
                 </div>
               </div>
+
+              <div v-if="DEPOSIT_METHODS.length === 0" class="text-center py-xl text-sm text-on-surface-variant">
+                No deposit methods are available right now. Please contact support.
+              </div>
             </div>
 
             <!-- Expanded deposit panel (all 5 methods) -- replaces the list in
@@ -961,7 +965,7 @@ function bonusPercentFor(methodKey) {
   return methodKey === 'chime' ? currentTierConfig.value.chimeBonusPercent : currentTierConfig.value.otherGatewayBonusPercent
 }
 
-const DEPOSIT_METHODS = [
+const ALL_DEPOSIT_METHODS = [
   { key: 'chime', name: 'Chime', icon: chimeLogoUrl, iconBg: 'bg-[#112419] border border-green-500/20', action: () => openDepositModal('chime') },
   { key: 'paypal', name: 'PayPal', icon: paypalLogoUrl, iconBg: 'bg-[#0a152e] border border-blue-500/20', action: () => openDepositModal('paypal') },
   { key: 'google_pay', name: 'Google Pay', icon: googlePayLogoUrl, iconBg: 'bg-[#0a0e14] border border-outline-variant', action: () => openCloverDeposit('google_pay') },
@@ -969,9 +973,25 @@ const DEPOSIT_METHODS = [
   { key: 'card', name: 'Pay with Card', icon: null, dualIcons: [visaLogoUrl, mastercardLogoUrl], iconBg: 'bg-white border border-outline-variant', action: () => openCloverDeposit('card') }
 ]
 
+// Both account for admin not having actually configured these yet -- Chime/
+// PayPal need a matching active ReceivingAccount, Google Pay/Apple Pay/Card
+// all route through the same Clover credentials, so one flag covers all
+// three. Default to hiding rather than showing until each check resolves,
+// so a half-loaded page never offers a method that would just fail at
+// checkout.
+const cloverConfigured = ref(false)
+const DEPOSIT_METHODS = computed(() => ALL_DEPOSIT_METHODS.filter(m => {
+  if (m.key === 'chime' || m.key === 'paypal') {
+    return receivingAccounts.value.some(acc => acc.type === m.key)
+  }
+  return cloverConfigured.value
+}))
+
 onMounted(async () => {
   ensureTiersLoaded()
   api.get('/bonuses/public-settings').then(({ data }) => { bonusSettings.value = data.data }).catch(() => {})
+  api.get('/payments/receiving-accounts').then(({ data }) => { receivingAccounts.value = data.data }).catch(() => {})
+  api.get('/payments/clover/status').then(({ data }) => { cloverConfigured.value = data.data.configured }).catch(() => {})
   await fetchMyPayments(false)
   startWalletPolling()
   document.addEventListener('visibilitychange', handleWalletVisibility)
