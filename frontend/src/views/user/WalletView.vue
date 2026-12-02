@@ -244,7 +244,7 @@
                     <span>Minimum deposit amount is $5. Do not deposit below $5.</span>
                   </div>
 
-                  <button @click="depositStep = 'verify'"
+                  <button @click="depositStep = 'verify'; scrollDepositPanelIntoView()"
                     class="w-full py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer text-on-primary"
                     :class="depositMethod === 'chime' ? 'bg-gradient-to-r from-green-600 to-green-500 hover:brightness-110' : 'bg-gradient-to-r from-blue-600 to-blue-500 hover:brightness-110'">
                     I Have Sent The Payment <span class="material-symbols-outlined text-lg">arrow_forward</span>
@@ -1036,6 +1036,16 @@ function closeDepositModal() {
   expandedDepositMethod.value = null
 }
 
+// The instructions screen is much taller than the verify-proof screen that
+// replaces it in place -- on mobile, switching while scrolled down into the
+// instructions left the shorter verify screen's content above the fold,
+// looking blank/empty until the user manually scrolled back up themselves.
+function scrollDepositPanelIntoView() {
+  nextTick(() => {
+    document.getElementById('deposit-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+
 // Back arrow inside the expanded panel: steps back one screen (verify ->
 // instructions, or opened -> amount), or collapses to the method list if
 // already on the first screen.
@@ -1050,6 +1060,7 @@ function goBackDepositStep() {
   }
   if (depositStep.value === 'verify') {
     depositStep.value = 'instructions'
+    scrollDepositPanelIntoView()
   } else {
     closeDepositModal()
   }
