@@ -36,11 +36,11 @@
 
           <!-- CTAs -->
           <div class="flex flex-wrap gap-sm sm:gap-md">
-            <router-link :to="auth.isLoggedIn ? '/wallet' : '/register'"
-              class="flex-1 min-w-[200px] gold-gradient text-on-primary px-lg py-md rounded-xl font-bold text-sm sm:text-base shadow-gold flex items-center justify-center gap-xs active:scale-95 transition-all">
+            <button type="button" @click="auth.isLoggedIn ? goToDeposit() : router.push('/register')"
+              class="flex-1 min-w-[200px] gold-gradient text-on-primary px-lg py-md rounded-xl font-bold text-sm sm:text-base shadow-gold flex items-center justify-center gap-xs active:scale-95 transition-all cursor-pointer">
               <span class="material-symbols-outlined text-lg" style="font-variation-settings:'FILL' 1">redeem</span>
               {{ heroDepositCtaLabel }}
-            </router-link>
+            </button>
             <button @click="handleReferClick"
               class="flex-1 min-w-[200px] bg-secondary-container text-on-secondary-container px-lg py-md rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-xs active:scale-95 transition-all hover:brightness-110 cursor-pointer">
               <span class="material-symbols-outlined text-lg">group_add</span>
@@ -213,6 +213,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { useDepositLink } from '@/composables/useDepositLink'
 import TopNav          from '@/components/layout/TopNav.vue'
 import SideNav         from '@/components/layout/SideNav.vue'
 import AppFooter       from '@/components/layout/AppFooter.vue'
@@ -226,6 +227,7 @@ import heroImage from '@/assets/hero-casino-lounge.png'
 const auth = useAuthStore()
 const ui = useUiStore()
 const router = useRouter()
+const { goToDeposit } = useDepositLink()
 const gamesStore = useGamesStore()
 
 // ─── Hero stats -- real numbers, not the hardcoded marketing copy from the

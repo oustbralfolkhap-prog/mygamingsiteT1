@@ -16,7 +16,9 @@
               <span class="material-symbols-outlined text-primary text-2xl md:text-3xl" style="font-variation-settings:'FILL' 1">casino</span>
               Daily Spin Wheel
             </h1>
-            <p class="text-on-surface-variant text-sm mt-0.5">Every 3rd deposit earns you a free spin for a shot at free play rewards.</p>
+            <p class="text-on-surface-variant text-sm mt-0.5">
+              {{ auth.isLoggedIn ? 'Every 3rd deposit earns you a free spin for a shot at free play rewards.' : 'Sign up and get a free spin for a shot at free play rewards.' }}
+            </p>
           </div>
           <div class="glass rounded-xl px-lg py-sm border border-primary/20 shadow-gold-sm text-center flex-shrink-0 self-start sm:self-center">
             <span class="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant block">Available Spins</span>
