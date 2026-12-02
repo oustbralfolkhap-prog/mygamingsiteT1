@@ -139,13 +139,13 @@ const justWon    = ref(false)
 // backend/config/spinSegments.js -- if you ever change one, change the other.
 const segments = ref([
   { label: '$1 Free Play', value: 1, type: 'freeplay', color: '#2A203D' },
-  { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
+  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b' },
   { label: '$3 Free Play', value: 3, type: 'freeplay', color: '#D4AF37' },
-  { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
+  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b' },
   { label: '$5 Free Play', value: 5, type: 'freeplay', color: '#5D03CA' },
-  { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' },
+  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b' },
   { label: '$10 Mega Win', value: 10, type: 'freeplay', color: '#B8860B' },
-  { label: '$0 Try Again', value: 0, type: 'no_prize', color: '#38342b' }
+  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b' }
 ])
 
 const spinData = ref({
