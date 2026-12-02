@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
+import { useUiStore } from '@/store/ui'
 
 // Every route's component is a dynamic import() (code-split by Vite into a
 // content-hashed /assets/*.js file). If a new build gets deployed while a
@@ -195,12 +196,33 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 })
 })
 
+// A click that closes a nav drawer/menu fires synchronously, but the actual
+// screen change waits on this whole async guard PLUS Vue Router's own async
+// resolution of the destination's lazy-loaded component (the real import()
+// fetch, which happens after next() here and before afterEach below) -- on a
+// slow connection that gap can run for seconds with nothing on screen
+// indicating anything is happening, since whatever closed (a menu, a drawer)
+// already closed instantly. Delayed so a fast/cached transition never shows
+// it at all -- only a transition still pending after 200ms does.
+let navigationLoadingTimer = null
+
+function clearNavigationLoading() {
+  if (navigationLoadingTimer) {
+    clearTimeout(navigationLoadingTimer)
+    navigationLoadingTimer = null
+  }
+  useUiStore().stopLoading()
+}
+
 router.beforeEach(async (to, from, next) => {
   // See lazyLoad()/reloadForStaleChunk() above -- this is the real intended
   // destination to restore after a stale-chunk reload, captured before any
   // async guard logic or component resolution (which is where the failure
   // would happen) runs.
   lastAttemptedPath = to.fullPath
+
+  clearNavigationLoading()
+  navigationLoadingTimer = setTimeout(() => useUiStore().startLoading(), 200)
 
   const auth = useAuthStore()
 
@@ -228,6 +250,8 @@ function setMetaByName(name, content) {
 }
 
 router.afterEach((to) => {
+  clearNavigationLoading()
+
   // Update document title dynamically
   if (to.meta.title) {
     document.title = to.meta.title
@@ -270,6 +294,7 @@ router.afterEach((to) => {
 // lazyLoad()'s own per-import catch is what actually fires for the normal
 // click-a-nav-link case.
 router.onError((error) => {
+  clearNavigationLoading()
   const isChunkLoadError = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(error?.message || '')
   if (isChunkLoadError) {
     reloadForStaleChunk()
