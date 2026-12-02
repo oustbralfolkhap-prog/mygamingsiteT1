@@ -92,7 +92,7 @@
             View All
           </router-link>
         </div>
-        <div ref="trendingScrollEl" class="flex gap-lg overflow-x-auto pb-md" style="scrollbar-width:none"
+        <div ref="trendingScrollEl" class="flex gap-lg overflow-x-auto pb-md" style="scrollbar-width:none; touch-action: pan-x; -webkit-overflow-scrolling: touch;"
           @mouseenter="pauseTrendingAutoScroll" @mouseleave="resumeTrendingAutoScroll" @scroll="onTrendingManualScroll" @touchstart="disableTrendingAutoScroll">
           <div v-for="game in trendingGames" :key="game.id"
             class="min-w-[260px] h-[320px] rounded-2xl overflow-hidden glass relative group flex-shrink-0 cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300"
@@ -340,7 +340,14 @@ function handleGameClick(game) {
 // the row. Driven by rAF at a slow constant speed rather than discrete
 // scrollBy() jumps so it reads as one continuous slide instead of
 // slide-then-pause-then-slide. Any manual scroll (wheel/trackpad/drag)
-// disables the auto-slide permanently so it never fights the user.
+// disables the auto-slide permanently so it never fights the user. The
+// template's touch-action: pan-x is load-bearing on iOS specifically --
+// WebKit decides whether a touch gesture belongs to this horizontal
+// scroller or the page's own vertical scroll on first contact, and without
+// an explicit pan-x hint it reliably picks the page, making this row feel
+// completely unscrollable by touch even though touchstart already hands it
+// off correctly (Android Chrome didn't need this -- likely an iOS-specific
+// WebKit quirk, not reproduced locally).
 const trendingScrollEl = ref(null)
 let trendingRafId = null
 const TRENDING_SCROLL_SPEED = 0.6 // px per frame
