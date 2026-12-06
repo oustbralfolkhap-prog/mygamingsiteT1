@@ -312,7 +312,7 @@ async function creditCloverDeposit(payment) {
       );
       if (referral && bonusSettings.referralBonusEnabled && bonusSettings.referralBonusPercent > 0) {
         const referralBonusAmount = roundMoney(payment.amount * bonusSettings.referralBonusPercent / 100);
-        await User.findByIdAndUpdate(referral.referrerId, { $inc: { depositBalance: referralBonusAmount } });
+        await User.findByIdAndUpdate(referral.referrerId, { $inc: { depositBalance: referralBonusAmount, walletWithdrawPrincipal: referralBonusAmount } });
         referral.bonusAmount = referralBonusAmount;
         await referral.save();
         await ScoreTransaction.create({

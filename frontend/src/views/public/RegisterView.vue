@@ -43,7 +43,7 @@
 
           <!-- Sign In / Create Account tabs -->
           <div class="flex bg-surface-container-low/60 rounded-xl p-1 gap-1">
-            <router-link :to="{ path: '/login', query: { redirect: route.query.redirect } }"
+            <router-link :to="{ path: '/login', query: route.query }"
               class="flex-1 text-center py-sm rounded-lg font-bold text-sm transition-all no-underline text-on-surface-variant hover:text-white">
               Sign In
             </router-link>
