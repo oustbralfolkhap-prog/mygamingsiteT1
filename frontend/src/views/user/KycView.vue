@@ -91,10 +91,12 @@
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Gender <span class="normal-case font-normal">(optional)</span></label>
-                <div class="grid grid-cols-3 gap-xs">
-                  <button type="button" v-for="g in ['male', 'female', 'other']" :key="g" @click="form.gender = form.gender === g ? '' : g"
-                    class="p-md rounded-lg text-xs font-bold uppercase tracking-wide border transition-all capitalize"
-                    :class="form.gender === g ? 'gold-gradient text-on-primary border-transparent' : 'border-outline-variant text-on-surface-variant hover:border-primary/40'">{{ g }}</button>
+                <div class="relative">
+                  <select v-model="form.gender" class="input-field bg-[#110e07] appearance-none pr-10">
+                    <option value="">Select gender</option>
+                    <option v-for="g in ['male', 'female', 'other']" :key="g" :value="g" class="capitalize">{{ g.charAt(0).toUpperCase() + g.slice(1) }}</option>
+                  </select>
+                  <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-lg">expand_more</span>
                 </div>
               </div>
             </div>
