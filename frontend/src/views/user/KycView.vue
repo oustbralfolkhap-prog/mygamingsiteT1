@@ -81,7 +81,7 @@
                 <div class="relative">
                   <select v-model="form.nationality" @change="errors.nationality = ''"
                     :ref="el => fieldRefs.nationality = el"
-                    class="input-field bg-[#110e07] appearance-none pr-10" :class="errors.nationality ? '!border-error' : ''">
+                    class="input-field appearance-none pr-10" :class="errors.nationality ? '!border-error' : ''">
                     <option value="" disabled>Select nationality</option>
                     <option v-for="c in countries" :key="c" :value="c">{{ c }}</option>
                   </select>
@@ -92,7 +92,7 @@
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Gender <span class="normal-case font-normal">(optional)</span></label>
                 <div class="relative">
-                  <select v-model="form.gender" class="input-field bg-[#110e07] appearance-none pr-10">
+                  <select v-model="form.gender" class="input-field appearance-none pr-10">
                     <option value="">Select gender</option>
                     <option v-for="g in ['male', 'female', 'other']" :key="g" :value="g" class="capitalize">{{ g.charAt(0).toUpperCase() + g.slice(1) }}</option>
                   </select>
@@ -115,7 +115,7 @@
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Country <span class="text-primary">*</span></label>
                 <div class="relative">
                   <select v-model="form.country" @change="errors.country = ''" :ref="el => fieldRefs.country = el"
-                    class="input-field bg-[#110e07] appearance-none pr-10" :class="errors.country ? '!border-error' : ''">
+                    class="input-field appearance-none pr-10" :class="errors.country ? '!border-error' : ''">
                     <option value="" disabled>Select country of residence</option>
                     <option v-for="c in countries" :key="c" :value="c">{{ c }}</option>
                   </select>
