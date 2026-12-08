@@ -212,9 +212,9 @@
               </div>
 
               <!-- Terms / Age Confirmation -->
-              <label class="flex items-start gap-sm text-[10px] text-on-surface-variant leading-relaxed cursor-pointer">
-                <input v-model="termsAccepted" type="checkbox" class="mt-0.5 w-4 h-4 flex-shrink-0 accent-primary cursor-pointer" />
-                <span>I confirm I am 18+ and agree to the Terms of Service.</span>
+              <label class="flex items-center gap-sm text-[10px] text-on-surface-variant leading-relaxed cursor-pointer">
+                <input v-model="termsAccepted" type="checkbox" class="w-4 h-4 flex-shrink-0 accent-primary cursor-pointer" />
+                <span>I agree to <router-link to="/terms" class="underline text-primary hover:text-primary/80" @click.stop>Terms & Conditions</router-link> and <router-link to="/privacy-policy" class="underline text-primary hover:text-primary/80" @click.stop>Privacy Policy</router-link></span>
               </label>
 
               <!-- Submit Register -->
@@ -351,7 +351,7 @@ async function registerEmail() {
     hasErrors = true
   }
   if (!termsAccepted.value) {
-    formErrors.value.general = 'Please confirm you are 18+ and agree to the Terms of Service to continue.'
+    formErrors.value.general = 'Please agree to the Terms & Conditions and Privacy Policy to continue.'
     hasErrors = true
   }
 
