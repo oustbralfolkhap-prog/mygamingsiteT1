@@ -23,8 +23,8 @@
           <div class="glass rounded-xl px-lg py-sm border border-primary/20 shadow-gold-sm text-center flex-shrink-0 self-start sm:self-center">
             <span class="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant block">Available Spins</span>
             <div class="flex items-baseline justify-center gap-xs mt-0.5">
-              <span class="font-display font-bold text-2xl text-primary">{{ spinData.spinsAvailable }}</span>
-              <span class="text-xs text-on-surface-variant font-semibold">spin{{ spinData.spinsAvailable === 1 ? '' : 's' }}</span>
+              <span class="font-display font-bold text-2xl text-primary">{{ displaySpinsAvailable }}</span>
+              <span class="text-xs text-on-surface-variant font-semibold">spin{{ displaySpinsAvailable === 1 ? '' : 's' }}</span>
             </div>
           </div>
         </div>
@@ -116,7 +116,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
@@ -151,6 +151,10 @@ const segments = ref([
 const spinData = ref({
   spinsAvailable: 0
 })
+
+// Guests can't actually spin yet (sign-up is required first), but the badge
+// should still advertise the free spin waiting for them once they do.
+const displaySpinsAvailable = computed(() => auth.isLoggedIn ? spinData.value.spinsAvailable : 1)
 
 onMounted(async () => {
   if (!auth.isLoggedIn) return
