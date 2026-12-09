@@ -22,7 +22,7 @@
 
       <!-- Grid -->
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-lg">
-        <router-link v-for="game in filteredGames" :key="game.id" :to="`/games/${game.id}`"
+        <router-link v-for="(game, index) in filteredGames" :key="game.id" :to="`/games/${game.id}`"
           @click="handleGameClick($event, game)"
           class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40 relative">
 
@@ -34,9 +34,13 @@
             <span v-if="game.isNew" class="badge-new">NEW</span>
           </div>
 
-          <!-- Game Cover Graphic -->
+          <!-- Game Cover Graphic -- the first couple of rows are already on
+               screen at load, so they're fetched eagerly and at high
+               priority instead of competing with (or waiting behind) the
+               JS/API calls; everything past that stays lazy since it's
+               off-screen until scrolled to anyway. -->
           <div v-if="getGameCover(game.id)" class="aspect-[143/209] w-full overflow-hidden relative bg-[#171324]">
-            <img :src="getGameCover(game.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+            <img :src="getGameCover(game.id)" :loading="index < 10 ? 'eager' : 'lazy'" :fetchpriority="index < 5 ? 'high' : 'auto'" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
             <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
           </div>
 
@@ -96,9 +100,14 @@ const gamesWithCovers = [
   'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'
 ]
 
+// Source images are 896x1200 originals -- without a resize transform,
+// Cloudinary was serving that full resolution for every grid thumbnail
+// (which only ever displays at ~150-300px wide), downloading 4-8x more
+// pixels than needed for every card on this page. w_450,c_fill,ar_143:209
+// matches the card's own aspect-[143/209] CSS so the crop lines up exactly.
 function getGameCover(gameId) {
   if (gamesWithCovers.includes(gameId)) {
-    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
+    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/w_450,c_fill,ar_143:209,f_auto,q_auto/game_logos/${gameId}.png`
   }
   return ''
 }

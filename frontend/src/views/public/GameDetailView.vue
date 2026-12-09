@@ -26,7 +26,7 @@
       <section class="relative w-full overflow-hidden sm:h-[60vh] sm:min-h-[420px]">
         <div class="absolute inset-0 z-0 bg-[#11091c]">
           <div v-if="game && getGameCover(game.id)" class="absolute inset-0 bg-cover bg-center opacity-25 blur-md scale-105"
-            :style="`background-image: url(${getGameCover(game.id)})`"></div>
+            :style="`background-image: url(${getGameCover(game.id, 60)})`"></div>
           <div v-else class="absolute inset-0"
             :style="`background: linear-gradient(135deg, ${game?.color1 || '#1a0a2e'} 0%, ${game?.color2 || '#2d1144'} 100%)`"></div>
         </div>
@@ -36,7 +36,7 @@
         <div class="relative z-10 flex flex-col items-center justify-center pt-xl sm:pt-0 sm:h-full sm:flex-row sm:items-end sm:justify-start px-margin-mobile md:px-margin-desktop pb-md sm:pb-xl max-w-7xl mx-auto w-full">
           <!-- Game Cover Card on Left -->
           <div v-if="game && getGameCover(game.id)" class="w-48 sm:w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mb-lg sm:mb-0 sm:mr-xl flex-shrink-0 transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative">
-            <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover" />
+            <img :src="getGameCover(game.id)" fetchpriority="high" class="absolute inset-0 w-full h-full object-cover" />
           </div>
 
           <div class="flex flex-col items-center text-center sm:items-start sm:text-left sm:flex-grow sm:justify-end z-10">
@@ -335,7 +335,7 @@
             class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40">
 
             <div v-if="getGameCover(rg.id)" class="aspect-[143/209] w-full overflow-hidden relative bg-[#171324]">
-              <img :src="getGameCover(rg.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              <img :src="getGameCover(rg.id, 450)" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
             </div>
             <div v-else class="aspect-[143/209] w-full flex flex-col items-center justify-center p-lg relative"
@@ -702,9 +702,18 @@ const gamesWithCovers = [
   'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'
 ]
 
-function getGameCover(gameId) {
+// Source images are 896x1200 originals -- without a resize transform,
+// Cloudinary was serving that full resolution everywhere on this page, even
+// for the small cover cards (~150-250px wide) and the blurred background
+// (which only needs a handful of pixels since it's blurred anyway). `width`
+// lets each call site request roughly what it actually displays; c_fill,
+// ar_143:209 matches the cards' own aspect-[143/209] CSS so the crop lines
+// up exactly (skipped for the blurred background, which isn't cropped to
+// that ratio).
+function getGameCover(gameId, width = 300) {
   if (gameId && gamesWithCovers.includes(gameId)) {
-    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
+    const crop = width <= 100 ? '' : ',c_fill,ar_143:209'
+    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/w_${width}${crop},f_auto,q_auto/game_logos/${gameId}.png`
   }
   return ''
 }

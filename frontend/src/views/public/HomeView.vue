@@ -94,7 +94,7 @@
         </div>
         <div ref="trendingScrollEl" class="flex gap-lg overflow-x-auto pb-md" style="scrollbar-width:none; touch-action: pan-x; -webkit-overflow-scrolling: touch;"
           @mouseenter="pauseTrendingAutoScroll" @mouseleave="resumeTrendingAutoScroll" @scroll="onTrendingManualScroll" @touchstart="disableTrendingAutoScroll">
-          <div v-for="game in trendingGames" :key="game.id"
+          <div v-for="(game, index) in trendingGames" :key="game.id"
             class="min-w-[260px] h-[320px] rounded-2xl overflow-hidden glass relative group flex-shrink-0 cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300"
             @click="handleGameClick(game)">
             
@@ -107,7 +107,12 @@
             </div>
 
             <div v-if="getGameCover(game.id)" class="w-full h-full bg-[#171324] relative overflow-hidden">
-              <img :src="getGameCover(game.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              <!-- This whole row sits in a horizontal-scroll strip right at
+                   the top of the page -- every card is already adjacent to
+                   the viewport, so "lazy" wasn't actually deferring
+                   anything past the first few, just slowing them down.
+                   Eager + high priority for what's visible on load. -->
+              <img :src="getGameCover(game.id)" :loading="index < 4 ? 'eager' : 'lazy'" :fetchpriority="index < 4 ? 'high' : 'auto'" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/95 via-transparent to-transparent pointer-events-none z-20"></div>
             </div>
             <div v-else class="w-full h-full"
@@ -278,9 +283,14 @@ const gamesWithCovers = [
   'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'
 ]
 
+// Source images are 896x1200 originals -- without a resize transform,
+// Cloudinary was serving that full resolution for every trending-card
+// thumbnail (which only ever displays at ~150-300px wide), downloading
+// 4-8x more pixels than needed. w_450,c_fill,ar_143:209 matches the card's
+// own aspect-[143/209] CSS so the crop lines up exactly.
 function getGameCover(gameId) {
   if (gamesWithCovers.includes(gameId)) {
-    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
+    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/w_450,c_fill,ar_143:209,f_auto,q_auto/game_logos/${gameId}.png`
   }
   return ''
 }
