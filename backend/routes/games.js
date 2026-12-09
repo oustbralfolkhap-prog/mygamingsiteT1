@@ -8,6 +8,7 @@ const financialLimiter = require('../middleware/financialLimiter');
 const { decrypt } = require('../config/encryption');
 const { getTierConfig } = require('../config/tiers');
 const { getCached, setCached } = require('../config/simpleCache');
+const { BONUS_MIN_REDEEM_MULTIPLIER } = require('../config/bonusWallet');
 const router = express.Router();
 
 // GameAccount.password is encrypted at rest (see models/GameAccount.js) — this
@@ -513,7 +514,7 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
       status: 'completed'
     });
 
-    res.json({ success: true, data: { account, transaction, userBalances: { depositBalance: user.depositBalance, bonusBalance: user.bonusBalance } } });
+    res.json({ success: true, data: { account: withDecryptedPassword(account), transaction, userBalances: { depositBalance: user.depositBalance, bonusBalance: user.bonusBalance } } });
   } catch (error) {
     console.error('[GameAccount] Add score failed:', error.message);
     res.status(500).json({ success: false, message: 'An error occurred. Please contact support.' });
@@ -613,11 +614,15 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
           message: `Withdrawal locked. For deposits, your game score must be at least ${tierConfig.minRedeemMultiplier}x the charged amount ($${minRequired.toFixed(2)}) at your ${tierConfig.label} tier. Your current score is $${account.balance.toFixed(2)}.`
         });
       }
+    } else if (isBonusSourced) {
+      minRequired = BONUS_MIN_REDEEM_MULTIPLIER * account.lastChargedAmount;
+      if (account.balance < minRequired) {
+        return res.status(400).json({
+          success: false,
+          message: `Withdrawal locked. For bonus-sourced accounts, your game score must be at least ${BONUS_MIN_REDEEM_MULTIPLIER}x the charged amount ($${minRequired.toFixed(2)}). Your current score is $${account.balance.toFixed(2)}.`
+        });
+      }
     }
-    // Bonus-sourced has no extra floor beyond the general $1-to-redeem check
-    // above -- the old $10 floor existed to make the 10% conversion math round
-    // to a non-zero cent amount, which no longer applies now that bonus-sourced
-    // redeems pay out at 100% (see below).
 
     // The FULL balance always comes out of the game account (and the external
     // game, below) -- redeeming never leaves a playable remainder behind.
@@ -735,7 +740,7 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
     res.json({
       success: true,
       data: {
-        account,
+        account: withDecryptedPassword(account),
         transaction,
         userBalances: {
           depositBalance: user.depositBalance,
