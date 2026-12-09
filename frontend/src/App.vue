@@ -4,7 +4,9 @@
          auth-callback have no navbar for the banner to sit above, and pushing
          a fixed top offset there with nothing compensating for it would just
          cover their own content. -->
-    <InstallBanner v-if="hasNavbar" />
+    <ClientOnly v-if="hasNavbar">
+      <InstallBanner />
+    </ClientOnly>
     <router-view v-slot="{ Component, route: currentRoute }">
       <!-- Only the login/register swap gets a cross-fade -- scoped narrowly
            so every other route keeps its exact previous (no-transition)
@@ -15,7 +17,9 @@
       <component v-else :is="Component" />
     </router-view>
     <!-- Global Chat Widget (shown to everyone, logged in or not, on non-support pages -- see ChatWidget.vue for the guest-session bootstrap) -->
-    <ChatWidget v-if="!isOnSupportPage" />
+    <ClientOnly v-if="!isOnSupportPage">
+      <ChatWidget />
+    </ClientOnly>
     <Snackbar />
     <LoadingScreen v-if="ui.screenLoading" :message="ui.loadingMessage" />
   </div>
@@ -29,6 +33,7 @@ import { useGamesStore } from '@/store/games'
 import Snackbar from '@/components/ui/Snackbar.vue'
 import LoadingScreen from '@/components/ui/LoadingScreen.vue'
 import InstallBanner from '@/components/ui/InstallBanner.vue'
+import ClientOnly from '@/components/ui/ClientOnly.vue'
 
 // Lazy-loaded: pulls in socket.io-client, so it's split out of the main
 // bundle and only fetched once this component actually mounts (immediately,

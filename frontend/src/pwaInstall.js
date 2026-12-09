@@ -9,14 +9,19 @@ import { ref } from 'vue'
 // logging in.
 export const deferredInstallPrompt = ref(null)
 
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault()
-  deferredInstallPrompt.value = e
-})
+// Guarded for SSG's Node-side prerender pass (no `window` there) -- this
+// module is imported unconditionally from main.js, so these top-level
+// listener registrations would otherwise throw during the build.
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault()
+    deferredInstallPrompt.value = e
+  })
 
-window.addEventListener('appinstalled', () => {
-  deferredInstallPrompt.value = null
-})
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt.value = null
+  })
+}
 
 export async function promptInstall() {
   const e = deferredInstallPrompt.value

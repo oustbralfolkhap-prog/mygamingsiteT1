@@ -4,7 +4,9 @@ import api from '@/composables/useApi'
 
 export const useAuthStore = defineStore('auth', () => {
   const user    = ref(null)
-  const token   = ref(localStorage.getItem('us_token') || null)
+  // Guarded for SSG's Node-side prerender pass (no localStorage there) --
+  // every real browser visit still reads the stored token normally.
+  const token   = ref(typeof localStorage !== 'undefined' ? localStorage.getItem('us_token') || null : null)
   const loading = ref(false)
   // True only for the remainder of the current browser session right after
   // a real login/register/OAuth completes (set in setToken(), the one

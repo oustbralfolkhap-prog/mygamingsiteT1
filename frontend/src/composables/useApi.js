@@ -11,6 +11,10 @@ const api = axios.create({
 // components/ui/ChatWidget.vue) so a logged-out visitor's support requests
 // still authenticate as their guest account.
 api.interceptors.request.use(config => {
+  // Guarded for SSG's Node-side prerender pass (no localStorage there) --
+  // it still makes the request, just unauthenticated, exactly right for the
+  // public endpoints (e.g. GET /games) that pass runs during a build.
+  if (typeof localStorage === 'undefined') return config
   const token = localStorage.getItem('us_token') || localStorage.getItem('us_guest_token')
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
@@ -23,6 +27,7 @@ api.interceptors.request.use(config => {
 api.interceptors.response.use(
   res => res,
   err => {
+    if (typeof localStorage === 'undefined') return Promise.reject(err)
     if (err.response?.status === 401) {
       const hadRealSession = !!localStorage.getItem('us_token')
       localStorage.removeItem('us_token')

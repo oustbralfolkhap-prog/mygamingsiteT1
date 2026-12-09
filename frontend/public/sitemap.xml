@@ -1,23 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- This static file is overwritten at build time by scripts/generate-sitemap.js
+     (see package.json's build script) with the live games catalog under the
+     correct fortunepalace.us domain -- it only exists so something valid ships
+     if that postbuild step is ever skipped. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://casinozehub.com/</loc><priority>1.0</priority></url>
-  <url><loc>https://casinozehub.com/games</loc><priority>0.9</priority></url>
-  <url><loc>https://casinozehub.com/login</loc><priority>0.5</priority></url>
-  <url><loc>https://casinozehub.com/register</loc><priority>0.5</priority></url>
-  <url><loc>https://casinozehub.com/privacy-policy</loc><priority>0.3</priority></url>
-  <url><loc>https://casinozehub.com/terms</loc><priority>0.3</priority></url>
-  <url><loc>https://casinozehub.com/games/fire_kirin</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/orion_stars</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/panda_masters</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/golden_treasure</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/vblink</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/milkyway</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/ultra_panda</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/egame</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/cash_machine</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/game_room</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/vegas_sweep</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/game_vault</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/juwa_2</loc><priority>0.7</priority></url>
-  <url><loc>https://casinozehub.com/games/juwa</loc><priority>0.7</priority></url>
+  <url><loc>https://fortunepalace.us/</loc><priority>1.0</priority></url>
+  <url><loc>https://fortunepalace.us/games</loc><priority>0.9</priority></url>
+  <url><loc>https://fortunepalace.us/login</loc><priority>0.5</priority></url>
+  <url><loc>https://fortunepalace.us/register</loc><priority>0.5</priority></url>
+  <url><loc>https://fortunepalace.us/privacy-policy</loc><priority>0.3</priority></url>
+  <url><loc>https://fortunepalace.us/terms</loc><priority>0.3</priority></url>
 </urlset>

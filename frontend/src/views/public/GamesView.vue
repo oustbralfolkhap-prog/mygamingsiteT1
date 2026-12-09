@@ -4,8 +4,8 @@
     <SideNav />
     <main class="md:ml-64 pt-[calc(6rem+var(--install-banner-h))] pb-xl px-margin-mobile md:px-margin-desktop">
       <div class="mb-xl">
-        <h1 class="font-display font-bold text-5xl text-on-surface">Game Library</h1>
-        <p class="text-on-surface-variant text-lg mt-1">{{ allGames.length }} premium games — high stakes, instant rewards</p>
+        <h1 class="font-display font-bold text-5xl text-on-surface">All Your Favorite Games, One Platform — Game Library</h1>
+        <p class="text-on-surface-variant text-lg mt-1">{{ allGames.length }} premium games, one account — high stakes, instant rewards</p>
       </div>
 
       <!-- Filters -->
@@ -22,7 +22,7 @@
 
       <!-- Grid -->
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-lg">
-        <router-link v-for="game in filteredGames" :key="game.id" :to="`/games/${game.id}`"
+        <router-link v-for="(game, index) in filteredGames" :key="game.id" :to="`/games/${game.id}`"
           @click="handleGameClick($event, game)"
           class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40 relative">
 
@@ -34,9 +34,13 @@
             <span v-if="game.isNew" class="badge-new">NEW</span>
           </div>
 
-          <!-- Game Cover Graphic -->
+          <!-- Game Cover Graphic -- the first couple of rows are already on
+               screen at load, so they're fetched eagerly and at high
+               priority instead of competing with (or waiting behind) the
+               JS/API calls; everything past that stays lazy since it's
+               off-screen until scrolled to anyway. -->
           <div v-if="getGameCover(game.id)" class="aspect-[143/209] w-full overflow-hidden relative bg-[#171324]">
-            <img :src="getGameCover(game.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+            <img :src="getGameCover(game.id)" :loading="index < 10 ? 'eager' : 'lazy'" :fetchpriority="index < 5 ? 'high' : 'auto'" :alt="`${game.displayName} — play online at Fortune Palace`" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
             <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
           </div>
 
@@ -63,7 +67,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onServerPrefetch } from 'vue'
 import TopNav          from '@/components/layout/TopNav.vue'
 import SideNav         from '@/components/layout/SideNav.vue'
 import AppFooter       from '@/components/layout/AppFooter.vue'
@@ -96,9 +100,14 @@ const gamesWithCovers = [
   'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'
 ]
 
+// Source images are 896x1200 originals -- without a resize transform,
+// Cloudinary was serving that full resolution for every grid thumbnail
+// (which only ever displays at ~150-300px wide), downloading 4-8x more
+// pixels than needed for every card on this page. w_450,c_fill,ar_143:209
+// matches the card's own aspect-[143/209] CSS so the crop lines up exactly.
 function getGameCover(gameId) {
   if (gamesWithCovers.includes(gameId)) {
-    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
+    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/w_450,c_fill,ar_143:209,f_auto,q_auto/game_logos/${gameId}.png`
   }
   return ''
 }
@@ -134,10 +143,29 @@ const GAME_STYLE = {
 const DEFAULT_STYLE = { icon: 'sports_esports', color1: '#1a0a2e', color2: '#2d1144' }
 
 // Usually a no-op by the time this page mounts -- App.vue already kicked this
-// off at boot (see store/games.js) -- but calling it again here is free
+// off at boot (see store/games.js) -- but awaiting it again here is free
 // (returns the cached/in-flight result) and keeps this page correct even if
-// someone lands here first via a direct link.
-onMounted(() => gamesStore.fetchGames())
+// someone lands here first via a direct link. Same global full-screen
+// LoadingScreen used by Home/Dashboard/Wallet/Spin/GameDetail (see App.vue +
+// store/ui.js) -- without this, the grid below just rendered empty (header/
+// footer visible, no games) for however long the catalog fetch took.
+onMounted(async () => {
+  const alreadyCached = gamesStore.loaded
+  if (!alreadyCached) ui.startLoading('Loading the game library...')
+  try {
+    await gamesStore.fetchGames()
+  } finally {
+    if (!alreadyCached) ui.stopLoading()
+  }
+})
+
+// onMounted never fires during vite-ssg's Node-side prerender pass -- without
+// this, the game grid would bake into the static HTML empty (or populated
+// only by luck, if App.vue's own unawaited fetchGames() call happened to
+// resolve before the renderer got here). onServerPrefetch is Vue's SSR-only
+// counterpart: ignored on the client, awaited by the server renderer before
+// it serializes this component's output.
+onServerPrefetch(() => gamesStore.fetchGames())
 
 const allGames = computed(() => gamesStore.games.map(g => ({
   ...g,

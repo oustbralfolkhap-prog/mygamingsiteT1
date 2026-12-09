@@ -7,9 +7,17 @@ import { useUiStore } from '@/store/ui'
 // and info tones alike) -- chat has its own distinct sound (see
 // components/ui/ChatWidget.vue) since that's a different kind of event. Self
 // -hosted (public/sounds/) so playback never depends on a third-party CDN
-// staying up.
-const bellSound = new Audio('/sounds/bell.mp3')
-bellSound.volume = 0.5
+// staying up. Lazily constructed (not at module load) -- `Audio` doesn't
+// exist in Node, and this store is imported by components that render
+// during vite-ssg's Node-side prerender pass.
+let bellSound = null
+function getBellSound() {
+  if (!bellSound) {
+    bellSound = new Audio('/sounds/bell.mp3')
+    bellSound.volume = 0.5
+  }
+  return bellSound
+}
 
 export const useNotificationsStore = defineStore('notifications', () => {
   const items = ref([])
@@ -86,8 +94,9 @@ export const useNotificationsStore = defineStore('notifications', () => {
     } else {
       ui.info(notification.message, 6000)
     }
-    bellSound.currentTime = 0
-    bellSound.play().catch(() => {})
+    const sound = getBellSound()
+    sound.currentTime = 0
+    sound.play().catch(() => {})
   }
 
   return { items, unreadCount, loaded, hasMore, loadingMore,

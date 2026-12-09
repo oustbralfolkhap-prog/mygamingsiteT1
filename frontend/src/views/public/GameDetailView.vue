@@ -8,10 +8,10 @@
            means nothing here would actually work right now. -->
       <section v-if="game?.underUpdate" class="px-margin-mobile md:px-margin-desktop py-3xl max-w-3xl mx-auto w-full text-center">
         <div v-if="getGameCover(game.id)" class="w-32 md:w-40 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mx-auto mb-lg bg-[#171324] relative">
-          <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover grayscale opacity-60" />
+          <img :src="getGameCover(game.id)" :alt="`${game?.displayName} cover art`" class="absolute inset-0 w-full h-full object-cover grayscale opacity-60" />
         </div>
         <span v-else class="material-symbols-outlined text-primary text-6xl block mb-lg">build</span>
-        <h2 class="font-display font-extrabold text-3xl md:text-5xl text-on-surface mb-md">{{ game?.displayName }} is Under Update</h2>
+        <h1 class="font-display font-extrabold text-3xl md:text-5xl text-on-surface mb-md">{{ game?.displayName }} is Under Update</h1>
         <p class="text-on-surface-variant text-base md:text-lg leading-relaxed mb-xl">
           This game is currently being updated by the provider and is temporarily unavailable. Please try again later, or pick another game below.
         </p>
@@ -26,7 +26,7 @@
       <section class="relative w-full overflow-hidden sm:h-[60vh] sm:min-h-[420px]">
         <div class="absolute inset-0 z-0 bg-[#11091c]">
           <div v-if="game && getGameCover(game.id)" class="absolute inset-0 bg-cover bg-center opacity-25 blur-md scale-105"
-            :style="`background-image: url(${getGameCover(game.id)})`"></div>
+            :style="`background-image: url(${getGameCover(game.id, 60)})`"></div>
           <div v-else class="absolute inset-0"
             :style="`background: linear-gradient(135deg, ${game?.color1 || '#1a0a2e'} 0%, ${game?.color2 || '#2d1144'} 100%)`"></div>
         </div>
@@ -36,7 +36,7 @@
         <div class="relative z-10 flex flex-col items-center justify-center pt-xl sm:pt-0 sm:h-full sm:flex-row sm:items-end sm:justify-start px-margin-mobile md:px-margin-desktop pb-md sm:pb-xl max-w-7xl mx-auto w-full">
           <!-- Game Cover Card on Left -->
           <div v-if="game && getGameCover(game.id)" class="w-48 sm:w-44 md:w-56 aspect-[143/209] rounded-2xl overflow-hidden shadow-gold border border-primary/30 mb-lg sm:mb-0 sm:mr-xl flex-shrink-0 transform hover:scale-102 transition-transform duration-300 bg-[#171324] z-10 relative">
-            <img :src="getGameCover(game.id)" class="absolute inset-0 w-full h-full object-cover" />
+            <img :src="getGameCover(game.id)" fetchpriority="high" :alt="`${game?.displayName} — play online at Fortune Palace`" class="absolute inset-0 w-full h-full object-cover" />
           </div>
 
           <div class="flex flex-col items-center text-center sm:items-start sm:text-left sm:flex-grow sm:justify-end z-10">
@@ -44,9 +44,9 @@
               <span class="bg-primary text-on-primary text-xs px-2 py-0.5 rounded-full font-bold" v-if="game?.hot">HOT</span>
               <span class="bg-secondary-container text-white text-xs px-2 py-0.5 rounded-full" v-if="game?.category">{{ game?.category }}</span>
             </div>
-            <h2 class="font-display font-extrabold text-3xl sm:text-5xl md:text-8xl text-white mb-lg tracking-tighter leading-tight">
+            <h1 class="font-display font-extrabold text-3xl sm:text-5xl md:text-8xl text-white mb-lg tracking-tighter leading-tight">
               {{ game?.displayName }}
-            </h2>
+            </h1>
 
             <div class="flex flex-wrap gap-xs sm:gap-md">
               <!-- 4 Button Row under game name -->
@@ -335,7 +335,7 @@
             class="glass rounded-2xl overflow-hidden group cursor-pointer hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300 flex flex-col h-full bg-surface-container-low/40">
 
             <div v-if="getGameCover(rg.id)" class="aspect-[143/209] w-full overflow-hidden relative bg-[#171324]">
-              <img :src="getGameCover(rg.id)" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              <img :src="getGameCover(rg.id, 450)" loading="lazy" :alt="`${rg.displayName} — play online at Fortune Palace`" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#11091c]/75 via-transparent to-[#11091c]/25 pointer-events-none z-20"></div>
             </div>
             <div v-else class="aspect-[143/209] w-full flex flex-col items-center justify-center p-lg relative"
@@ -679,7 +679,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, onServerPrefetch, watch, computed } from 'vue'
+import { useHead } from '@unhead/vue'
 import { useRoute, useRouter } from 'vue-router'
 import TopNav          from '@/components/layout/TopNav.vue'
 import SideNav         from '@/components/layout/SideNav.vue'
@@ -702,9 +703,18 @@ const gamesWithCovers = [
   'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'
 ]
 
-function getGameCover(gameId) {
+// Source images are 896x1200 originals -- without a resize transform,
+// Cloudinary was serving that full resolution everywhere on this page, even
+// for the small cover cards (~150-250px wide) and the blurred background
+// (which only needs a handful of pixels since it's blurred anyway). `width`
+// lets each call site request roughly what it actually displays; c_fill,
+// ar_143:209 matches the cards' own aspect-[143/209] CSS so the crop lines
+// up exactly (skipped for the blurred background, which isn't cropped to
+// that ratio).
+function getGameCover(gameId, width = 300) {
   if (gameId && gamesWithCovers.includes(gameId)) {
-    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/game_logos/${gameId}.png`
+    const crop = width <= 100 ? '' : ',c_fill,ar_143:209'
+    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/w_${width}${crop},f_auto,q_auto/game_logos/${gameId}.png`
   }
   return ''
 }
@@ -939,13 +949,6 @@ async function loadGame(id) {
       const { data } = await api.get(`/games/${id}`)
       game.value = { ...data.data, color1: '#1a0a2e', color2: '#2d1144' }
     }
-    // The router only knows a generic title/description at navigation time
-    // (game data hasn't loaded yet) -- refine both once we know the actual game.
-    if (game.value?.displayName) {
-      document.title = `Play ${game.value.displayName} Online — Fortune Palace`
-      const desc = document.querySelector('meta[name="description"]')
-      if (desc) desc.setAttribute('content', `Play ${game.value.displayName} online at Fortune Palace. Launch instantly on web, Android, or iOS and win real daily rewards.`)
-    }
   } catch { router.push('/games') }
   finally { ui.stopLoading() }
 
@@ -957,12 +960,58 @@ async function loadGame(id) {
 
 onMounted(() => loadGame(route.params.id))
 
+// onMounted never fires during vite-ssg's Node-side prerender pass -- without
+// this, each /games/:id page would bake into the static HTML without its
+// actual game data, defeating the whole point of prerendering per-game pages
+// (per-game title/description/h1 below all read from `game`). The auth-gated
+// branch inside loadGame is a no-op here anyway since there's never a logged
+// -in session during a build.
+onServerPrefetch(() => loadGame(route.params.id))
+
 // Clicking a related-game card changes only the :id param -- Vue Router
 // reuses this same component instance rather than remounting it, so
 // onMounted alone would never fire again and the page would be stuck
 // showing the previous game.
 watch(() => route.params.id, (id, oldId) => {
   if (id && id !== oldId) loadGame(id)
+})
+
+// The router's own afterEach (router/index.js) already set a generic
+// title/description/canonical at navigation time, before this game's data
+// had loaded -- this overrides all of that with the real per-game values
+// once `game` resolves, both on first (prerendered) load and on every
+// related-game click afterward. Also what makes social shares/crawlers see
+// a distinct title and description per game instead of one generic pair
+// repeated across every /games/:id page.
+useHead(() => {
+  if (!game.value?.displayName) return {}
+  const title = `Play ${game.value.displayName} Online — Fortune Palace`
+  const description = `Play ${game.value.displayName} online at Fortune Palace — one account, every game. Launch instantly on web, Android, or iOS and win real daily rewards.`
+  const siteUrl = (import.meta.env.VITE_SITE_URL || 'https://fortunepalace.us').replace(/\/$/, '')
+  const canonicalUrl = `${siteUrl}/games/${game.value.id}`
+  return {
+    title,
+    meta: [
+      { name: 'description', content: description },
+      { property: 'og:title', content: title },
+      { property: 'og:description', content: description },
+      { name: 'twitter:title', content: title },
+      { name: 'twitter:description', content: description }
+    ],
+    link: [{ rel: 'canonical', href: canonicalUrl }],
+    script: [{
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+          { '@type': 'ListItem', position: 2, name: 'Games', item: `${siteUrl}/games` },
+          { '@type': 'ListItem', position: 3, name: game.value.displayName, item: canonicalUrl }
+        ]
+      })
+    }]
+  }
 })
 
 function playGame() {
