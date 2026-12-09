@@ -4,15 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite-ssg build && node scripts/generate-sitemap.js && node scripts/generate-shell.js",
+    "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@unhead/vue": "^2.1.19",
     "axios": "^1.6.2",
     "pinia": "^2.1.7",
     "socket.io-client": "^4.8.3",
-    "vite-ssg": "^28.3.0",
     "vue": "^3.4.0",
     "vue-router": "^4.2.5"
   },

@@ -5,9 +5,6 @@ Disallow: /wallet
 Disallow: /profile
 Disallow: /support
 Disallow: /spin
-Disallow: /tiers
-Disallow: /kyc
 Disallow: /auth/callback
-Disallow: /app-shell.html
 
-Sitemap: https://fortunepalace.us/sitemap.xml
+Sitemap: https://casinozehub.com/sitemap.xml

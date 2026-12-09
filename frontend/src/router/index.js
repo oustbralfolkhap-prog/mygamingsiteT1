@@ -1,3 +1,4 @@
+import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 
@@ -39,15 +40,15 @@ function lazyLoad(importFn) {
   })
 }
 
-export const routes = [
+const routes = [
   // ── Public ──────────────────────────────────────────────────────────────────
   { 
     path: '/',         
     name: 'Home',       
     component: lazyLoad(() => import('@/views/public/HomeView.vue')),
-    meta: {
-      title: 'Fortune Palace — Every Game, One Platform',
-      description: 'Play every game on one dedicated platform: one account for premium arcade fish games, slots, and the daily spin wheel, with secure instant payouts.'
+    meta: { 
+      title: 'Fortune Palace — Digital Gaming Lounge',
+      description: 'Step into a premium digital gaming lounge. Spin the daily wheel, play premium arcade fish games, slots, and secure instant payouts.'
     }
   },
   { 
@@ -72,9 +73,9 @@ export const routes = [
     path: '/games',    
     name: 'Games',      
     component: lazyLoad(() => import('@/views/public/GamesView.vue')),
-    meta: {
-      title: 'All Games, One Platform — Fortune Palace Game Library',
-      description: 'Every game on one account: Fire Kirin, Orion Stars, Juwa, and our full arcade and slot catalog, all playable from a single Fortune Palace login.'
+    meta: { 
+      title: 'Arcade & Slot Game Lobby — Fortune Palace', 
+      description: 'Browse our state-of-the-art catalog including Fire Kirin, Orion Stars, and Juwa. Launch high-payout slots and skill table games.' 
     }
   },
   { 
@@ -189,6 +190,12 @@ export const routes = [
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior: () => ({ top: 0 })
+})
+
 // A click that closes a nav drawer/menu fires synchronously, but the actual
 // screen change waits on this whole async guard PLUS Vue Router's own async
 // resolution of the destination's lazy-loaded component (the real import()
@@ -207,80 +214,91 @@ function clearNavigationLoading() {
   useUiStore().stopLoading()
 }
 
-// Registers the navigation/auth/meta-tag guards onto a router instance.
-// vite-ssg owns router instantiation (it builds a fresh instance per SSG
-// render pass), so this is called from main.js instead of this module
-// creating and exporting its own instance directly. `head` is the
-// @unhead/vue instance -- its push() works identically in Node (SSG) and
-// the browser, unlike the raw document.querySelector/createElement this
-// used to do, which would throw during the Node-side prerender pass.
-export function configureRouter(router, head) {
-  router.beforeEach(async (to, from, next) => {
-    // See lazyLoad()/reloadForStaleChunk() above -- this is the real intended
-    // destination to restore after a stale-chunk reload, captured before any
-    // async guard logic or component resolution (which is where the failure
-    // would happen) runs.
-    lastAttemptedPath = to.fullPath
+router.beforeEach(async (to, from, next) => {
+  // See lazyLoad()/reloadForStaleChunk() above -- this is the real intended
+  // destination to restore after a stale-chunk reload, captured before any
+  // async guard logic or component resolution (which is where the failure
+  // would happen) runs.
+  lastAttemptedPath = to.fullPath
 
-    clearNavigationLoading()
-    navigationLoadingTimer = setTimeout(() => useUiStore().startLoading(), 200)
+  clearNavigationLoading()
+  navigationLoadingTimer = setTimeout(() => useUiStore().startLoading(), 200)
 
-    const auth = useAuthStore()
+  const auth = useAuthStore()
 
-    // Bootstrap auth on first load
-    if (!auth.user && auth.token) {
-      await auth.fetchMe()
-    }
+  // Bootstrap auth on first load
+  if (!auth.user && auth.token) {
+    await auth.fetchMe()
+  }
 
-    if (to.meta.requiresAuth && !auth.isLoggedIn) {
-      return next({ name: 'Login', query: { redirect: to.fullPath } })
-    }
+  if (to.meta.requiresAuth && !auth.isLoggedIn) {
+    return next({ name: 'Login', query: { redirect: to.fullPath } })
+  }
 
-    next()
-  })
+  next()
+})
 
-  router.afterEach((to) => {
-    clearNavigationLoading()
-
-    const title = to.meta.title || 'Fortune Palace — Gaming Platform'
-    const descriptionText = to.meta.description || 'Welcome to the Fortune Palace digital gaming lounge. Play premium slots, skill fish tables, and enjoy instant payouts.'
-
-    // requiresAuth routes (dashboard, wallet, profile, support, spin) have no
-    // SEO value -- a crawler without a session just sees a redirect to /login --
-    // so keep them out of the index regardless of which domain this build is on.
-    // VITE_ROBOTS_INDEXABLE is the full meta content string for this deployment
-    // ("index, follow" on production/fortunepalace.us, "noindex, nofollow" on
-    // staging builds) -- see .env.example for how it's set per branch.
-    const siteRobots = import.meta.env.VITE_ROBOTS_INDEXABLE || 'noindex, nofollow'
-    const robotsContent = to.meta.requiresAuth ? 'noindex, nofollow' : siteRobots
-
-    // Canonical always points at the production domain (VITE_SITE_URL), even
-    // when this code is running on the staging domain -- this is what tells
-    // Google "the authoritative copy of this page lives at fortunepalace.us",
-    // preventing the two domains from being treated as duplicate content.
-    const siteUrl = (import.meta.env.VITE_SITE_URL || 'https://fortunepalace.us').replace(/\/$/, '')
-    const canonicalUrl = `${siteUrl}${to.path}`
-
-    head.push({
-      title,
-      meta: [
-        { name: 'description', content: descriptionText },
-        { name: 'robots', content: robotsContent }
-      ],
-      link: [{ rel: 'canonical', href: canonicalUrl }]
-    })
-  })
-
-  // Defense-in-depth alongside lazyLoad() above -- covers any stale-chunk
-  // error that somehow still reaches here (e.g. from a different code path
-  // than route component resolution) even though the live repro showed
-  // lazyLoad()'s own per-import catch is what actually fires for the normal
-  // click-a-nav-link case.
-  router.onError((error) => {
-    clearNavigationLoading()
-    const isChunkLoadError = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(error?.message || '')
-    if (isChunkLoadError) {
-      reloadForStaleChunk()
-    }
-  })
+// Sets (creating if absent) a <meta name="..."> tag's content attribute.
+function setMetaByName(name, content) {
+  let el = document.querySelector(`meta[name="${name}"]`)
+  if (!el) {
+    el = document.createElement('meta')
+    el.name = name
+    document.head.appendChild(el)
+  }
+  el.setAttribute('content', content)
 }
+
+router.afterEach((to) => {
+  clearNavigationLoading()
+
+  // Update document title dynamically
+  if (to.meta.title) {
+    document.title = to.meta.title
+  } else {
+    document.title = 'Fortune Palace — Gaming Platform'
+  }
+
+  // Update dynamic meta description tag for search crawler indexing
+  const descriptionText = to.meta.description || 'Welcome to the Fortune Palace digital gaming lounge. Play premium slots, skill fish tables, and enjoy instant payouts.'
+  setMetaByName('description', descriptionText)
+
+  // requiresAuth routes (dashboard, wallet, profile, support, spin) have no
+  // SEO value -- a crawler without a session just sees a redirect to /login --
+  // so keep them out of the index regardless of which domain this build is on.
+  // VITE_ROBOTS_INDEXABLE is the full meta content string for this deployment
+  // ("index, follow" on production/fortunepalace.us, "noindex, nofollow" on
+  // staging builds) -- see .env.example for how it's set per branch.
+  const siteRobots = import.meta.env.VITE_ROBOTS_INDEXABLE || 'noindex, nofollow'
+  const robotsContent = to.meta.requiresAuth ? 'noindex, nofollow' : siteRobots
+  setMetaByName('robots', robotsContent)
+
+  // Canonical always points at the production domain (VITE_SITE_URL), even
+  // when this code is running on the staging domain -- this is what tells
+  // Google "the authoritative copy of this page lives at casinozehub.com",
+  // preventing the two domains from being treated as duplicate content.
+  const siteUrl = (import.meta.env.VITE_SITE_URL || 'https://fortunepalace.us').replace(/\/$/, '')
+  const canonicalUrl = `${siteUrl}${to.path}`
+  let canonicalEl = document.querySelector('link[rel="canonical"]')
+  if (!canonicalEl) {
+    canonicalEl = document.createElement('link')
+    canonicalEl.rel = 'canonical'
+    document.head.appendChild(canonicalEl)
+  }
+  canonicalEl.setAttribute('href', canonicalUrl)
+})
+
+// Defense-in-depth alongside lazyLoad() above -- covers any stale-chunk
+// error that somehow still reaches here (e.g. from a different code path
+// than route component resolution) even though the live repro showed
+// lazyLoad()'s own per-import catch is what actually fires for the normal
+// click-a-nav-link case.
+router.onError((error) => {
+  clearNavigationLoading()
+  const isChunkLoadError = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(error?.message || '')
+  if (isChunkLoadError) {
+    reloadForStaleChunk()
+  }
+})
+
+export default router
