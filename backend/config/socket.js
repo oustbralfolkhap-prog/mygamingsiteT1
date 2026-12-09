@@ -1,9 +1,38 @@
 const { Server } = require('socket.io');
+const { createClient } = require('redis');
+const { createAdapter } = require('@socket.io/redis-adapter');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { ChatThread } = require('../models/index');
 
 let ioInstance = null;
+
+// Without this, io.emit()/io.to(room).emit() only reaches sockets connected
+// to the same Node process -- fine at 1 Railway replica, but the moment
+// replicas are scaled up, balance/notification/chat/admin-alert events would
+// only reach whichever subset of users happen to be connected to the
+// instance that fired them. The Redis adapter has every instance publish
+// through Redis so all instances fan the event out to their own connected
+// sockets. Connects in the background so a slow/unavailable Redis can't
+// delay server startup; falls back to in-memory (safe at 1 replica, broken
+// across more than 1) if REDIS_URL isn't set or the connection fails.
+async function attachRedisAdapter(io) {
+  if (!process.env.REDIS_URL) {
+    console.warn('⚠️  REDIS_URL not set -- Socket.io is running in-memory only. Fine with exactly 1 replica; real-time events will NOT reach users on other replicas if you scale beyond that.');
+    return;
+  }
+  try {
+    const pubClient = createClient({ url: process.env.REDIS_URL });
+    const subClient = pubClient.duplicate();
+    pubClient.on('error', (err) => console.error('[REDIS PUB ERROR]', err.message));
+    subClient.on('error', (err) => console.error('[REDIS SUB ERROR]', err.message));
+    await Promise.all([pubClient.connect(), subClient.connect()]);
+    io.adapter(createAdapter(pubClient, subClient));
+    console.log('✅ Socket.io Redis adapter connected -- real-time events now fan out across all replicas.');
+  } catch (err) {
+    console.error('❌ Socket.io Redis adapter failed to connect, staying in-memory (events will NOT sync across replicas):', err.message);
+  }
+}
 
 // Routine per-connection/room logs are noisy at real traffic volume and, since
 // console.log is a synchronous, blocking call when stdout is redirected (e.g.
@@ -36,6 +65,8 @@ function initSocket(server) {
     pingTimeout: 60000,
     pingInterval: 25000
   });
+
+  attachRedisAdapter(ioInstance);
 
   // JWT Handshake Auth Middleware
   ioInstance.use(async (socket, next) => {
