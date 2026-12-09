@@ -19,7 +19,7 @@
 
           <!-- Subtext -->
           <p class="text-sm sm:text-base md:text-lg text-on-surface-variant">
-            Fund one master Fortune Vault to spawn instant game accounts, transfer credits in real-time, and cash out within seconds across Orion Stars, Fire Kirin, Game Vault, Juwa, and Milky Way.
+            Fund one master Fortune Vault to spawn instant game accounts, transfer credits in real-time, and cash out within seconds across all games.
           </p>
 
           <!-- Secondary pills -->

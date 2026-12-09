@@ -10,6 +10,16 @@ app.use(createPinia())
 app.use(router)
 app.mount('#app')
 
+// Browsers change a focused <input type="number">'s value when the mouse
+// wheel scrolls over it -- surprising and easy to trigger by accident on
+// money fields (deposit/withdraw amounts, etc.). Block that app-wide instead
+// of patching every individual input.
+document.addEventListener('wheel', (e) => {
+  if (document.activeElement === e.target && e.target.tagName === 'INPUT' && e.target.type === 'number') {
+    e.preventDefault()
+  }
+}, { passive: false })
+
 // Completes the reload-and-redirect started in router/index.js's onError
 // handler (stale chunk after a new deploy) -- lands the user where they were
 // actually trying to go instead of wherever the reload happened to occur.

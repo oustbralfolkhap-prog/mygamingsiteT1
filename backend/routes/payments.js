@@ -27,7 +27,7 @@ router.post('/submit', protect, financialLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Minimum deposit amount is $5.' });
     }
 
-    const ticketId = `TRX-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+    const ticketId = `TRX-${Date.now().toString(36).slice(-5).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
     const uploadedProofUrl = proofUrl && proofUrl.startsWith('data:image')
       ? await uploadImage(proofUrl, 'deposits', true)
