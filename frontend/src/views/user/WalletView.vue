@@ -839,7 +839,7 @@ function closeLightbox() {
 }
 
 async function fetchMyPayments(silent = false) {
-  if (!silent) ui.startLoading('Loading history...')
+  if (!silent) ui.startLoading('Loading wallet...')
   try {
     const [depRes, wdRes] = await Promise.all([
       api.get(`/payments/my?page=1&limit=${paymentsLimit.value}`),
