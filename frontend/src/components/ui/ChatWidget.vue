@@ -357,7 +357,7 @@ function connectSocket() {
   socket.on('balance_update', (snapshot) => {
     if (auth.user) {
       auth.user.depositBalance = snapshot.depositBalance;
-      auth.user.freeplayBalance = snapshot.freeplayBalance;
+      auth.user.bonusBalance = snapshot.bonusBalance;
       if (snapshot.vipTier !== undefined) auth.user.vipTier = snapshot.vipTier;
       if (snapshot.lifetimeDepositTotal !== undefined) auth.user.lifetimeDepositTotal = snapshot.lifetimeDepositTotal;
       if (snapshot.walletWithdrawPrincipal !== undefined) auth.user.walletWithdrawPrincipal = snapshot.walletWithdrawPrincipal;

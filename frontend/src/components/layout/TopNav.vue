@@ -20,7 +20,7 @@
       <!-- Right Side -->
       <div class="flex items-center gap-[2px] sm:gap-md">
         <template v-if="auth.isLoggedIn">
-          <!-- Balances (Deposit Cash and Freeplay Promo credit) -- the
+          <!-- Balances (Deposit Cash and Bonus credit) -- the
                standalone icon-only Deposit button that used to sit here is
                gone; on mobile the bottom nav's center "+" covers that, and
                on desktop the sidebar's own "DEPOSIT NOW" CTA already does.
@@ -34,12 +34,12 @@
                 <span class="text-xs sm:text-sm font-black text-primary">${{ formatBalance(auth.user?.depositBalance) }}</span>
               </div>
             </button>
-            <!-- Freeplay Wallet -->
+            <!-- Bonus Wallet -->
             <div class="flex items-center gap-1 bg-[#190a2e] px-2 py-1.5 sm:px-md sm:py-2 rounded-xl border border-secondary/25 shadow-purple hover:scale-102 transition-transform duration-300">
               <span class="material-symbols-outlined text-secondary text-xs sm:text-base" style="font-variation-settings:'FILL' 1">stars</span>
               <div class="flex flex-col leading-none">
-                <span class="text-[8px] sm:text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Freeplay</span>
-                <span class="text-xs sm:text-sm font-black text-secondary">${{ formatBalance(auth.user?.freeplayBalance) }}</span>
+                <span class="text-[8px] sm:text-[9px] text-on-surface-variant uppercase tracking-wider font-bold mb-0.5">Bonus</span>
+                <span class="text-xs sm:text-sm font-black text-secondary">${{ formatBalance(auth.user?.bonusBalance) }}</span>
               </div>
             </div>
           </div>

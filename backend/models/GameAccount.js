@@ -22,7 +22,11 @@ const gameAccountSchema = new mongoose.Schema({
   balance: { type: Number, default: 0 },
   externalId: { type: String },
   orionInternalId: { type: String },
-  activeWalletSource: { type: String, enum: ['deposit', 'freeplay', null], default: null },
+  // 'freeplay' kept as a tolerated legacy value (never written going forward,
+  // only 'bonus' is) so an existing doc the rename migration somehow missed
+  // doesn't fail validation on its next save -- same pattern as SpinReward's
+  // retained 'no_prize' legacy value.
+  activeWalletSource: { type: String, enum: ['deposit', 'freeplay', 'bonus', null], default: null },
   lastChargedAmount: { type: Number, default: 0 },
   status: { type: String, enum: ['active', 'suspended', 'closed'], default: 'active' },
   totalWins: { type: Number, default: 0 },

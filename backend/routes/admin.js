@@ -751,10 +751,10 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
 
     // If approved, credit user balance based on the $5 minimum threshold
     if (status === 'approved') {
-      const isFreeplay = payment.amount < 5;
-      if (isFreeplay) {
+      const isBonusDeposit = payment.amount < 5;
+      if (isBonusDeposit) {
         await User.findByIdAndUpdate(payment.userId._id, {
-          $inc: { freeplayBalance: payment.amount }
+          $inc: { bonusBalance: payment.amount }
         });
       } else {
         await User.findByIdAndUpdate(payment.userId._id, {
@@ -765,10 +765,10 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
       await ScoreTransaction.create({
         userId: payment.userId._id,
         amount: payment.amount,
-        type: isFreeplay ? 'bonus' : 'deposit',
+        type: isBonusDeposit ? 'bonus' : 'deposit',
         reference: payment.ticketId,
         status: 'completed',
-        notes: isFreeplay ? 'P2P Deposit below $5 credited as Freeplay' : 'Chime/PayPal P2P Deposit',
+        notes: isBonusDeposit ? 'P2P Deposit below $5 credited as Bonus' : 'Chime/PayPal P2P Deposit',
         processedBy: req.user._id
       });
 
@@ -776,7 +776,7 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
         type: 'deposit_approved',
         tone: 'success',
         title: 'Deposit Approved',
-        message: `Your deposit of $${payment.amount.toFixed(2)} has been approved and added to your ${isFreeplay ? 'freeplay' : 'deposit'} balance.`,
+        message: `Your deposit of $${payment.amount.toFixed(2)} has been approved and added to your ${isBonusDeposit ? 'bonus' : 'deposit'} balance.`,
         amount: payment.amount
       });
 
@@ -805,7 +805,7 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
 
         if (bonusSettings.depositBonusEnabled && bonusSettings.depositBonusPercent > 0) {
           const depositBonusAmount = roundMoney(payment.amount * bonusSettings.depositBonusPercent / 100);
-          await User.findByIdAndUpdate(payment.userId._id, { $inc: { depositBalance: depositBonusAmount, walletWithdrawPrincipal: depositBonusAmount } });
+          await User.findByIdAndUpdate(payment.userId._id, { $inc: { bonusBalance: depositBonusAmount } });
           await ScoreTransaction.create({
             userId: payment.userId._id,
             amount: depositBonusAmount,
@@ -841,7 +841,7 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
           );
           if (referral && bonusSettings.referralBonusEnabled && bonusSettings.referralBonusPercent > 0) {
             const referralBonusAmount = roundMoney(payment.amount * bonusSettings.referralBonusPercent / 100);
-            await User.findByIdAndUpdate(referral.referrerId, { $inc: { depositBalance: referralBonusAmount, walletWithdrawPrincipal: referralBonusAmount } });
+            await User.findByIdAndUpdate(referral.referrerId, { $inc: { bonusBalance: referralBonusAmount } });
             referral.bonusAmount = referralBonusAmount;
             await referral.save();
             await ScoreTransaction.create({
@@ -1175,7 +1175,7 @@ router.get('/players', requirePermission('players'), async (req, res) => {
 
     // Explicit allowlist — the players table only renders these fields
     const players = await User.find(query)
-      .select('name username vipTier depositBalance freeplayBalance status createdAt isEmailVerified')
+      .select('name username vipTier depositBalance bonusBalance status createdAt isEmailVerified')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
@@ -1242,7 +1242,7 @@ router.get('/players/:id', requirePermission('players'), async (req, res) => {
 // 3. Update player details & wallet balances (NO email, NO avatar editing)
 router.patch('/players/:id', requirePermission('players'), async (req, res) => {
   try {
-    const { name, firstName, lastName, age, gender, vipTier, vipPoints, lifetimeDepositTotal, depositBalance, freeplayBalance, status, password } = req.body;
+    const { name, firstName, lastName, age, gender, vipTier, vipPoints, lifetimeDepositTotal, depositBalance, bonusBalance, status, password } = req.body;
     const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } });
 
     if (!player) {
@@ -1277,7 +1277,7 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
     // lifetimeDepositTotal and could silently re-raise it right back up.
     if (lifetimeDepositTotal !== undefined) player.lifetimeDepositTotal = Number(lifetimeDepositTotal);
     if (depositBalance !== undefined) player.depositBalance = Number(depositBalance);
-    if (freeplayBalance !== undefined) player.freeplayBalance = Number(freeplayBalance);
+    if (bonusBalance !== undefined) player.bonusBalance = Number(bonusBalance);
     if (status !== undefined) player.status = status;
 
     if (password && password.trim() !== '') {
@@ -1350,18 +1350,19 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
   }
 });
 
-// 3b. Add or subtract a specific amount from a player's deposit or freeplay
+// 3b. Add or subtract a specific amount from a player's deposit or bonus
 // balance (as opposed to PATCH /players/:id above, which overwrites the
 // whole balance with a new absolute number). Adding notifies the player
 // live; subtracting updates their balance live too but deliberately stays
 // silent -- no notification, by design.
 router.post('/players/:id/balance-adjustment', requirePermission('players'), async (req, res) => {
   try {
-    const { walletType, direction, amount, reason } = req.body;
+    let { walletType, direction, amount, reason } = req.body;
 
-    if (!['deposit', 'freeplay'].includes(walletType)) {
+    if (!['deposit', 'freeplay', 'bonus'].includes(walletType)) {
       return res.status(400).json({ success: false, message: 'Invalid wallet type.' });
     }
+    if (walletType === 'freeplay') walletType = 'bonus';
     if (!['add', 'subtract'].includes(direction)) {
       return res.status(400).json({ success: false, message: 'Invalid direction.' });
     }
@@ -1370,7 +1371,7 @@ router.post('/players/:id/balance-adjustment', requirePermission('players'), asy
       return res.status(400).json({ success: false, message: 'Please enter a valid positive amount.' });
     }
 
-    const balanceField = walletType === 'deposit' ? 'depositBalance' : 'freeplayBalance';
+    const balanceField = walletType === 'deposit' ? 'depositBalance' : 'bonusBalance';
     const delta = direction === 'add' ? amt : -amt;
 
     let player;
@@ -1423,14 +1424,14 @@ router.post('/players/:id/balance-adjustment', requirePermission('players'), asy
         type: 'balance_credited',
         tone: 'success',
         title: 'Balance Credited',
-        message: `You've received a $${amt.toFixed(2)} ${walletType === 'deposit' ? 'deposit' : 'freeplay'} balance credit${reason ? ': ' + reason.trim() : ' from support'}.`,
+        message: `You've received a $${amt.toFixed(2)} ${walletType === 'deposit' ? 'deposit' : 'bonus'} balance credit${reason ? ': ' + reason.trim() : ' from support'}.`,
         amount: amt
       });
     } else {
       await pushBalanceUpdate(player._id);
     }
 
-    res.json({ success: true, data: { depositBalance: player.depositBalance, freeplayBalance: player.freeplayBalance } });
+    res.json({ success: true, data: { depositBalance: player.depositBalance, bonusBalance: player.bonusBalance } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

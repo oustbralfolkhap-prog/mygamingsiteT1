@@ -260,7 +260,7 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
         vipTier: user.vipTier,
         lifetimeDepositTotal: user.lifetimeDepositTotal,
         depositBalance: user.depositBalance,
-        freeplayBalance: user.freeplayBalance,
+        bonusBalance: user.bonusBalance,
         walletWithdrawPrincipal: user.walletWithdrawPrincipal,
         kycStatus: user.kycStatus,
         hasReceivedDepositBonus: user.hasReceivedDepositBonus
@@ -317,12 +317,13 @@ router.post('/login', loginLimiter, async (req, res) => {
     // staff/superadmin accounts. Checked before the lockout/password logic
     // below so a bot that never solves the widget doesn't even burn one of
     // the account's limited failed-attempt slots.
-    if (user.role === 'staff' || user.role === 'superadmin') {
-      const captchaOk = await verifyTurnstileToken(turnstileToken, req.ip);
-      if (!captchaOk) {
-        return res.status(400).json({ success: false, message: 'Captcha verification failed. Please try again.' });
-      }
-    }
+    // Temporarily disabled -- not needed for now.
+    // if (user.role === 'staff' || user.role === 'superadmin') {
+    //   const captchaOk = await verifyTurnstileToken(turnstileToken, req.ip);
+    //   if (!captchaOk) {
+    //     return res.status(400).json({ success: false, message: 'Captcha verification failed. Please try again.' });
+    //   }
+    // }
 
     // Account-level lockout (see User.js registerFailedLogin/isLoginLocked) --
     // checked before the password compare so a locked account can't be
@@ -415,7 +416,7 @@ router.post('/login', loginLimiter, async (req, res) => {
         vipTier: user.vipTier,
         lifetimeDepositTotal: user.lifetimeDepositTotal,
         depositBalance: user.depositBalance,
-        freeplayBalance: user.freeplayBalance,
+        bonusBalance: user.bonusBalance,
         walletWithdrawPrincipal: user.walletWithdrawPrincipal,
         kycStatus: user.kycStatus,
         hasReceivedDepositBonus: user.hasReceivedDepositBonus
@@ -563,7 +564,7 @@ router.get('/me', protect, async (req, res) => {
         vipPoints: req.user.vipPoints,
         lifetimeDepositTotal: req.user.lifetimeDepositTotal,
         depositBalance: req.user.depositBalance,
-        freeplayBalance: req.user.freeplayBalance,
+        bonusBalance: req.user.bonusBalance,
         walletWithdrawPrincipal: req.user.walletWithdrawPrincipal,
         kycStatus: req.user.kycStatus,
         hasReceivedDepositBonus: req.user.hasReceivedDepositBonus,

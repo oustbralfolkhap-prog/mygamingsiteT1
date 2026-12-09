@@ -58,7 +58,7 @@ router.post('/spin', protect, async (req, res) => {
 
     // Weighted random selection over the hardcoded catalog -- stays
     // server-side (never trust a client-supplied segment/index) since this
-    // is what decides a real-money freeplay credit.
+    // is what decides a real-money bonus credit.
     const totalWeight = SPIN_SEGMENTS.reduce((sum, s) => sum + (s.probability || 1), 0);
     let rand = Math.random() * totalWeight;
     let selectedSegment = SPIN_SEGMENTS[0];
@@ -86,9 +86,9 @@ router.post('/spin', protect, async (req, res) => {
     user.lastSpinDate = new Date();
 
     // Credit reward
-    if (selectedSegment.type === 'freeplay') {
-      user.freeplayBalance += selectedSegment.value;
-      user.vipPoints += Math.floor(selectedSegment.value * 10); // 10 VIP points per $1 free play
+    if (selectedSegment.type === 'bonus') {
+      user.bonusBalance += selectedSegment.value;
+      user.vipPoints += Math.floor(selectedSegment.value * 10); // 10 VIP points per $1 bonus
     } else if (selectedSegment.type === 'points') {
       user.vipPoints += selectedSegment.value;
     }
@@ -132,7 +132,7 @@ router.post('/spin', protect, async (req, res) => {
           color: selectedSegment.color
         },
         spinsAvailable: user.spinsAvailable,
-        newFreeplayBalance: user.freeplayBalance,
+        newBonusBalance: user.bonusBalance,
         spinId: spinRecord._id
       }
     });

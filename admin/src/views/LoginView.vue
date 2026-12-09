@@ -66,13 +66,15 @@
               </p>
             </div>
 
-            <!-- Cloudflare Turnstile -- rendered explicitly in onMounted below
-                 so it can be reset after a failed attempt (tokens are
-                 single-use and expire after a few minutes). -->
+            <!-- Cloudflare Turnstile -- temporarily disabled, not needed for now.
+                 Rendered explicitly in onMounted below so it can be reset after
+                 a failed attempt (tokens are single-use and expire after a
+                 few minutes).
             <div ref="turnstileEl" class="flex justify-center"></div>
             <p v-if="formErrors.turnstile" class="text-[10px] text-error font-semibold text-center animate-fade-in">
               ⚠️ {{ formErrors.turnstile }}
             </p>
+            -->
 
             <!-- Submit Login -->
             <button type="submit" :disabled="loading"
@@ -173,7 +175,8 @@ function renderTurnstile() {
 }
 
 onMounted(() => {
-  renderTurnstile()
+  // Temporarily disabled -- not needed for now.
+  // renderTurnstile()
 })
 
 onBeforeUnmount(() => {
@@ -197,10 +200,11 @@ async function handleLogin() {
     formErrors.value.password = 'Password is required.'
     hasErrors = true
   }
-  if (!turnstileToken.value) {
-    formErrors.value.turnstile = 'Please complete the security check.'
-    hasErrors = true
-  }
+  // Temporarily disabled -- not needed for now.
+  // if (!turnstileToken.value) {
+  //   formErrors.value.turnstile = 'Please complete the security check.'
+  //   hasErrors = true
+  // }
 
   if (hasErrors) return
 

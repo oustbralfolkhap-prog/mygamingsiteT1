@@ -17,7 +17,7 @@
               Daily Spin Wheel
             </h1>
             <p class="text-on-surface-variant text-sm mt-0.5">
-              {{ auth.isLoggedIn ? 'Every 3rd deposit earns you a free spin for a shot at free play rewards.' : 'Sign up and get a free spin for a shot at free play rewards.' }}
+              {{ auth.isLoggedIn ? 'Every 3rd deposit earns you a free spin for a shot at bonus rewards.' : 'Sign up and get a free spin for a shot at bonus rewards.' }}
             </p>
           </div>
           <div class="glass rounded-xl px-lg py-sm border border-primary/20 shadow-gold-sm text-center flex-shrink-0 self-start sm:self-center">
@@ -107,7 +107,7 @@
             class="min-w-[84px] px-lg py-sm rounded-xl border text-center"
             :class="amt > 0 ? 'border-primary/30 bg-primary/5' : 'border-outline-variant/30 bg-surface-container-low'">
             <span class="font-display font-bold text-xl" :class="amt > 0 ? 'text-primary' : 'text-on-surface-variant'">${{ amt }}</span>
-            <p class="text-[10px] text-on-surface-variant uppercase tracking-wider mt-0.5">{{ amt > 0 ? 'Free Play' : 'Try Again' }}</p>
+            <p class="text-[10px] text-on-surface-variant uppercase tracking-wider mt-0.5">{{ amt > 0 ? 'Bonus' : 'Try Again' }}</p>
           </div>
         </div>
       </div>
@@ -138,14 +138,14 @@ const justWon    = ref(false)
 // segmentIndex into this exact same list, kept in sync with
 // backend/config/spinSegments.js -- if you ever change one, change the other.
 const segments = ref([
-  { label: '$1 Free Play', value: 1, type: 'freeplay', color: '#2A203D' },
-  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b' },
-  { label: '$3 Free Play', value: 3, type: 'freeplay', color: '#D4AF37' },
-  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b' },
-  { label: '$5 Free Play', value: 5, type: 'freeplay', color: '#5D03CA' },
-  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b' },
-  { label: '$10 Mega Win', value: 10, type: 'freeplay', color: '#B8860B' },
-  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b' }
+  { label: '$1 Bonus', value: 1, type: 'bonus', color: '#2A203D' },
+  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b' },
+  { label: '$3 Bonus', value: 3, type: 'bonus', color: '#D4AF37' },
+  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b' },
+  { label: '$5 Bonus', value: 5, type: 'bonus', color: '#5D03CA' },
+  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b' },
+  { label: '$10 Mega Win', value: 10, type: 'bonus', color: '#B8860B' },
+  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b' }
 ])
 
 const spinData = ref({
@@ -227,7 +227,7 @@ async function spin() {
       isSpinning.value = false
       spinData.value.spinsAvailable = spinsAvailable
       // Brief pulse on the hub instead of a full-screen takeover -- the
-      // freeplay credit itself is already reflected via loadEligibility()'s
+      // bonus credit itself is already reflected via loadEligibility()'s
       // auth.fetchMe() call, which the top nav's balance reads reactively.
       justWon.value = true
       setTimeout(() => { justWon.value = false }, 1200)

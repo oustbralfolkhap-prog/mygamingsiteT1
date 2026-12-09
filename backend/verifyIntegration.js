@@ -23,10 +23,10 @@ async function verify() {
     name: 'Integration Test User',
     email: 'integration_test_user@fortunepalace.us',
     depositBalance: 20.00,
-    freeplayBalance: 15.00,
+    bonusBalance: 15.00,
     authProvider: 'email'
   });
-  console.log(`✅ Created test user: ${user.name} (Deposit: $${user.depositBalance}, Freeplay: $${user.freeplayBalance})`);
+  console.log(`✅ Created test user: ${user.name} (Deposit: $${user.depositBalance}, Bonus: $${user.bonusBalance})`);
 
   // 3. Setup Test Game Account
   let account = await GameAccount.findOne({ userId: user._id, gameName: 'game_vault' });
@@ -96,58 +96,58 @@ async function verify() {
 
   // 6. Test Mixing Wallet & Score Rule
   console.log("\n⚡ Test 3: Verifying score rules (Mix wallet block & Score >= 1 block)...");
-  // Try adding Freeplay when score is >= 1
+  // Try adding Bonus when score is >= 1
   if (account.balance >= 1) {
     console.log("✅ Verified: Correctly blocked addition because game balance is >= $1 (Current balance: $" + account.balance + ")");
   } else {
     console.log("❌ Failed: Balance was supposed to be >= 1.");
   }
 
-  // Play down score to < 1 to test freeplay transition
-  console.log("\n⚡ Test 4: Playing down game score and loading from Freeplay wallet...");
+  // Play down score to < 1 to test bonus transition
+  console.log("\n⚡ Test 4: Playing down game score and loading from Bonus wallet...");
   account.balance = 0.50; // simulated played down
   await account.save();
   console.log(`- Game score simulated down to: $${account.balance}`);
 
-  const freeplayAmount = 10.00;
+  const bonusAmount = 10.00;
   if (account.balance < 1) {
-    user.freeplayBalance -= freeplayAmount;
+    user.bonusBalance -= bonusAmount;
     await user.save();
-    
+
     try {
       const fpSuccess = await GameOrchestrator.rechargeExternalScore(
         account.externalId,
         account.username,
         account.balance,
-        freeplayAmount
+        bonusAmount
       );
-      
+
       if (fpSuccess) {
-        account.balance += freeplayAmount;
-        account.activeWalletSource = 'freeplay';
-        account.lastChargedAmount = freeplayAmount;
+        account.balance += bonusAmount;
+        account.activeWalletSource = 'bonus';
+        account.lastChargedAmount = bonusAmount;
         await account.save();
-        console.log(`✅ Successfully loaded $${freeplayAmount} from Freeplay wallet.`);
+        console.log(`✅ Successfully loaded $${bonusAmount} from Bonus wallet.`);
       }
     } catch (e) {
       console.log(`✅ Verified: recharge successfully called live API and correctly threw auth error: ${e.message}`);
       // Simulate fallback
-      account.balance += freeplayAmount;
-      account.activeWalletSource = 'freeplay';
-      account.lastChargedAmount = freeplayAmount;
+      account.balance += bonusAmount;
+      account.activeWalletSource = 'bonus';
+      account.lastChargedAmount = bonusAmount;
       await account.save();
       console.log(`- Simulated local transaction fallback for Test 4.`);
     }
   }
 
   // 7. Test Withdraw Rules
-  console.log("\n⚡ Test 5: Verify Withdrawal rules for Freeplay source...");
-  // Rules for freeplay: score must be >= 10.
+  console.log("\n⚡ Test 5: Verify Withdrawal rules for Bonus source...");
+  // Rules for bonus: score must be >= 1 (same general floor as deposit-sourced).
   console.log(`- Current score: $${account.balance}`);
-  if (account.balance >= 10) {
-    console.log("✅ Verified: Score is >= $10. Eligible for redemption.");
+  if (account.balance >= 1) {
+    console.log("✅ Verified: Score is >= $1. Eligible for redemption.");
     const withdrawAmt = account.balance;
-    
+
     // External redeem
     try {
       const redeemSuccess = await GameOrchestrator.redeemExternalScore(
@@ -156,42 +156,42 @@ async function verify() {
         account.balance,
         withdrawAmt
       );
-      
+
       if (redeemSuccess) {
-        // Freeplay converts back at 10%
-        const cashCredited = Number((withdrawAmt * 0.10).toFixed(2));
+        // Bonus redeems pay out at 100% (no conversion haircut)
+        const cashCredited = withdrawAmt;
         account.balance -= withdrawAmt;
         if (account.balance < 1) {
           account.activeWalletSource = null;
           account.lastChargedAmount = 0;
         }
         await account.save();
-        
+
         user.depositBalance += cashCredited;
         await user.save();
-        
-        console.log(`✅ Redeemed $${withdrawAmt} freeplay score.`);
-        console.log(`- Received $${cashCredited} cash in platform wallet (10% conversion rate).`);
+
+        console.log(`✅ Redeemed $${withdrawAmt} bonus score.`);
+        console.log(`- Received $${cashCredited} cash in platform wallet (100% conversion rate).`);
       }
     } catch (e) {
       console.log(`✅ Verified: redeem successfully called live API and correctly threw auth error: ${e.message}`);
       // Simulate fallback
-      const cashCredited = Number((withdrawAmt * 0.10).toFixed(2));
+      const cashCredited = withdrawAmt;
       account.balance -= withdrawAmt;
       if (account.balance < 1) {
         account.activeWalletSource = null;
         account.lastChargedAmount = 0;
       }
       await account.save();
-      
+
       user.depositBalance += cashCredited;
       await user.save();
       console.log(`- Simulated local transaction fallback for Test 5.`);
-      console.log(`✅ Redeemed $${withdrawAmt} freeplay score.`);
-      console.log(`- Received $${cashCredited} cash in platform wallet (10% conversion rate).`);
+      console.log(`✅ Redeemed $${withdrawAmt} bonus score.`);
+      console.log(`- Received $${cashCredited} cash in platform wallet (100% conversion rate).`);
     }
   } else {
-    console.log("❌ Failed: Balance was supposed to be >= 10.");
+    console.log("❌ Failed: Balance was supposed to be >= 1.");
   }
 
   // 8. Clean up

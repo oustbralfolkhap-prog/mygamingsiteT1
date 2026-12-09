@@ -69,19 +69,20 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
 
     // Mirrors the in-game deposit-sourced redeem gate, at the wallet level:
     // depositBalance must reach tierConfig.minRedeemMultiplier x
-    // walletWithdrawPrincipal (the cumulative not-yet-played-through deposit
-    // + bonus amount) before ANY withdrawal is allowed. Since bonus money is
-    // commingled into depositBalance with no separate wallet, this is what
-    // stops "deposit $10, get a $10 bonus, instantly withdraw $20" -- the
-    // only way depositBalance grows past what was deposited/bonused is by
-    // actually playing through a game and redeeming score back to the wallet.
+    // walletWithdrawPrincipal (the cumulative not-yet-played-through raw
+    // deposit amount -- bonus money is credited to the separate bonusBalance
+    // and never touches either of these fields) before ANY withdrawal is
+    // allowed. This is what stops "deposit $10, instantly withdraw $10" --
+    // the only way depositBalance grows past what was actually deposited is
+    // by playing through a deposit-sourced game account and redeeming score
+    // back to the wallet.
     const tierConfig = getTierConfig(req.user.vipTier);
     const principal = req.user.walletWithdrawPrincipal || 0;
     const unlockTarget = Number((principal * tierConfig.minRedeemMultiplier).toFixed(2));
     if ((req.user.depositBalance || 0) < unlockTarget) {
       return res.status(400).json({
         success: false,
-        message: `Withdrawal locked. Your wallet balance must reach $${unlockTarget.toFixed(2)} (${tierConfig.minRedeemMultiplier}x of your $${principal.toFixed(2)} unplayed deposit/bonus) at your ${tierConfig.label} tier before you can withdraw. Your current balance is $${(req.user.depositBalance || 0).toFixed(2)}.`
+        message: `Withdrawal locked. Your wallet balance must reach $${unlockTarget.toFixed(2)} (${tierConfig.minRedeemMultiplier}x of your $${principal.toFixed(2)} unplayed deposit) at your ${tierConfig.label} tier before you can withdraw. Your current balance is $${(req.user.depositBalance || 0).toFixed(2)}.`
       });
     }
 
@@ -105,7 +106,7 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
       });
     }
 
-    const ticketId = `WD-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+    const ticketId = `WD-${Date.now().toString(36).slice(-5).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
     const uploadedQrUrl = receiverQrUrl && receiverQrUrl.startsWith('data:image')
       ? await uploadImage(receiverQrUrl, 'withdrawals', true)
@@ -364,7 +365,7 @@ router.get('/admin/user-report/:userId', async (req, res) => {
           avatar: user.avatar,
           vipTier: user.vipTier,
           depositBalance: user.depositBalance,
-          freeplayBalance: user.freeplayBalance
+          bonusBalance: user.bonusBalance
         },
         financials: {
           totalDeposits,

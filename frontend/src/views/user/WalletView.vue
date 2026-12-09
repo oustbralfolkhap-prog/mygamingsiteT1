@@ -15,20 +15,20 @@
       </div>
       <div class="glass rounded-2xl p-lg relative overflow-hidden">
         <div class="absolute -right-8 -top-8 w-32 h-32 bg-secondary/10 rounded-full blur-2xl"></div>
-        <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-xs">Freeplay Balance</p>
-        <h3 class="font-display font-bold text-4xl text-secondary">${{ fmtMoney(auth.user?.freeplayBalance) }}</h3>
+        <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-xs">Bonus Balance</p>
+        <h3 class="font-display font-bold text-4xl text-secondary">${{ fmtMoney(auth.user?.bonusBalance) }}</h3>
         <p class="text-xs text-on-surface-variant mt-1">From spins & bonuses</p>
 
         <!-- Convert to Deposit -->
         <div class="mt-md pt-md border-t border-outline-variant/20">
-          <button @click="submitConvert" :disabled="(auth.user?.freeplayBalance || 0) < 10 || convertingFreeplay"
+          <button @click="submitConvert" :disabled="(auth.user?.bonusBalance || 0) < 10 || convertingBonus"
             class="w-full btn-secondary text-xs py-sm rounded-xl font-bold uppercase tracking-wider flex items-center justify-center gap-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
-            <LoadingSpinner v-if="convertingFreeplay" size="sm" color="#ffffff" />
+            <LoadingSpinner v-if="convertingBonus" size="sm" color="#ffffff" />
             <span v-else class="material-symbols-outlined text-sm">currency_exchange</span>
-            <span>{{ convertingFreeplay ? 'Converting...' : 'Convert to Deposit' }}</span>
+            <span>{{ convertingBonus ? 'Converting...' : 'Convert to Deposit' }}</span>
           </button>
-          <p v-if="(auth.user?.freeplayBalance || 0) < 10" class="text-[10px] text-on-surface-variant mt-1.5 text-center">
-            Minimum $10 freeplay balance required to convert.
+          <p v-if="(auth.user?.bonusBalance || 0) < 10" class="text-[10px] text-on-surface-variant mt-1.5 text-center">
+            Minimum $10 bonus balance required to convert.
           </p>
         </div>
       </div>
@@ -71,7 +71,7 @@
                   <h4 class="font-display font-bold text-sm sm:text-lg text-on-surface truncate">{{ method.name }}</h4>
                   <p class="text-[10px] sm:text-xs text-on-surface-variant flex items-center gap-1 mt-0.5 truncate">
                     <span class="material-symbols-outlined text-[10px] sm:text-xs flex-shrink-0">bolt</span>
-                    <span class="truncate">Instant Credit</span>
+                    <span class="truncate">{{ method.creditLabel }}</span>
                   </p>
                 </div>
                 <div class="flex items-center gap-xs sm:gap-sm flex-shrink-0">
@@ -133,11 +133,11 @@
 
                   <div class="bg-surface-container-low rounded-xl border border-outline-variant/30 p-md space-y-xs text-sm">
                     <div class="flex justify-between">
-                      <span class="text-on-surface-variant">Actual Deposit:</span>
+                      <span class="text-on-surface-variant">Deposit Wallet:</span>
                       <span class="font-bold text-on-surface">${{ cloverAmountValid ? Number(cloverAmount).toFixed(2) : '0.00' }}</span>
                     </div>
                     <div v-if="cloverAmountValid && bonusPercentFor(expandedDepositMethod) > 0" class="flex justify-between">
-                      <span class="text-primary">Match Bonus (+{{ bonusPercentFor(expandedDepositMethod) }}%):</span>
+                      <span class="text-primary">Bonus Wallet (+{{ bonusPercentFor(expandedDepositMethod) }}%):</span>
                       <span class="font-bold text-primary">+${{ (Number(cloverAmount) * bonusPercentFor(expandedDepositMethod) / 100).toFixed(2) }}</span>
                     </div>
                     <div class="border-t border-outline-variant/30 pt-xs flex justify-between">
@@ -216,8 +216,6 @@
                           <span class="material-symbols-outlined text-sm text-on-surface-variant">zoom_in</span>
                         </button>
                       </div>
-                      <button @click="downloadQrCode(activeReceivingAccount.qrCodeUrl, activeReceivingAccount.name)"
-                        class="mt-xs text-[11px] text-on-surface-variant hover:text-primary transition-colors cursor-pointer">Scan in {{ depositMethod === 'chime' ? 'Chime' : 'PayPal' }} App</button>
                     </div>
 
                     <div class="flex-grow w-full space-y-md">
@@ -240,12 +238,7 @@
 
                   <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 text-xs text-on-surface-variant leading-relaxed">
                     <p class="font-bold text-on-surface mb-1 flex items-center gap-xs"><span class="material-symbols-outlined text-sm">info</span> Instructions:</p>
-                    Send your exact deposit amount via {{ depositMethod === 'chime' ? 'Chime' : 'PayPal' }} using the tag or QR code above. Once completed, proceed to submit verification proof.
-                  </div>
-
-                  <div class="bg-error/10 rounded-xl p-md border border-error/30 text-xs text-error leading-relaxed font-semibold flex items-start gap-xs">
-                    <span class="material-symbols-outlined text-sm">warning</span>
-                    <span>Minimum deposit amount is $5. Do not deposit below $5.</span>
+                    Send your exact deposit amount via {{ depositMethod === 'chime' ? 'Chime' : 'PayPal' }} using the tag or QR code above. Once completed, proceed to submit verification proof. Minimum deposit amount is $5 -- do not deposit below $5.
                   </div>
 
                   <button @click="depositStep = 'verify'; scrollDepositPanelIntoView()"
@@ -275,13 +268,24 @@
                       <span class="material-symbols-outlined text-xs">error</span>
                       Minimum deposit amount is $5.
                     </p>
-                    <p v-else-if="Number(depositAmount) >= 5 && bonusPercentFor(depositMethod) > 0" class="text-[11px] text-primary font-semibold mt-1 flex items-center gap-xs">
-                      <span class="material-symbols-outlined text-xs">stars</span>
-                      With +{{ bonusPercentFor(depositMethod) }}% bonus: you receive ${{ (Number(depositAmount) * (1 + bonusPercentFor(depositMethod) / 100)).toFixed(2) }} in game vault
-                    </p>
                     <p v-else class="text-[10px] text-on-surface-variant leading-normal mt-1">
                       Minimum deposit amount is $5.
                     </p>
+                  </div>
+                </div>
+
+                <div class="bg-surface-container-low rounded-xl border border-outline-variant/30 p-md space-y-xs text-sm">
+                  <div class="flex justify-between">
+                    <span class="text-on-surface-variant">Deposit Wallet:</span>
+                    <span class="font-bold text-on-surface">${{ (Number(depositAmount) || 0).toFixed(2) }}</span>
+                  </div>
+                  <div v-if="bonusPercentFor(depositMethod) > 0" class="flex justify-between">
+                    <span class="text-primary">Bonus Wallet (+{{ bonusPercentFor(depositMethod) }}%):</span>
+                    <span class="font-bold text-primary">+${{ ((Number(depositAmount) || 0) * bonusPercentFor(depositMethod) / 100).toFixed(2) }}</span>
+                  </div>
+                  <div class="border-t border-outline-variant/30 pt-xs flex justify-between">
+                    <span class="font-bold text-on-surface">Total:</span>
+                    <span class="font-display font-extrabold text-lg text-primary">${{ ((Number(depositAmount) || 0) * (1 + bonusPercentFor(depositMethod) / 100)).toFixed(2) }}</span>
                   </div>
                 </div>
 
@@ -408,7 +412,7 @@
                   <p class="font-display font-black text-2xl text-secondary mt-1">${{ fmtMoney(auth.user?.depositBalance) }}</p>
                 </div>
 
-                <!-- Wallet Unlock Progress -- only shown while some deposit/bonus
+                <!-- Wallet Unlock Progress -- only shown while some deposit
                      still needs to be played through before it's withdrawable -->
                 <div v-if="walletWithdrawPrincipal > 0" class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 space-y-sm">
                   <div class="flex justify-between items-center">
@@ -430,7 +434,7 @@
                     <span>Current Balance: <strong class="text-primary">${{ fmtMoney(auth.user?.depositBalance) }}</strong></span>
                   </div>
                   <p class="text-[10px] text-on-surface-variant leading-relaxed">
-                    ${{ walletWithdrawPrincipal.toFixed(2) }} of your balance is unplayed deposit/bonus. At your {{ currentTierConfig?.label }} tier ({{ currentTierConfig?.minRedeemMultiplier }}x), your balance must reach ${{ walletUnlockTarget.toFixed(2) }} before you can withdraw -- play it through a game and redeem to grow your balance.
+                    ${{ walletWithdrawPrincipal.toFixed(2) }} of your balance is unplayed deposit. At your {{ currentTierConfig?.label }} tier ({{ currentTierConfig?.minRedeemMultiplier }}x), your balance must reach ${{ walletUnlockTarget.toFixed(2) }} before you can withdraw -- play it through a game and redeem to grow your balance.
                   </p>
                 </div>
 
@@ -769,8 +773,8 @@ async function submitCloverDeposit() {
   }
 }
 
-// Freeplay -> Deposit conversion
-const convertingFreeplay = ref(false)
+// Bonus -> Deposit conversion
+const convertingBonus = ref(false)
 
 const filteredAccounts = computed(() => {
   return receivingAccounts.value.filter(acc => acc.type === depositMethod.value)
@@ -941,8 +945,9 @@ const currentTierConfig = computed(() => {
 // Wallet withdrawal has no per-request cap and no fee (both only apply to
 // the separate in-game score redeem) -- instead, depositBalance must reach
 // tierConfig.minRedeemMultiplier x walletWithdrawPrincipal (the cumulative
-// not-yet-played-through deposit/bonus amount) before ANY withdrawal is
-// allowed. Mirrors POST /withdrawals/request's server-side gate exactly.
+// not-yet-played-through raw deposit amount -- bonus money lives in the
+// separate bonusBalance and never factors into this) before ANY withdrawal
+// is allowed. Mirrors POST /withdrawals/request's server-side gate exactly.
 const walletWithdrawPrincipal = computed(() => auth.user?.walletWithdrawPrincipal || 0)
 const walletUnlockTarget = computed(() => Number((walletWithdrawPrincipal.value * (currentTierConfig.value?.minRedeemMultiplier || 0)).toFixed(2)))
 const isWalletWithdrawEligible = computed(() => (auth.user?.depositBalance || 0) >= walletUnlockTarget.value)
@@ -965,12 +970,16 @@ function bonusPercentFor(methodKey) {
   return methodKey === 'chime' ? currentTierConfig.value.chimeBonusPercent : currentTierConfig.value.otherGatewayBonusPercent
 }
 
+// creditLabel reflects how each method actually gets credited: Chime/PayPal
+// are P2P transfers an admin has to manually review and approve (see
+// routes/admin.js PATCH /payments/:id), while Google Pay/Apple Pay/Card all
+// route through Clover and auto-credit the instant the webhook fires.
 const ALL_DEPOSIT_METHODS = [
-  { key: 'chime', name: 'Chime', icon: chimeLogoUrl, iconBg: 'bg-[#112419] border border-green-500/20', action: () => openDepositModal('chime') },
-  { key: 'paypal', name: 'PayPal', icon: paypalLogoUrl, iconBg: 'bg-[#0a152e] border border-blue-500/20', action: () => openDepositModal('paypal') },
-  { key: 'google_pay', name: 'Google Pay', icon: googlePayLogoUrl, iconBg: 'bg-[#0a0e14] border border-outline-variant', action: () => openCloverDeposit('google_pay') },
-  { key: 'apple_pay', name: 'Apple Pay', icon: applePayLogoUrl, iconBg: 'bg-black border border-outline-variant', action: () => openCloverDeposit('apple_pay') },
-  { key: 'card', name: 'Pay with Card', icon: null, dualIcons: [visaLogoUrl, mastercardLogoUrl], iconBg: 'bg-white border border-outline-variant', action: () => openCloverDeposit('card') }
+  { key: 'chime', name: 'Chime', icon: chimeLogoUrl, iconBg: 'bg-[#112419] border border-green-500/20', creditLabel: 'Manual Credit', action: () => openDepositModal('chime') },
+  { key: 'paypal', name: 'PayPal', icon: paypalLogoUrl, iconBg: 'bg-[#0a152e] border border-blue-500/20', creditLabel: 'Manual Credit', action: () => openDepositModal('paypal') },
+  { key: 'google_pay', name: 'Google Pay', icon: googlePayLogoUrl, iconBg: 'bg-[#0a0e14] border border-outline-variant', creditLabel: 'Instant Automated Credit', action: () => openCloverDeposit('google_pay') },
+  { key: 'apple_pay', name: 'Apple Pay', icon: applePayLogoUrl, iconBg: 'bg-black border border-outline-variant', creditLabel: 'Instant Automated Credit', action: () => openCloverDeposit('apple_pay') },
+  { key: 'card', name: 'Pay with Card', icon: null, dualIcons: [visaLogoUrl, mastercardLogoUrl], iconBg: 'bg-white border border-outline-variant', creditLabel: 'Instant Automated Credit', action: () => openCloverDeposit('card') }
 ]
 
 // Both account for admin not having actually configured these yet -- Chime/
@@ -1113,16 +1122,6 @@ function clearProof() {
   }
 }
 
-function downloadQrCode(url, name) {
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${depositMethod.value}_qr_${name.toLowerCase().replace(/ /g, '_')}.png`
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  ui.success('QR Code download started!')
-}
-
 async function submitDeposit() {
   if (!depositAmount.value || Number(depositAmount.value) <= 0) {
     ui.warning('Please enter a valid amount.'); return
@@ -1239,21 +1238,21 @@ async function submitWithdrawal() {
 }
 
 async function submitConvert() {
-  const amt = Number(auth.user?.freeplayBalance || 0)
+  const amt = Number(auth.user?.bonusBalance || 0)
   if (!Number.isFinite(amt) || amt < 10) return
 
-  convertingFreeplay.value = true
+  convertingBonus.value = true
   try {
-    const { data } = await api.post('/users/convert-freeplay', { amount: amt })
+    const { data } = await api.post('/users/convert-bonus', { amount: amt })
     if (auth.user) {
       auth.user.depositBalance = data.data.depositBalance
-      auth.user.freeplayBalance = data.data.freeplayBalance
+      auth.user.bonusBalance = data.data.bonusBalance
     }
     ui.success(`Converted! $${fmtMoney(data.data.creditedAmount)} added to your deposit balance.`)
   } catch (e) {
-    ui.error(e.response?.data?.message || 'Failed to convert freeplay balance.')
+    ui.error(e.response?.data?.message || 'Failed to convert bonus balance.')
   } finally {
-    convertingFreeplay.value = false
+    convertingBonus.value = false
   }
 }
 

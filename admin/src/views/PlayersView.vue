@@ -49,7 +49,7 @@
                 <th class="p-4">Username</th>
                 <th class="p-4">Tier</th>
                 <th class="p-4 text-right">Cash Balance</th>
-                <th class="p-4 text-right">Promo Balance</th>
+                <th class="p-4 text-right">Bonus Balance</th>
                 <th class="p-4">Status</th>
                 <th class="p-4">Joined</th>
                 <th class="p-4 text-center">Actions</th>
@@ -73,7 +73,7 @@
                   <span class="badge-vip uppercase text-[10px]">{{ p.vipTier }}</span>
                 </td>
                 <td class="p-4 text-right font-semibold text-primary">${{ fmtMoney(p.depositBalance) }}</td>
-                <td class="p-4 text-right font-semibold text-secondary">${{ fmtMoney(p.freeplayBalance) }}</td>
+                <td class="p-4 text-right font-semibold text-secondary">${{ fmtMoney(p.bonusBalance) }}</td>
                 <td class="p-4">
                   <span :class="getStatusClass(p.status)" class="px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider">
                     {{ p.status }}

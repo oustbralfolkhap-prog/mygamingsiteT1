@@ -229,11 +229,8 @@
 
                 <!-- Descriptive Helper text -->
                 <div class="flex justify-between text-sm text-on-surface-variant font-medium">
-                  <span v-if="myAccount.activeWalletSource === 'deposit'">
+                  <span>
                     Minimum Redeem Target: <strong class="text-white">${{ currentWithdrawTarget.toFixed(2) }}</strong>
-                  </span>
-                  <span v-else>
-                    Target (Min Freeplay): <strong class="text-white">$10.00</strong> (converts 10% cash)
                   </span>
                   <span>
                     Current Score: <strong class="text-primary">${{ myAccount.balance?.toFixed(2) }}</strong>
@@ -391,18 +388,18 @@
                     <span class="text-sm font-bold text-white">${{ auth.user?.depositBalance?.toFixed(2) }}</span>
                   </button>
 
-                  <!-- Freeplay Wallet Card -->
+                  <!-- Bonus Wallet Card -->
                   <button
-                    @click="addScoreForm.walletType = 'freeplay'"
-                    :disabled="auth.user?.freeplayBalance <= 0"
-                    :class="addScoreForm.walletType === 'freeplay' 
-                      ? 'bg-purple-500/10 border-purple-500/80 text-purple-400 font-bold' 
+                    @click="addScoreForm.walletType = 'bonus'"
+                    :disabled="auth.user?.bonusBalance <= 0"
+                    :class="addScoreForm.walletType === 'bonus'
+                      ? 'bg-purple-500/10 border-purple-500/80 text-purple-400 font-bold'
                       : 'border-outline-variant/30 text-on-surface-variant bg-surface-container-low hover:bg-surface-container'"
                     class="py-3 px-md border rounded-xl flex flex-col items-center gap-xs transition-all text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <span class="material-symbols-outlined text-lg">redeem</span>
-                    <span class="text-xs uppercase">Freeplay</span>
-                    <span class="text-sm font-bold text-white">${{ auth.user?.freeplayBalance?.toFixed(2) }}</span>
+                    <span class="text-xs uppercase">Bonus</span>
+                    <span class="text-sm font-bold text-white">${{ auth.user?.bonusBalance?.toFixed(2) }}</span>
                   </button>
                 </div>
               </div>
@@ -420,7 +417,7 @@
                     type="number"
                     min="1"
                     step="1"
-                    :max="addScoreForm.walletType === 'deposit' ? auth.user?.depositBalance : auth.user?.freeplayBalance"
+                    :max="addScoreForm.walletType === 'deposit' ? auth.user?.depositBalance : auth.user?.bonusBalance"
                     placeholder="Enter amount"
                     class="input-field pl-8 text-lg font-bold"
                     :class="addScoreError ? '!border-red-500 !focus:border-red-500 !focus:ring-red-500/50' : ''"
@@ -482,7 +479,7 @@
                   TIER LIMIT REACHED
                 </p>
                 <p class="text-xs text-on-surface-variant leading-relaxed">
-                  Your {{ currentTierConfig?.label }} tier caps this redemption at ${{ withdrawPreview.cappedAmount.toFixed(2) }}.
+                  Your {{ currentTierConfig?.label }} tier caps this redemption at ${{ (myAccount.activeWalletSource === 'bonus' ? withdrawPreview.creditAmount : withdrawPreview.cappedAmount).toFixed(2) }}.
                   The extra <strong class="text-white">${{ withdrawPreview.voidedAmount.toFixed(2) }}</strong> will be consumed by the server — it will not stay in your game or be credited to you.
                 </p>
               </div>
@@ -501,11 +498,7 @@
                   <span class="text-on-surface-variant">Withdrawal Fee ({{ withdrawPreview.feePercent }}%):</span>
                   <span class="text-white font-bold">-${{ withdrawPreview.feeAmount.toFixed(2) }}</span>
                 </div>
-                <div class="flex justify-between items-center text-xs font-medium border-b border-outline-variant/15 pb-sm">
-                  <span class="text-on-surface-variant">Conversion Rate:</span>
-                  <span class="text-white font-bold">{{ myAccount?.activeWalletSource === 'freeplay' ? '10% (Promo)' : '100% (Cash)' }}</span>
-                </div>
-                <div class="flex justify-between items-center pt-xs">
+                <div class="flex justify-between items-center pt-xs border-t border-outline-variant/15">
                   <span class="text-xs font-bold text-white flex items-center gap-xs">
                     <span class="material-symbols-outlined text-sm text-primary">account_balance_wallet</span>
                     Real Cash Credited:
@@ -587,16 +580,16 @@
                     <span class="text-sm font-bold text-white">${{ auth.user?.depositBalance?.toFixed(2) }}</span>
                   </button>
                   <button
-                    @click="addBackForm.walletType = 'freeplay'"
-                    :disabled="auth.user?.freeplayBalance <= 0"
-                    :class="addBackForm.walletType === 'freeplay'
+                    @click="addBackForm.walletType = 'bonus'"
+                    :disabled="auth.user?.bonusBalance <= 0"
+                    :class="addBackForm.walletType === 'bonus'
                       ? 'bg-purple-500/10 border-purple-500/80 text-purple-400 font-bold'
                       : 'border-outline-variant/30 text-on-surface-variant bg-surface-container-low hover:bg-surface-container'"
                     class="py-3 px-md border rounded-xl flex flex-col items-center gap-xs transition-all text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <span class="material-symbols-outlined text-lg">redeem</span>
-                    <span class="text-xs uppercase">Freeplay</span>
-                    <span class="text-sm font-bold text-white">${{ auth.user?.freeplayBalance?.toFixed(2) }}</span>
+                    <span class="text-xs uppercase">Bonus</span>
+                    <span class="text-sm font-bold text-white">${{ auth.user?.bonusBalance?.toFixed(2) }}</span>
                   </button>
                 </div>
               </div>
@@ -764,10 +757,10 @@ const redemptionRules = computed(() => [
     detail: `Withdrawal unlocks at <strong class="text-white">${currentTierConfig.value?.minRedeemMultiplier || '—'}x of loaded score</strong> for your ${currentTierConfig.value?.label || ''} tier.`
   },
   {
-    key: 'freeplay',
+    key: 'bonus',
     emoji: '🎁',
-    label: 'Freeplay Rule',
-    detail: `Withdrawal unlocks at <strong class="text-white">min. $10 score</strong>. Redeems and converts back at <strong class="text-white">10% rate</strong> (e.g. redeem $10, receive $1 cash).`
+    label: 'Bonus Rule',
+    detail: `Withdrawal unlocks at <strong class="text-white">min. $1 score</strong>. Redeems at <strong class="text-white">100% (real cash)</strong>, capped at your tier's Max Redeem limit.`
   },
   {
     key: 'sync',
@@ -811,7 +804,7 @@ const canAddScoreButton = computed(() => {
   if (!auth.isLoggedIn) return false
   const user = auth.user
   if (!user) return false
-  return (user.depositBalance >= 5 || user.freeplayBalance >= 1)
+  return (user.depositBalance >= 5 || user.bonusBalance >= 1)
 })
 
 // Game accounts eligible to add score into (same rule the backend enforces:
@@ -824,10 +817,10 @@ const addBackError = computed(() => {
   if (!user) return ''
   if (!addBackForm.value.gameAccountId) return 'Please choose a game.'
 
-  const walletBalance = walletType === 'deposit' ? user.depositBalance : user.freeplayBalance
+  const walletBalance = walletType === 'deposit' ? user.depositBalance : user.bonusBalance
   if (isNaN(amount) || amount <= 0) return 'Please enter a valid amount.'
   if (walletType === 'deposit' && amount < 5) return 'Minimum cash deposit transfer is $5.'
-  if (walletType === 'freeplay' && amount < 1) return 'Minimum freeplay transfer is $1.'
+  if (walletType === 'bonus' && amount < 1) return 'Minimum bonus transfer is $1.'
   if (amount > walletBalance) {
     return `You have $${walletBalance.toFixed(2)} in ${walletType} wallet and you are trying to add $${amount.toFixed(2)}.`
   }
@@ -840,7 +833,7 @@ const addScoreError = computed(() => {
   const user = auth.user
   if (!user) return ''
 
-  const walletBalance = walletType === 'deposit' ? user.depositBalance : user.freeplayBalance
+  const walletBalance = walletType === 'deposit' ? user.depositBalance : user.bonusBalance
 
   if (isNaN(amount) || amount <= 0) {
     return 'Please enter a valid transfer amount.'
@@ -854,13 +847,13 @@ const addScoreError = computed(() => {
   if (walletType === 'deposit' && amount < 5) {
     return 'Minimum cash deposit transfer is $5.'
   }
-  if (walletType === 'freeplay' && amount < 1) {
-    return 'Minimum freeplay transfer is $1.'
+  if (walletType === 'bonus' && amount < 1) {
+    return 'Minimum bonus transfer is $1.'
   }
 
   // 2. Insufficient balance check
   if (amount > walletBalance) {
-    const formattedType = walletType === 'deposit' ? 'deposit' : 'freeplay'
+    const formattedType = walletType === 'deposit' ? 'deposit' : 'bonus'
     return `You have $${walletBalance.toFixed(2)} in ${formattedType} wallet and you are trying to add $${amount.toFixed(2)}.`
   }
 
@@ -873,8 +866,8 @@ const currentWithdrawTarget = computed(() => {
     const multiplier = currentTierConfig.value?.minRedeemMultiplier || 0
     return multiplier * (myAccount.value.lastChargedAmount || 0)
   }
-  if (myAccount.value.activeWalletSource === 'freeplay') {
-    return 10
+  if (myAccount.value.activeWalletSource === 'bonus') {
+    return 1
   }
   return 0
 })
@@ -898,9 +891,10 @@ const withdrawPreview = computed(() => {
     const creditAmount = Number((cappedAmount - feeAmount).toFixed(2))
     return { redeemedAmount: balance, cappedAmount, voidedAmount, feeAmount, creditAmount, feePercent: currentTierConfig.value.withdrawalFeePercent, capped: voidedAmount > 0 }
   }
-  if (myAccount.value.activeWalletSource === 'freeplay') {
-    const creditAmount = Math.min(Number((balance * 0.10).toFixed(2)), currentTierConfig.value.maxRedeemCap)
-    return { redeemedAmount: balance, cappedAmount: balance, voidedAmount: 0, feeAmount: 0, creditAmount, feePercent: 0, capped: false }
+  if (myAccount.value.activeWalletSource === 'bonus') {
+    const creditAmount = Math.min(balance, currentTierConfig.value.maxRedeemCap)
+    const voidedAmount = Number((balance - creditAmount).toFixed(2))
+    return { redeemedAmount: balance, cappedAmount: balance, voidedAmount, feeAmount: 0, creditAmount, feePercent: 0, capped: voidedAmount > 0 }
   }
   return null
 })
@@ -1070,8 +1064,8 @@ function openAddScore() {
   // Initialize with the first available wallet that has > $1
   if (auth.user?.depositBalance > 1) {
     addScoreForm.value.walletType = 'deposit'
-  } else if (auth.user?.freeplayBalance > 1) {
-    addScoreForm.value.walletType = 'freeplay'
+  } else if (auth.user?.bonusBalance > 1) {
+    addScoreForm.value.walletType = 'bonus'
   }
   addScoreForm.value.amount = null
   showAddScore.value = true
@@ -1102,7 +1096,7 @@ function openAddBackModal() {
   addBackForm.value = {
     gameAccountId: myAccount.value?._id || '',
     amount: 5,
-    walletType: auth.user?.depositBalance > 1 ? 'deposit' : 'freeplay'
+    walletType: auth.user?.depositBalance > 1 ? 'deposit' : 'bonus'
   }
   showAddBackModal.value = true
 }
@@ -1158,9 +1152,10 @@ async function handleWithdraw() {
       return
     }
 
-    // Always redeems the full current balance -- the backend computes the
-    // actual payout itself for deposit-sourced accounts (tier cap applies),
-    // this is only still read for the unchanged freeplay path.
+    // Always redeems the full current balance -- for deposit-sourced accounts
+    // the backend ignores this and always redeems its own tracked balance
+    // anyway (tier cap applies there); for bonus-sourced, the backend
+    // actually uses this client-supplied amount as-is.
     const { data } = await api.post(`/games/accounts/${myAccount.value._id}/withdraw`, {
       amount: myAccount.value.balance
     })
@@ -1173,7 +1168,7 @@ async function handleWithdraw() {
     ui.success(`Withdrawal successful! Received $${data.data.creditAmount} in your platform cash wallet.`)
 
     // Offer to reload some of the cash just withdrawn back into a game --
-    // shown after every successful withdrawal (freeplay or deposit-sourced,
+    // shown after every successful withdrawal (bonus or deposit-sourced,
     // capped or not), not only when the tier cap voided part of it.
     lastWithdrawResult.value = data.data
     openAddBackModal()

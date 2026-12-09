@@ -63,12 +63,12 @@
               <span class="text-xl font-bold text-primary font-mono block mt-1">${{ fmtMoney(dossier.player.depositBalance) }}</span>
             </div>
             <div class="bg-surface-container-high/40 border border-outline-variant/20 rounded-xl p-3 flex-1 md:w-36 text-center shadow-inner relative">
-              <button @click="openBalanceAdjustModal('freeplay')" title="Add/Subtract Promo Balance"
+              <button @click="openBalanceAdjustModal('bonus')" title="Add/Subtract Bonus Balance"
                 class="absolute top-1.5 right-1.5 text-on-surface-variant hover:text-secondary transition-colors cursor-pointer">
                 <span class="material-symbols-outlined text-sm">exposure</span>
               </button>
-              <span class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider block">Promo Balance</span>
-              <span class="text-xl font-bold text-secondary font-mono block mt-1">${{ fmtMoney(dossier.player.freeplayBalance) }}</span>
+              <span class="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider block">Bonus Balance</span>
+              <span class="text-xl font-bold text-secondary font-mono block mt-1">${{ fmtMoney(dossier.player.bonusBalance) }}</span>
             </div>
             <div class="bg-surface-container-high/40 border border-outline-variant/20 rounded-xl p-3 flex-1 md:w-36 text-center shadow-inner relative">
               <button @click="openGrantSpinsModal()" title="Grant Free Spins"
@@ -490,8 +490,8 @@
                 <input v-model.number="editProfileForm.depositBalance" type="number" step="0.01" class="input-field-dark font-mono text-primary font-bold" />
               </div>
               <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Promo Balance ($)</label>
-                <input v-model.number="editProfileForm.freeplayBalance" type="number" step="0.01" class="input-field-dark font-mono text-secondary font-bold" />
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Bonus Balance ($)</label>
+                <input v-model.number="editProfileForm.bonusBalance" type="number" step="0.01" class="input-field-dark font-mono text-secondary font-bold" />
               </div>
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Account Status</label>
@@ -590,7 +590,7 @@
             <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
               <h3 class="font-display font-semibold text-lg text-primary flex items-center gap-sm">
                 <span class="material-symbols-outlined">exposure</span>
-                <span>Adjust {{ balanceAdjustForm.walletType === 'deposit' ? 'Cash' : 'Promo' }} Balance</span>
+                <span>Adjust {{ balanceAdjustForm.walletType === 'deposit' ? 'Cash' : 'Bonus' }} Balance</span>
               </h3>
               <button @click="showBalanceAdjustModal = false" class="cursor-pointer">
                 <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
@@ -598,7 +598,7 @@
             </div>
             <form @submit.prevent="submitBalanceAdjustment" class="p-lg space-y-md">
               <p class="text-xs text-on-surface-variant">
-                Current balance: <span class="font-mono font-bold text-on-surface">${{ fmtMoney(balanceAdjustForm.walletType === 'deposit' ? dossier.player.depositBalance : dossier.player.freeplayBalance) }}</span>
+                Current balance: <span class="font-mono font-bold text-on-surface">${{ fmtMoney(balanceAdjustForm.walletType === 'deposit' ? dossier.player.depositBalance : dossier.player.bonusBalance) }}</span>
               </p>
 
               <div class="flex gap-sm">
@@ -806,7 +806,7 @@ const editProfileForm = ref({
   vipPoints: 0,
   lifetimeDepositTotal: 0,
   depositBalance: 0,
-  freeplayBalance: 0,
+  bonusBalance: 0,
   status: 'active',
   password: ''
 })
@@ -884,7 +884,7 @@ async function submitBalanceAdjustment() {
     const userId = dossier.value.player._id
     const { data } = await api.post(`/admin/players/${userId}/balance-adjustment`, balanceAdjustForm.value)
     dossier.value.player.depositBalance = data.data.depositBalance
-    dossier.value.player.freeplayBalance = data.data.freeplayBalance
+    dossier.value.player.bonusBalance = data.data.bonusBalance
     showBalanceAdjustModal.value = false
     ui.success(
       balanceAdjustForm.value.direction === 'add'
@@ -1044,7 +1044,7 @@ async function fetchPlayerDossier() {
         vipPoints: dossier.value.player.vipPoints || 0,
         lifetimeDepositTotal: dossier.value.player.lifetimeDepositTotal || 0,
         depositBalance: dossier.value.player.depositBalance || 0,
-        freeplayBalance: dossier.value.player.freeplayBalance || 0,
+        bonusBalance: dossier.value.player.bonusBalance || 0,
         status: dossier.value.player.status || 'active',
         password: ''
       }

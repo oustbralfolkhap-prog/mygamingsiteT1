@@ -7,14 +7,14 @@
 // instant rendering -- if you ever change this list, update that copy too so
 // the indexes still line up with the right label/color.
 const SPIN_SEGMENTS = [
-  { label: '$1 Free Play', value: 1, type: 'freeplay', color: '#2A203D', probability: 20 },
-  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b', probability: 20 },
-  { label: '$3 Free Play', value: 3, type: 'freeplay', color: '#D4AF37', probability: 15 },
-  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b', probability: 15 },
-  { label: '$5 Free Play', value: 5, type: 'freeplay', color: '#5D03CA', probability: 10 },
-  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b', probability: 10 },
-  { label: '$10 Mega Win', value: 10, type: 'freeplay', color: '#B8860B', probability: 5 },
-  { label: '$2 Free Play', value: 2, type: 'freeplay', color: '#38342b', probability: 5 }
+  { label: '$1 Bonus', value: 1, type: 'bonus', color: '#2A203D', probability: 20 },
+  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b', probability: 20 },
+  { label: '$3 Bonus', value: 3, type: 'bonus', color: '#D4AF37', probability: 15 },
+  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b', probability: 15 },
+  { label: '$5 Bonus', value: 5, type: 'bonus', color: '#5D03CA', probability: 10 },
+  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b', probability: 10 },
+  { label: '$10 Mega Win', value: 10, type: 'bonus', color: '#B8860B', probability: 5 },
+  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b', probability: 5 }
 ];
 
 module.exports = { SPIN_SEGMENTS };

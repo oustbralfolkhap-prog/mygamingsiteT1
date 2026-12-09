@@ -69,7 +69,7 @@ router.post('/checkout-session', protect, financialLimiter, async (req, res) => 
     // request outright over a cosmetic field.
     const method = CLOVER_DEPOSIT_METHODS.includes(req.body.method) ? req.body.method : 'card';
 
-    const ticketId = `TRX-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+    const ticketId = `TRX-${Date.now().toString(36).slice(-5).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const amountCents = Math.round(amount * 100);
 
     // No redirectUrls: the payment opens in a separate tab (see WalletView.vue),
@@ -241,9 +241,9 @@ router.post('/webhook', async (req, res) => {
 // payment method -- if the bonus rules ever change, both places need
 // updating together.
 async function creditCloverDeposit(payment) {
-  const isFreeplay = payment.amount < 5;
-  if (isFreeplay) {
-    await User.findByIdAndUpdate(payment.userId, { $inc: { freeplayBalance: payment.amount } });
+  const isBonusDeposit = payment.amount < 5;
+  if (isBonusDeposit) {
+    await User.findByIdAndUpdate(payment.userId, { $inc: { bonusBalance: payment.amount } });
   } else {
     await User.findByIdAndUpdate(payment.userId, { $inc: { depositBalance: payment.amount, walletWithdrawPrincipal: payment.amount } });
   }
@@ -251,17 +251,17 @@ async function creditCloverDeposit(payment) {
   await ScoreTransaction.create({
     userId: payment.userId,
     amount: payment.amount,
-    type: isFreeplay ? 'bonus' : 'deposit',
+    type: isBonusDeposit ? 'bonus' : 'deposit',
     reference: payment.ticketId,
     status: 'completed',
-    notes: isFreeplay ? 'Card deposit below $5 credited as Freeplay' : 'Card deposit via Clover'
+    notes: isBonusDeposit ? 'Card deposit below $5 credited as Bonus' : 'Card deposit via Clover'
   });
 
   await notifyUser(payment.userId, {
     type: 'deposit_approved',
     tone: 'success',
     title: 'Deposit Approved',
-    message: `Your deposit of $${payment.amount.toFixed(2)} has been added to your ${isFreeplay ? 'freeplay' : 'deposit'} balance.`,
+    message: `Your deposit of $${payment.amount.toFixed(2)} has been added to your ${isBonusDeposit ? 'bonus' : 'deposit'} balance.`,
     amount: payment.amount
   });
 
@@ -284,7 +284,7 @@ async function creditCloverDeposit(payment) {
 
     if (bonusSettings.depositBonusEnabled && bonusSettings.depositBonusPercent > 0) {
       const depositBonusAmount = roundMoney(payment.amount * bonusSettings.depositBonusPercent / 100);
-      await User.findByIdAndUpdate(payment.userId, { $inc: { depositBalance: depositBonusAmount, walletWithdrawPrincipal: depositBonusAmount } });
+      await User.findByIdAndUpdate(payment.userId, { $inc: { bonusBalance: depositBonusAmount } });
       await ScoreTransaction.create({
         userId: payment.userId,
         amount: depositBonusAmount,
@@ -312,7 +312,7 @@ async function creditCloverDeposit(payment) {
       );
       if (referral && bonusSettings.referralBonusEnabled && bonusSettings.referralBonusPercent > 0) {
         const referralBonusAmount = roundMoney(payment.amount * bonusSettings.referralBonusPercent / 100);
-        await User.findByIdAndUpdate(referral.referrerId, { $inc: { depositBalance: referralBonusAmount, walletWithdrawPrincipal: referralBonusAmount } });
+        await User.findByIdAndUpdate(referral.referrerId, { $inc: { bonusBalance: referralBonusAmount } });
         referral.bonusAmount = referralBonusAmount;
         await referral.save();
         await ScoreTransaction.create({

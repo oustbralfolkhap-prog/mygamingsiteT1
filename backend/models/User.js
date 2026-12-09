@@ -52,7 +52,7 @@ const userSchema = new mongoose.Schema({
 
   // Wallet
   depositBalance: { type: Number, default: 0 },
-  freeplayBalance: { type: Number, default: 0 },
+  bonusBalance: { type: Number, default: 0 },
 
   // Bonuses/Referrals -- see models/index.js's BonusSettings (admin-configured
   // percentages) and Referral (one doc per referred signup). referralCode is

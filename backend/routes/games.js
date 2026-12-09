@@ -397,9 +397,15 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
     let { amount, notes, walletType } = req.body;
     amount = Number(amount);
 
-    if (!walletType || !['deposit', 'freeplay'].includes(walletType)) {
-      return res.status(400).json({ success: false, message: 'Please select a valid wallet type (deposit or freeplay).' });
+    // Accepts both the legacy 'freeplay' wire value and the current 'bonus'
+    // value during the rename rollout -- a cached old frontend bundle can
+    // still send 'freeplay' for a while after the backend deploys. Normalize
+    // immediately; everything below only ever uses `walletType` (now always
+    // 'deposit' or 'bonus'), never the raw request value again.
+    if (!walletType || !['deposit', 'freeplay', 'bonus'].includes(walletType)) {
+      return res.status(400).json({ success: false, message: 'Please select a valid wallet type (deposit or bonus).' });
     }
+    if (walletType === 'freeplay') walletType = 'bonus';
 
     if (walletType === 'deposit') {
       if (isNaN(amount) || amount < 5) {
@@ -407,7 +413,7 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
       }
     } else {
       if (isNaN(amount) || amount < 1) {
-        return res.status(400).json({ success: false, message: 'Minimum freeplay transfer amount is $1.' });
+        return res.status(400).json({ success: false, message: 'Minimum bonus transfer amount is $1.' });
       }
     }
 
@@ -447,12 +453,12 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
       });
     }
 
-    // Enforce Rule: Only show/allow if they have enough balance (at least $5 in deposit or $1 in freeplay)
-    if (req.user.depositBalance < 5 && req.user.freeplayBalance < 1) {
-      return res.status(400).json({ success: false, message: 'You must have at least $5 in Deposit or $1 in Freeplay wallet to add score.' });
+    // Enforce Rule: Only show/allow if they have enough balance (at least $5 in deposit or $1 in bonus)
+    if (req.user.depositBalance < 5 && req.user.bonusBalance < 1) {
+      return res.status(400).json({ success: false, message: 'You must have at least $5 in Deposit or $1 in Bonus wallet to add score.' });
     }
 
-    const balanceField = walletType === 'deposit' ? 'depositBalance' : 'freeplayBalance';
+    const balanceField = walletType === 'deposit' ? 'depositBalance' : 'bonusBalance';
 
     // Atomically check-and-deduct in one conditional update so two concurrent
     // requests can't both read the same starting balance and both pass the
@@ -463,7 +469,7 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
       { new: true }
     );
     if (!user) {
-      return res.status(400).json({ success: false, message: `Insufficient ${walletType === 'deposit' ? 'Deposit' : 'Freeplay'} wallet balance.` });
+      return res.status(400).json({ success: false, message: `Insufficient ${walletType === 'deposit' ? 'Deposit' : 'Bonus'} wallet balance.` });
     }
 
     try {
@@ -507,7 +513,7 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
       status: 'completed'
     });
 
-    res.json({ success: true, data: { account, transaction, userBalances: { depositBalance: user.depositBalance, freeplayBalance: user.freeplayBalance } } });
+    res.json({ success: true, data: { account, transaction, userBalances: { depositBalance: user.depositBalance, bonusBalance: user.bonusBalance } } });
   } catch (error) {
     console.error('[GameAccount] Add score failed:', error.message);
     res.status(500).json({ success: false, message: 'An error occurred. Please contact support.' });
@@ -527,8 +533,9 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
 //     behind as the account's remaining game balance, not paid out.
 //   - Withdrawal Fee: tierConfig.withdrawalFeePercent is deducted from the
 //     capped payout before crediting the wallet.
-// Freeplay-sourced redeems are entirely unchanged (10% conversion, flat $10
-// floor, flat maxRedeemCap) -- none of the above applies to them.
+// Bonus-sourced redeems pay out at 100% (no fee) with just the general $1
+// game-score floor, capped at the tier's flat maxRedeemCap -- none of the
+// three deposit-sourced gates above apply to them.
 router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res) => {
   try {
     let { amount, notes } = req.body;
@@ -570,9 +577,13 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
 
     const tierConfig = getTierConfig(req.user.vipTier);
     const walletSource = account.activeWalletSource;
+    // 'freeplay' is a tolerated legacy value on this enum (see
+    // models/GameAccount.js) for any pre-rename doc the migration somehow
+    // missed -- treat it identically to 'bonus' everywhere below.
+    const isBonusSourced = walletSource === 'bonus' || walletSource === 'freeplay';
 
     // Deposit-sourced always redeems the entire current balance -- the client
-    // no longer sends (or controls) a partial amount; freeplay keeps the
+    // no longer sends (or controls) a partial amount; bonus keeps the
     // existing client-supplied `amount` behavior untouched.
     if (walletSource === 'deposit') {
       amount = account.balance;
@@ -602,22 +613,20 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
           message: `Withdrawal locked. For deposits, your game score must be at least ${tierConfig.minRedeemMultiplier}x the charged amount ($${minRequired.toFixed(2)}) at your ${tierConfig.label} tier. Your current score is $${account.balance.toFixed(2)}.`
         });
       }
-    } else if (walletSource === 'freeplay') {
-      if (account.balance < 10) {
-        return res.status(400).json({
-          success: false,
-          message: `Withdrawal locked. For freeplay, your game score must be at least $10 to redeem. Your current score is $${account.balance.toFixed(2)}.`
-        });
-      }
     }
+    // Bonus-sourced has no extra floor beyond the general $1-to-redeem check
+    // above -- the old $10 floor existed to make the 10% conversion math round
+    // to a non-zero cent amount, which no longer applies now that bonus-sourced
+    // redeems pay out at 100% (see below).
 
     // The FULL balance always comes out of the game account (and the external
     // game, below) -- redeeming never leaves a playable remainder behind.
     // For deposit-sourced, the tier's Max Redeem Cap instead limits how much
     // of that is actually CREDITED: anything above the cap is voided (kept
-    // server-side, not paid out and not returned to the game). Freeplay is
-    // untouched: the full `amount` is redeemed and the 10% conversion applies
-    // to all of it, with no voided portion.
+    // server-side, not paid out and not returned to the game). Bonus-sourced
+    // has no equivalent pre-redeem cap on `cappedAmount` here -- its own Max
+    // Redeem Cap is applied directly to `creditAmount` below instead, with
+    // `voidedAmount` set there too if that cap bites.
     let cappedAmount = amount;
     let voidedAmount = 0;
     if (walletSource === 'deposit') {
@@ -652,10 +661,17 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
     // full redeemed amount.
     let feeAmount = 0;
     let creditAmount = cappedAmount;
-    if (walletSource === 'freeplay') {
-      // Tier's Max Redeem Cap applies to real-dollar cashout from bonus
-      // (freeplay) gameplay specifically -- not to deposit-sourced redeems.
-      creditAmount = Math.min(Number((cappedAmount * 0.10).toFixed(2)), tierConfig.maxRedeemCap);
+    if (isBonusSourced) {
+      // Bonus-sourced redeems pay out at 100% (no fee, no conversion haircut)
+      // -- the old 10% rate here double-penalized bonus money that was
+      // actually played through a game, since the same 10% rate already
+      // applies to a raw, unplayed bonus balance converted directly via
+      // /users/convert-bonus (config/bonusWallet.js's BONUS_CONVERSION_RATE).
+      // That manual path is now the only place the 10% rate applies. Still
+      // capped at the tier's Max Redeem Cap per redeem, same ceiling
+      // deposit-sourced redeems get via withdrawLimit.
+      creditAmount = Math.min(cappedAmount, tierConfig.maxRedeemCap);
+      voidedAmount = Number((cappedAmount - creditAmount).toFixed(2));
     } else if (walletSource === 'deposit') {
       feeAmount = Number((cappedAmount * tierConfig.withdrawalFeePercent / 100).toFixed(2));
       creditAmount = Number((cappedAmount - feeAmount).toFixed(2));
@@ -723,7 +739,7 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
         transaction,
         userBalances: {
           depositBalance: user.depositBalance,
-          freeplayBalance: user.freeplayBalance
+          bonusBalance: user.bonusBalance
         },
         creditAmount,
         cappedAmount,

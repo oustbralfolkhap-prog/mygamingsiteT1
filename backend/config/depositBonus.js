@@ -11,7 +11,7 @@ const { getTierForTotal, getDepositBonusPercent } = require('./tiers');
 
 const roundMoney = (n) => Math.round(n * 100) / 100;
 
-// Called once per approved deposit, AFTER the base deposit/freeplay credit
+// Called once per approved deposit, AFTER the base deposit/bonus credit
 // has already happened. Always grows lifetimeDepositTotal and auto-upgrades
 // vipTier if the new total crosses into a higher tier (never auto-downgrades
 // -- totals only grow; only an admin's manual override can lower a tier).
@@ -64,7 +64,10 @@ async function processTierDepositBonus({ userId, paymentAmount, method, ticketId
     const percent = getDepositBonusPercent(newTier.key, method);
     if (percent > 0) {
       bonusAmount = roundMoney(paymentAmount * percent / 100);
-      await User.findByIdAndUpdate(userId, { $inc: { depositBalance: bonusAmount, walletWithdrawPrincipal: bonusAmount } });
+      // Tier-match bonus money goes to the bonus wallet, not depositBalance --
+      // only the raw deposit amount itself (credited by the caller, before
+      // this function runs) stays real/withdrawable.
+      await User.findByIdAndUpdate(userId, { $inc: { bonusBalance: bonusAmount } });
       await ScoreTransaction.create({
         userId,
         amount: bonusAmount,

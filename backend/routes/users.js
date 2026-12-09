@@ -8,6 +8,7 @@ const { uploadImage } = require('../config/cloudinary');
 const { TIERS } = require('../config/tiers');
 const { validatePassword } = require('../config/passwordPolicy');
 const { validateUsername } = require('../config/usernamePolicy');
+const { BONUS_CONVERSION_MIN, BONUS_CONVERSION_RATE } = require('../config/bonusWallet');
 const router = express.Router();
 
 // Backs the player-facing /tiers page -- the matrix itself is static
@@ -31,12 +32,9 @@ router.get('/tiers', protect, async (req, res) => {
   }
 });
 
-// Freeplay -> Deposit conversion rule: a $10 minimum freeplay stake converts
-// at a flat 10% rate (so $10 freeplay becomes $1 real/withdrawable deposit
-// balance). Kept as named constants (rather than inline magic numbers) so the
-// rule reads clearly at both call sites below and is easy to tune later.
-const FREEPLAY_CONVERSION_MIN = 10;
-const FREEPLAY_CONVERSION_RATE = 0.10;
+// Bonus -> Deposit conversion rule: BONUS_CONVERSION_MIN/RATE live in
+// config/bonusWallet.js, shared with the bonus-sourced game redeem flow in
+// routes/games.js so the two can't drift out of sync.
 
 router.get('/profile', protect, async (req, res) => {
   try {
@@ -168,37 +166,37 @@ router.patch('/profile', protect, async (req, res) => {
   }
 });
 
-// Converts a chunk of the caller's freeplay balance into real, withdrawable
-// deposit balance. Requires at least $10 freeplay to convert and pays out at
-// a flat 10% rate (e.g. converting $10 freeplay credits $1 deposit).
-router.post('/convert-freeplay', protect, financialLimiter, async (req, res) => {
+// Converts a chunk of the caller's bonus balance into real, withdrawable
+// deposit balance. Requires at least $10 bonus to convert and pays out at
+// a flat 10% rate (e.g. converting $10 bonus credits $1 deposit).
+router.post('/convert-bonus', protect, financialLimiter, async (req, res) => {
   try {
     const amount = Number(req.body.amount);
-    if (!Number.isFinite(amount) || amount < FREEPLAY_CONVERSION_MIN) {
+    if (!Number.isFinite(amount) || amount < BONUS_CONVERSION_MIN) {
       return res.status(400).json({
         success: false,
-        message: `You need at least $${FREEPLAY_CONVERSION_MIN.toFixed(2)} freeplay balance to convert.`
+        message: `You need at least $${BONUS_CONVERSION_MIN.toFixed(2)} bonus balance to convert.`
       });
     }
 
-    const creditAmount = Number((amount * FREEPLAY_CONVERSION_RATE).toFixed(2));
+    const creditAmount = Number((amount * BONUS_CONVERSION_RATE).toFixed(2));
 
     // Atomically check-and-deduct so two concurrent conversion requests can't
     // both pass a balance check read earlier and double-spend the same funds.
     const debited = await User.findOneAndUpdate(
-      { _id: req.user._id, freeplayBalance: { $gte: amount } },
-      { $inc: { freeplayBalance: -amount, depositBalance: creditAmount } },
+      { _id: req.user._id, bonusBalance: { $gte: amount } },
+      { $inc: { bonusBalance: -amount, depositBalance: creditAmount } },
       { new: true }
     );
     if (!debited) {
-      return res.status(400).json({ success: false, message: 'Insufficient freeplay balance for that amount.' });
+      return res.status(400).json({ success: false, message: 'Insufficient bonus balance for that amount.' });
     }
 
     await ScoreTransaction.create({
       userId: req.user._id,
       amount: creditAmount,
       type: 'bonus',
-      notes: `Converted $${amount.toFixed(2)} freeplay to $${creditAmount.toFixed(2)} deposit balance (10% rate).`,
+      notes: `Converted $${amount.toFixed(2)} bonus to $${creditAmount.toFixed(2)} deposit balance (10% rate).`,
       status: 'completed'
     });
 
@@ -208,7 +206,7 @@ router.post('/convert-freeplay', protect, financialLimiter, async (req, res) => 
         convertedAmount: amount,
         creditedAmount: creditAmount,
         depositBalance: debited.depositBalance,
-        freeplayBalance: debited.freeplayBalance
+        bonusBalance: debited.bonusBalance
       }
     });
   } catch (error) {

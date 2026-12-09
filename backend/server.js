@@ -302,6 +302,38 @@ mongoose.connect(process.env.MONGODB_URI, {
       console.error('❌ Failed to run staff role/permission migration:', e);
     }
 
+    // One-time migration: the "freeplay" wallet is renamed "bonus" everywhere.
+    // $rename is a no-op on docs that don't have the source field, so safe on
+    // every startup.
+    try {
+      const User = require('./models/User');
+      const result = await User.updateMany(
+        { freeplayBalance: { $exists: true } },
+        { $rename: { freeplayBalance: 'bonusBalance' } }
+      );
+      if (result.modifiedCount > 0) {
+        console.log(`💰 Migrated ${result.modifiedCount} user(s) from freeplayBalance to bonusBalance.`);
+      }
+    } catch (e) {
+      console.error('❌ Failed to run freeplayBalance -> bonusBalance migration:', e);
+    }
+
+    // One-time migration: GameAccount.activeWalletSource 'freeplay' -> 'bonus'
+    // (the enum still accepts 'freeplay' as a tolerated legacy value -- see
+    // models/GameAccount.js -- this just converges existing docs forward).
+    try {
+      const GameAccount = require('./models/GameAccount');
+      const result = await GameAccount.updateMany(
+        { activeWalletSource: 'freeplay' },
+        { $set: { activeWalletSource: 'bonus' } }
+      );
+      if (result.modifiedCount > 0) {
+        console.log(`🎮 Migrated ${result.modifiedCount} GameAccount(s) from activeWalletSource 'freeplay' to 'bonus'.`);
+      }
+    } catch (e) {
+      console.error('❌ Failed to run GameAccount activeWalletSource migration:', e);
+    }
+
     try {
       await supportRoutes.seedCaseNumberCounter();
     } catch (e) {
