@@ -126,7 +126,7 @@
               
               <!-- Subtle ambient glow background based on game cover -->
               <div v-if="getGameLogo(acc.gameName)" class="absolute -right-16 -bottom-16 w-36 h-36 rounded-full blur-[50px] opacity-25 group-hover:opacity-40 transition-opacity pointer-events-none"
-                :style="`background-image: url(${getGameLogo(acc.gameName)}); background-size: cover;`"></div>
+                :style="`background-image: url(${getGameLogo(acc.gameName, 60)}); background-size: cover;`"></div>
               
               <!-- Game Vertical Cover Cover Thumbnail -->
               <div v-if="getGameLogo(acc.gameName)" class="w-20 aspect-[143/209] rounded-xl overflow-hidden shadow-lg border border-outline-variant/30 flex-shrink-0 relative bg-[#171324] z-10">
@@ -289,9 +289,14 @@ const gamesWithLogos = [
   'milkyway', 'golden_treasure', 'ultra_panda', 'vegas_sweep', 'egame', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'
 ]
 
-function getGameLogo(gameName) {
+// Source images are 896x1200 originals -- without a resize transform,
+// Cloudinary was serving that full resolution both for the small w-20
+// account card (which only needs ~200px) and the blurred decorative glow
+// behind it (which only needs a handful of pixels since it's blurred).
+function getGameLogo(gameName, width = 200) {
   if (gamesWithLogos.includes(gameName)) {
-    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/game_logos/${gameName}.png`
+    const crop = width <= 100 ? '' : ',c_fill,ar_143:209'
+    return `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/w_${width}${crop},f_auto,q_auto/game_logos/${gameName}.png`
   }
   return ''
 }

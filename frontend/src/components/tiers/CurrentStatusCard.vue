@@ -53,5 +53,8 @@ const props = defineProps({
 
 const { getTierColor } = useTiers()
 const color = computed(() => getTierColor(props.currentTier.key))
-const badgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/tier_badges/${props.currentTier.key}.png`)
+// Source badges are 1024x1024 originals -- without a resize transform,
+// Cloudinary served that full resolution for a badge that only ever
+// displays at 64px (w-16 h-16 above).
+const badgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/w_150,c_fill,ar_1:1,f_auto,q_auto/tier_badges/${props.currentTier.key}.png`)
 </script>

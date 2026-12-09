@@ -79,7 +79,10 @@ const flipped = ref(false)
 const { getTierColor } = useTiers()
 const color = computed(() => getTierColor(props.tier.key))
 
-const badgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/tier_badges/${props.tier.key}.png`)
+// Source badges are 1024x1024 originals -- without a resize transform,
+// Cloudinary served that full resolution for a badge that only ever
+// displays at 96px (w-24 h-24 above).
+const badgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/w_200,c_fill,ar_1:1,f_auto,q_auto/tier_badges/${props.tier.key}.png`)
 
 // Other available gateways (Zelle/Venmo/CashTap excluded per request). All
 // of these share the tier's single otherGatewayBonusPercent rate (the

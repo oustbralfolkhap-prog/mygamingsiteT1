@@ -291,7 +291,10 @@ const { ensureTiersLoaded, computeTierProgress, getTierColor } = useTiers()
 ensureTiersLoaded()
 
 const tierColor = computed(() => getTierColor(auth.user?.vipTier))
-const tierBadgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/tier_badges/${auth.user?.vipTier || 'bronze'}.png`)
+// Source badges are 1024x1024 originals -- without a resize transform,
+// Cloudinary served that full resolution for a badge that only ever
+// displays at 80px (w-20 h-20 above).
+const tierBadgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/w_180,c_fill,ar_1:1,f_auto,q_auto/tier_badges/${auth.user?.vipTier || 'bronze'}.png`)
 
 const vipProgress = computed(() => {
   const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeXP || 0)
