@@ -756,7 +756,7 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
       type: 'withdrawal',
       notes: notes || (
         voidedAmount > 0
-          ? `Redeemed $${amount} from ${account.gameDisplayName}. Tier-capped at $${cappedAmount}, fee $${feeAmount}, received $${creditAmount} cash. $${voidedAmount} voided (not credited) -- banked as $${voidedAmount} tier XP.`
+          ? `Redeemed $${amount} from ${account.gameDisplayName}. Tier-capped at $${cappedAmount}, fee $${feeAmount}, received $${creditAmount} cash. $${voidedAmount} of score converted to ${voidedAmount} tier XP.`
           : `Redeemed $${amount} from ${account.gameDisplayName} to platform wallet${feeAmount > 0 ? ` (fee $${feeAmount})` : ''} (received $${creditAmount} cash).`
       ),
       status: 'completed'

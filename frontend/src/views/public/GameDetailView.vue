@@ -509,14 +509,6 @@
                 </div>
               </div>
 
-              <!-- Pre-redeem reminder -->
-              <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl px-md py-sm flex items-center gap-sm">
-                <span class="material-symbols-outlined text-amber-400 text-lg">warning</span>
-                <p class="text-xs text-amber-200 leading-snug">
-                  <strong class="text-amber-400">Exit the game first</strong> — some games block redeems while you're still logged in.
-                </p>
-              </div>
-
               <!-- Submit button -->
               <button
                 @click="handleWithdraw"
@@ -548,8 +540,8 @@
 
             <div class="p-lg space-y-lg">
               <p v-if="lastWithdrawResult?.capped" class="text-sm text-on-surface-variant leading-relaxed">
-                Your tier limit was hit, so <strong class="text-white">${{ lastWithdrawResult?.voidedAmount?.toFixed(2) }}</strong> of your score
-                was consumed by the server, and <strong class="text-primary">${{ lastWithdrawResult?.creditAmount?.toFixed(2) }}</strong> cash just landed
+                Your tier limit was hit, so <strong class="text-white">{{ lastWithdrawResult?.voidedAmount?.toFixed(0) }} Tier XP</strong> was banked
+                from the extra, and <strong class="text-primary">${{ lastWithdrawResult?.creditAmount?.toFixed(2) }}</strong> cash just landed
                 in your wallet. Want to load some of it back into a game to keep playing?
               </p>
               <p v-else class="text-sm text-on-surface-variant leading-relaxed">
