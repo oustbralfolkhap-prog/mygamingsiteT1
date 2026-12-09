@@ -4,6 +4,7 @@ const User = require('./models/User');
 const GameAccount = require('./models/GameAccount');
 const { ScoreTransaction } = require('./models/index');
 const GameOrchestrator = require('./config/gameOrchestrator');
+const { BONUS_MIN_REDEEM_MULTIPLIER } = require('./config/bonusWallet');
 
 async function verify() {
   console.log("==========================================");
@@ -142,10 +143,13 @@ async function verify() {
 
   // 7. Test Withdraw Rules
   console.log("\n⚡ Test 5: Verify Withdrawal rules for Bonus source...");
-  // Rules for bonus: score must be >= 1 (same general floor as deposit-sourced).
-  console.log(`- Current score: $${account.balance}`);
-  if (account.balance >= 1) {
-    console.log("✅ Verified: Score is >= $1. Eligible for redemption.");
+  // Rules for bonus: score must reach BONUS_MIN_REDEEM_MULTIPLIER x the
+  // charged-in amount, mirroring deposit-sourced's own (tier-scaled) version
+  // of this same gate -- see routes/games.js.
+  const bonusMinRequired = BONUS_MIN_REDEEM_MULTIPLIER * account.lastChargedAmount;
+  console.log(`- Current score: $${account.balance} (min required: $${bonusMinRequired})`);
+  if (account.balance >= bonusMinRequired) {
+    console.log(`✅ Verified: Score is >= $${bonusMinRequired}. Eligible for redemption.`);
     const withdrawAmt = account.balance;
 
     // External redeem
@@ -191,7 +195,7 @@ async function verify() {
       console.log(`- Received $${cashCredited} cash in platform wallet (100% conversion rate).`);
     }
   } else {
-    console.log("❌ Failed: Balance was supposed to be >= 1.");
+    console.log(`❌ Failed: Balance was supposed to be >= $${bonusMinRequired}.`);
   }
 
   // 8. Clean up

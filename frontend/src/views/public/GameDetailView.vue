@@ -700,6 +700,10 @@ import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { useTiers } from '@/composables/useTiers'
 
+// Mirrors BONUS_MIN_REDEEM_MULTIPLIER in backend/config/bonusWallet.js --
+// keep in sync if that value ever changes.
+const BONUS_MIN_REDEEM_MULTIPLIER = 2
+
 const gamesWithCovers = [
   'orion_stars', 'game_vault', 'juwa', 'juwa_2', 'game_room', 
   'fire_kirin', 'cash_machine', 'panda_masters', 'vblink', 
@@ -760,7 +764,7 @@ const redemptionRules = computed(() => [
     key: 'bonus',
     emoji: '🎁',
     label: 'Bonus Rule',
-    detail: `Withdrawal unlocks at <strong class="text-white">min. $1 score</strong>. Redeems at <strong class="text-white">100% (real cash)</strong>, capped at your tier's Max Redeem limit.`
+    detail: `Withdrawal unlocks at <strong class="text-white">${BONUS_MIN_REDEEM_MULTIPLIER}x of loaded score</strong>. Redeems at <strong class="text-white">100% (real cash)</strong>, capped at your tier's Max Redeem limit.`
   },
   {
     key: 'sync',
@@ -867,7 +871,7 @@ const currentWithdrawTarget = computed(() => {
     return multiplier * (myAccount.value.lastChargedAmount || 0)
   }
   if (myAccount.value.activeWalletSource === 'bonus') {
-    return 1
+    return BONUS_MIN_REDEEM_MULTIPLIER * (myAccount.value.lastChargedAmount || 0)
   }
   return 0
 })

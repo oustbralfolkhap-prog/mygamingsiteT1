@@ -5,5 +5,10 @@
 // implementations that could drift out of sync.
 module.exports = {
   BONUS_CONVERSION_MIN: 10,
-  BONUS_CONVERSION_RATE: 0.10
+  BONUS_CONVERSION_RATE: 0.10,
+  // Bonus-sourced game redeem eligibility (routes/games.js): the game score
+  // must reach this multiple of the amount loaded in before a redeem is
+  // allowed at all -- deposit-sourced has its own, tier-scaled version of
+  // this same idea via tierConfig.minRedeemMultiplier.
+  BONUS_MIN_REDEEM_MULTIPLIER: 2
 };
