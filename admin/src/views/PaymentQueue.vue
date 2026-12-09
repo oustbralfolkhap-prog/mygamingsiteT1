@@ -533,8 +533,19 @@ async function fetchPayments() {
   }
 }
 
-function selectPayment(payment) {
+// The list endpoint omits proofUrl (base64 image data, excluded there to
+// keep the list payload small) -- fetch the single-payment detail route for
+// the actual proof image once staff opens a specific row.
+async function selectPayment(payment) {
   selectedPayment.value = payment
+  try {
+    const { data } = await api.get(`/admin/payments/${payment.id}`)
+    if (selectedPayment.value?.id === payment.id) {
+      selectedPayment.value = mapPayment(data.data)
+    }
+  } catch (e) {
+    console.error('Failed to fetch payment detail', e)
+  }
 }
 
 const stats = computed(() => {

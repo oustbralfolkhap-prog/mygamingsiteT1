@@ -240,18 +240,39 @@ router.delete('/admin/payout-methods/:id', async (req, res) => {
 // List all players' withdrawal request queue
 router.get('/admin/requests', async (req, res) => {
   try {
-    const { status } = req.query;
+    const { status, page = 1, limit = 200 } = req.query;
     const validStatuses = ['pending', 'approved', 'rejected'];
     const query = (status && validStatuses.includes(status)) ? { status } : {};
-    
+
+    // receiverQrUrl/proofUrl are base64 image data (no Cloudinary configured)
+    // -- excluded here to keep the list payload small; fetched on-demand via
+    // GET /admin/requests/:id below when staff opens a specific row.
     const requests = await WithdrawalRequest.find(query)
+      .select('-receiverQrUrl -proofUrl')
       .sort({ createdAt: -1 })
-      .limit(200)
+      .skip((page - 1) * limit)
+      .limit(Number(limit))
       .populate('userId', 'name username vipTier')
       .populate('processedBy', 'name email')
       .lean();
 
-    res.json({ success: true, data: requests });
+    const total = await WithdrawalRequest.countDocuments(query);
+    res.json({ success: true, data: requests, pagination: { page, limit, total } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// Single withdrawal request detail (includes receiverQrUrl + proofUrl)
+router.get('/admin/requests/:id', async (req, res) => {
+  try {
+    const request = await WithdrawalRequest.findById(req.params.id)
+      .populate('userId', 'name username vipTier')
+      .populate('processedBy', 'name email')
+      .lean();
+    if (!request) return res.status(404).json({ success: false, message: 'Withdrawal request not found' });
+    res.json({ success: true, data: request });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

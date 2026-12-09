@@ -139,7 +139,11 @@ router.get('/admin/submissions', protect, requirePermission('kyc'), async (req, 
     const query = {};
     if (status && ['pending', 'approved', 'rejected'].includes(status)) query.status = status;
 
+    // idFrontUrl/idBackUrl are base64 image data (no Cloudinary configured)
+    // -- excluded here to keep the list payload small; fetched on-demand via
+    // GET /admin/submissions/:id below when staff opens a specific row.
     const submissions = await KycSubmission.find(query)
+      .select('-idFrontUrl -idBackUrl')
       .sort({ createdAt: -1 })
       .limit(200)
       .populate('userId', 'name username vipTier')
@@ -153,7 +157,10 @@ router.get('/admin/submissions', protect, requirePermission('kyc'), async (req, 
     // flags a submission whose ID number was already used -- and approved
     // -- on a different account. The detail view is the authoritative,
     // full-detail check.
-    const allIdNumbers = await KycSubmission.find().select('idNumber userId').lean();
+    // Excluding _id lets this be answered entirely from the
+    // {idNumber:1, userId:1} index (models/index.js) instead of reading
+    // every full document off disk.
+    const allIdNumbers = await KycSubmission.find().select('idNumber userId -_id').lean();
     const byNormId = new Map();
     for (const s of allIdNumbers) {
       const key = normalizeIdNumber(s.idNumber);

@@ -537,10 +537,20 @@ async function fetchWithdrawalsSilent() {
 
     if (selectedRequest.value) {
       const updated = newList.find(w => w.id === selectedRequest.value.id)
+      // proofUrl isn't in the list response (see mapWithdrawal/the admin/requests
+      // route) -- re-fetch the detail route instead of copying it from `updated`,
+      // which would otherwise overwrite an already-loaded proof image with undefined.
       if (updated && updated.status !== selectedRequest.value.status) {
         selectedRequest.value.status = updated.status
         selectedRequest.value.adminNotes = updated.adminNotes
-        selectedRequest.value.proofUrl = updated.proofUrl
+        try {
+          const { data } = await api.get(`/withdrawals/admin/requests/${selectedRequest.value.id}`)
+          if (selectedRequest.value?.id === updated.id) {
+            selectedRequest.value = mapWithdrawal(data.data)
+          }
+        } catch (e) {
+          console.error('Failed to refresh withdrawal request detail', e)
+        }
       }
     }
   } catch (e) {
@@ -660,8 +670,19 @@ watch(selectedRequest, (newVal) => {
   }
 })
 
-function selectRequest(w) {
+// The list endpoint omits receiverQrUrl/proofUrl (base64 image data,
+// excluded there to keep the list payload small) -- fetch the single-request
+// detail route for the actual images once staff opens a specific row.
+async function selectRequest(w) {
   selectedRequest.value = w
+  try {
+    const { data } = await api.get(`/withdrawals/admin/requests/${w.id}`)
+    if (selectedRequest.value?.id === w.id) {
+      selectedRequest.value = mapWithdrawal(data.data)
+    }
+  } catch (e) {
+    console.error('Failed to fetch withdrawal request detail', e)
+  }
 }
 
 const stats = computed(() => {

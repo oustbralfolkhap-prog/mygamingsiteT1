@@ -337,6 +337,13 @@ auditLogSchema.index({ createdAt: -1 });
 notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
 kycSubmissionSchema.index({ userId: 1, createdAt: -1 });
 kycSubmissionSchema.index({ status: 1, createdAt: -1 });
+// Covers the admin submissions list's cross-account duplicate-ID-number scan
+// (routes/kyc.js), which does .find().select('idNumber userId') over the
+// WHOLE collection on every page load -- without this, Mongo has to read
+// every full document (including the large base64 idFrontUrl/idBackUrl
+// fields) just to pull those two small fields back out. With it, the query
+// is answered entirely from the index, never touching the documents.
+kycSubmissionSchema.index({ idNumber: 1, userId: 1 });
 referralSchema.index({ referrerId: 1, createdAt: -1 });
 referralSchema.index({ status: 1, createdAt: -1 });
 

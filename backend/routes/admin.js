@@ -641,17 +641,38 @@ router.get('/payments', requirePermission('payments'), async (req, res) => {
     const query = { method: { $nin: LINK_PAYMENT_METHODS } };
     if (status && validStatuses.includes(status)) query.status = status;
 
+    // proofUrl/qrCodeUrl are base64 image data (no Cloudinary configured) --
+    // excluded here since a full page of rows would otherwise mean tens of
+    // MB of inline image data on every list load. Fetched on-demand via the
+    // GET /payments/:id detail route below when staff actually opens a row.
     const payments = await PaymentConfirmation.find(query)
+      .select('-proofUrl')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
       .populate('userId', 'name username vipTier')
-      .populate('receivingAccountId', 'name tag type qrCodeUrl')
+      .populate('receivingAccountId', 'name tag type')
       .populate('reviewedBy', 'name email')
       .lean();
 
     const total = await PaymentConfirmation.countDocuments(query);
     res.json({ success: true, data: payments, pagination: { page, limit, total } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Single payment detail (includes proofUrl + receiving account QR) ─────────
+router.get('/payments/:id', requirePermission('payments'), async (req, res) => {
+  try {
+    const payment = await PaymentConfirmation.findById(req.params.id)
+      .populate('userId', 'name username vipTier')
+      .populate('receivingAccountId', 'name tag type qrCodeUrl')
+      .populate('reviewedBy', 'name email')
+      .lean();
+    if (!payment) return res.status(404).json({ success: false, message: 'Payment not found' });
+    res.json({ success: true, data: payment });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
@@ -670,6 +691,7 @@ router.get('/link-payments', requirePermission('payments'), async (req, res) => 
     if (status && validStatuses.includes(status)) query.status = status;
 
     const payments = await PaymentConfirmation.find(query)
+      .select('-proofUrl')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))
