@@ -1,8 +1,8 @@
 // Fetches the (static) tier matrix once and caches it in module scope, since
 // it never changes during a session -- every consumer (Dashboard's VIP
 // widget, the Tiers page) shares the same fetch instead of each loading it
-// independently. Live per-user progress (vipTier/lifetimeDepositTotal) comes
-// from the reactive auth store instead, not from this cached response.
+// independently. Live per-user progress (vipTier/lifetimeXP) comes from the
+// reactive auth store instead, not from this cached response.
 import { ref } from 'vue'
 import api from './useApi'
 
@@ -28,17 +28,17 @@ async function ensureTiersLoaded() {
 }
 
 // Progress toward the next tier, or the max-tier state at the top (Legend).
-// currentTierKey/lifetimeDepositTotal should come from the reactive auth
-// store (auth.user.vipTier / auth.user.lifetimeDepositTotal), not a one-time
-// fetch, so this stays live as deposits come in.
-function computeTierProgress(currentTierKey, lifetimeDepositTotal) {
+// currentTierKey/lifetimeXP should come from the reactive auth store
+// (auth.user.vipTier / auth.user.lifetimeXP), not a one-time fetch, so this
+// stays live as capped game redeems come in.
+function computeTierProgress(currentTierKey, lifetimeXP) {
   const list = tiers.value
   if (!list.length) return { percent: 0, amountNeeded: 0, isMaxTier: false, nextTier: null }
 
   const currentTier = list.find(t => t.key === currentTierKey) || list[0]
   const idx = list.findIndex(t => t.key === currentTier.key)
   const nextTier = list[idx + 1] || null
-  const total = lifetimeDepositTotal || 0
+  const total = lifetimeXP || 0
 
   if (!nextTier) {
     return { percent: 100, amountNeeded: 0, isMaxTier: true, nextTier: null }

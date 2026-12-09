@@ -14,7 +14,7 @@
         </div>
         <h2 class="font-display font-bold text-3xl text-on-surface">{{ currentTier.label }} Member</h2>
         <p class="text-xs font-semibold" :style="{ color: color + 'cc' }">{{ currentTier.tagline }}</p>
-        <p class="text-xs text-on-surface-variant mt-1">Deposits: ${{ currentTier.min.toLocaleString() }} &ndash; {{ currentTier.max === Infinity ? '&infin;' : '$' + currentTier.max.toLocaleString() }}</p>
+        <p class="text-xs text-on-surface-variant mt-1">Tier XP: {{ currentTier.min.toLocaleString() }} &ndash; {{ currentTier.max === Infinity ? '&infin;' : currentTier.max.toLocaleString() }} XP</p>
       </div>
     </div>
 
@@ -27,15 +27,15 @@
       </template>
       <template v-else>
         <div class="flex justify-between items-center text-sm mb-1">
-          <span class="text-on-surface-variant">Next Tier: <strong class="text-on-surface">{{ progress.nextTier.label }}</strong> (${{ progress.nextTier.min.toLocaleString() }}+)</span>
+          <span class="text-on-surface-variant">Next Tier: <strong class="text-on-surface">{{ progress.nextTier.label }}</strong> ({{ progress.nextTier.min.toLocaleString() }}+ XP)</span>
           <span class="font-bold" :style="{ color }">{{ progress.percent.toFixed(0) }}% Complete</span>
         </div>
         <div class="w-full bg-surface-container-highest h-2 rounded-full border border-outline-variant overflow-hidden">
           <div class="h-full transition-all duration-500" :style="{ width: `${progress.percent}%`, backgroundColor: color, boxShadow: `0 0 8px ${color}` }"></div>
         </div>
         <div class="flex justify-between items-center text-xs mt-sm">
-          <span class="text-on-surface-variant">Target: <strong class="text-on-surface">${{ progress.nextTier.min.toLocaleString() }}.00</strong></span>
-          <span class="px-2 py-0.5 rounded-full bg-surface-container-highest border border-outline-variant text-on-surface font-bold">${{ progress.amountNeeded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }} deposit needed</span>
+          <span class="text-on-surface-variant">Target: <strong class="text-on-surface">{{ progress.nextTier.min.toLocaleString() }} XP</strong></span>
+          <span class="px-2 py-0.5 rounded-full bg-surface-container-highest border border-outline-variant text-on-surface font-bold">{{ progress.amountNeeded.toLocaleString() }} XP needed</span>
         </div>
       </template>
     </div>

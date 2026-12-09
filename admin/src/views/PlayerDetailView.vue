@@ -483,7 +483,12 @@
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Lifetime Deposit Total ($)</label>
                 <input v-model.number="editProfileForm.lifetimeDepositTotal" type="number" step="0.01" class="input-field-dark font-mono" />
-                <p class="text-[10px] text-on-surface-variant leading-relaxed">Drives auto tier-upgrade on future deposits -- edit this too if manually downgrading Tier above, or their next deposit may silently re-upgrade them.</p>
+                <p class="text-[10px] text-on-surface-variant leading-relaxed">Historical stat only -- no longer drives tier (see Lifetime XP below).</p>
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Lifetime XP</label>
+                <input v-model.number="editProfileForm.lifetimeXP" type="number" step="0.01" class="input-field-dark font-mono" />
+                <p class="text-[10px] text-on-surface-variant leading-relaxed">Drives auto tier-upgrade on future capped/voided game redeems -- edit this too if manually downgrading Tier above, or a future capped redeem may silently re-upgrade them.</p>
               </div>
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Deposit Cash Balance ($)</label>
@@ -805,6 +810,7 @@ const editProfileForm = ref({
   vipTier: 'bronze',
   vipPoints: 0,
   lifetimeDepositTotal: 0,
+  lifetimeXP: 0,
   depositBalance: 0,
   bonusBalance: 0,
   status: 'active',
@@ -1043,6 +1049,7 @@ async function fetchPlayerDossier() {
         vipTier: dossier.value.player.vipTier || 'bronze',
         vipPoints: dossier.value.player.vipPoints || 0,
         lifetimeDepositTotal: dossier.value.player.lifetimeDepositTotal || 0,
+        lifetimeXP: dossier.value.player.lifetimeXP || 0,
         depositBalance: dossier.value.player.depositBalance || 0,
         bonusBalance: dossier.value.player.bonusBalance || 0,
         status: dossier.value.player.status || 'active',

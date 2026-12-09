@@ -17,9 +17,9 @@
         </div>
 
         <div class="rounded-lg p-md text-center mb-md border flex-grow flex flex-col items-center justify-center" :style="{ borderColor: color + '55', backgroundColor: color + '14' }">
-          <p class="text-[10px] uppercase tracking-wider font-bold mb-0.5" :style="{ color }">Qualifying Deposits</p>
+          <p class="text-[10px] uppercase tracking-wider font-bold mb-0.5" :style="{ color }">Qualifying XP</p>
           <p class="font-display font-extrabold text-xl text-on-surface">
-            ${{ tier.min.toLocaleString() }} &ndash; {{ tier.max === Infinity ? '&infin;' : '$' + tier.max.toLocaleString() }}
+            {{ tier.min.toLocaleString() }} &ndash; {{ tier.max === Infinity ? '&infin;' : tier.max.toLocaleString() }} XP
           </p>
         </div>
 

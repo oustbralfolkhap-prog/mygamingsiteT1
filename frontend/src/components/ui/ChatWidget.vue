@@ -360,6 +360,7 @@ function connectSocket() {
       auth.user.bonusBalance = snapshot.bonusBalance;
       if (snapshot.vipTier !== undefined) auth.user.vipTier = snapshot.vipTier;
       if (snapshot.lifetimeDepositTotal !== undefined) auth.user.lifetimeDepositTotal = snapshot.lifetimeDepositTotal;
+      if (snapshot.lifetimeXP !== undefined) auth.user.lifetimeXP = snapshot.lifetimeXP;
       if (snapshot.walletWithdrawPrincipal !== undefined) auth.user.walletWithdrawPrincipal = snapshot.walletWithdrawPrincipal;
       if (snapshot.status !== undefined) auth.user.status = snapshot.status;
       if (snapshot.spinsAvailable !== undefined) auth.user.spinsAvailable = snapshot.spinsAvailable;

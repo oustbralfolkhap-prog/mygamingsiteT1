@@ -17,7 +17,7 @@ const protect = async (req, res, next) => {
     // password is intentionally excluded here -- routes that need it (e.g.
     // verifying the current password before a change) do their own targeted
     // lookup rather than carrying the hash on every single protected request.
-    req.user = await User.findById(decoded.id).select('_id name email role permissions status avatar isEmailVerified vipTier vipPoints lifetimeDepositTotal totalWagered username firstName lastName age gender authProvider depositBalance bonusBalance spinsAvailable spinStreak lastSpinDate isNewUser createdAt tokenVersion kycStatus hasReceivedDepositBonus referralCode referredBy lastCappedWithdrawalAt walletWithdrawPrincipal');
+    req.user = await User.findById(decoded.id).select('_id name email role permissions status avatar isEmailVerified vipTier vipPoints lifetimeDepositTotal lifetimeXP totalWagered username firstName lastName age gender authProvider depositBalance bonusBalance spinsAvailable spinStreak lastSpinDate isNewUser createdAt tokenVersion kycStatus hasReceivedDepositBonus referralCode referredBy lastCappedWithdrawalAt walletWithdrawPrincipal');
 
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'User not found' });

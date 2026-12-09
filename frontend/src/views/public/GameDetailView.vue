@@ -480,7 +480,7 @@
                 </p>
                 <p class="text-xs text-on-surface-variant leading-relaxed">
                   Your {{ currentTierConfig?.label }} tier caps this redemption at ${{ (myAccount.activeWalletSource === 'bonus' ? withdrawPreview.creditAmount : withdrawPreview.cappedAmount).toFixed(2) }}.
-                  The extra <strong class="text-white">${{ withdrawPreview.voidedAmount.toFixed(2) }}</strong> will be consumed by the server — it will not stay in your game or be credited to you.
+                  The extra amount won't be credited to your wallet -- instead it's converted into <strong class="text-white">{{ withdrawPreview.voidedAmount.toFixed(0) }} Tier XP</strong>.
                 </p>
               </div>
 
@@ -491,8 +491,8 @@
                   <span class="text-white font-bold">${{ withdrawPreview?.redeemedAmount?.toFixed(2) }}</span>
                 </div>
                 <div v-if="withdrawPreview?.capped" class="flex justify-between items-center text-xs font-medium">
-                  <span class="text-on-surface-variant">Voided (Tier Cap):</span>
-                  <span class="text-amber-400 font-bold">-${{ withdrawPreview.voidedAmount.toFixed(2) }}</span>
+                  <span class="text-on-surface-variant">Converted to Tier XP (Tier Cap):</span>
+                  <span class="text-amber-400 font-bold">+{{ withdrawPreview.voidedAmount.toFixed(0) }} XP</span>
                 </div>
                 <div v-if="withdrawPreview?.feeAmount > 0" class="flex justify-between items-center text-xs font-medium">
                   <span class="text-on-surface-variant">Withdrawal Fee ({{ withdrawPreview.feePercent }}%):</span>

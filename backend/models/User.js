@@ -64,19 +64,26 @@ const userSchema = new mongoose.Schema({
   referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   hasReceivedDepositBonus: { type: Boolean, default: false },
 
-  // VIP -- deposit-based 7-tier system (see config/tiers.js for the full
-  // matrix). `vipTier` is the same field reused in place of the old
-  // points-driven 6-tier system it fully replaces; auto-upgraded by
-  // config/depositBonus.js the moment lifetimeDepositTotal crosses a new
-  // tier's threshold, never auto-downgraded (only a manual admin edit can
-  // lower it). `vipPoints` is untouched -- it's the unrelated spin-wheel
-  // points currency, no longer used for any tier display.
+  // VIP -- XP-based 7-tier system (see config/tiers.js for the full matrix).
+  // `vipTier` is the same field reused in place of the old points-driven
+  // 6-tier system it fully replaces; auto-upgraded by routes/games.js's
+  // withdraw route the moment lifetimeXP crosses a new tier's threshold,
+  // never auto-downgraded (only a manual admin edit can lower it). `vipPoints`
+  // is untouched -- it's the unrelated spin-wheel points currency, no longer
+  // used for any tier display.
   vipTier: { type: String, enum: ['bronze', 'silver', 'platinum', 'diamond', 'crown', 'ace', 'legend'], default: 'bronze' },
   vipPoints: { type: Number, default: 0 },
   // Running total of every approved deposit's amount, lifetime. Starts at 0
   // for every existing account (no backfill on launch) and only grows going
-  // forward -- the sole driver of vipTier auto-upgrades.
+  // forward -- historical/reporting stat only, no longer drives vipTier (see
+  // lifetimeXP below).
   lifetimeDepositTotal: { type: Number, default: 0 },
+  // Running total of XP, lifetime -- earned whenever a game redeem gets
+  // capped by the tier's max-redeem limit (routes/games.js POST
+  // /accounts/:id/withdraw): the voided/not-credited portion of that redeem
+  // is banked here instead of just disappearing. The sole driver of vipTier
+  // auto-upgrades going forward.
+  lifetimeXP: { type: Number, default: 0 },
 
   // Spins -- no longer time-based (used to be 1 free spin every 24h). A spin
   // is now a banked credit: 1 is granted on signup (see routes/auth.js

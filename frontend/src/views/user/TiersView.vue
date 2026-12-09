@@ -2,7 +2,7 @@
   <AppLayout>
     <div class="mb-xl">
       <h2 class="font-display font-bold text-5xl text-on-surface">Tiers</h2>
-      <p class="text-on-surface-variant text-lg mt-1">Deposit more, unlock better bonuses, higher redeem limits, and lower withdrawal fees.</p>
+      <p class="text-on-surface-variant text-lg mt-1">Earn XP from capped game redeems to unlock better bonuses, higher redeem limits, and lower withdrawal fees.</p>
     </div>
 
     <div v-if="!loaded" class="glass rounded-xl p-xl text-center text-on-surface-variant">
@@ -11,6 +11,20 @@
 
     <div v-else class="space-y-xl">
       <CurrentStatusCard :current-tier="currentTierConfig" :progress="progress" />
+
+      <!-- How XP is calculated -->
+      <div class="glass rounded-xl p-lg flex items-start gap-md">
+        <span class="material-symbols-outlined text-2xl text-primary flex-shrink-0">bolt</span>
+        <div>
+          <h3 class="font-display font-bold text-base text-on-surface mb-1">How is XP calculated?</h3>
+          <p class="text-sm text-on-surface-variant leading-relaxed">
+            Every game redemption pays out up to your tier's Max Redeem Cap in real cash. If your redeemed amount goes over that cap,
+            the excess isn't lost -- it's converted <strong class="text-on-surface">1:1 into Tier XP</strong> instead of being credited to your wallet.
+            Tier XP only ever adds up, never resets, and crossing a tier's threshold automatically upgrades you to better bonuses,
+            higher redeem limits, and lower withdrawal fees.
+          </p>
+        </div>
+      </div>
 
       <div>
         <div class="flex flex-wrap items-center justify-between gap-sm mb-md">
@@ -50,5 +64,5 @@ const currentTierConfig = computed(() => {
   return tiers.value.find(t => t.key === auth.user?.vipTier) || tiers.value[0] || {}
 })
 
-const progress = computed(() => computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeDepositTotal || 0))
+const progress = computed(() => computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeXP || 0))
 </script>

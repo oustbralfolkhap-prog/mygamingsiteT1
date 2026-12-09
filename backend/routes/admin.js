@@ -1242,7 +1242,7 @@ router.get('/players/:id', requirePermission('players'), async (req, res) => {
 // 3. Update player details & wallet balances (NO email, NO avatar editing)
 router.patch('/players/:id', requirePermission('players'), async (req, res) => {
   try {
-    const { name, firstName, lastName, age, gender, vipTier, vipPoints, lifetimeDepositTotal, depositBalance, bonusBalance, status, password } = req.body;
+    const { name, firstName, lastName, age, gender, vipTier, vipPoints, lifetimeDepositTotal, lifetimeXP, depositBalance, bonusBalance, status, password } = req.body;
     const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } });
 
     if (!player) {
@@ -1272,10 +1272,12 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
     if (gender !== undefined && gender !== '') player.gender = gender;
     if (vipTier !== undefined) player.vipTier = vipTier;
     if (vipPoints !== undefined) player.vipPoints = Number(vipPoints);
-    // Lets admin make a manual tier downgrade durable -- otherwise the
-    // player's next approved deposit would auto-recompute vipTier from
-    // lifetimeDepositTotal and could silently re-raise it right back up.
+    // Historical/reporting stat only -- no longer drives vipTier.
     if (lifetimeDepositTotal !== undefined) player.lifetimeDepositTotal = Number(lifetimeDepositTotal);
+    // Lets admin make a manual tier downgrade durable -- otherwise the
+    // player's next capped/voided game redeem would auto-recompute vipTier
+    // from lifetimeXP and could silently re-raise it right back up.
+    if (lifetimeXP !== undefined) player.lifetimeXP = Number(lifetimeXP);
     if (depositBalance !== undefined) player.depositBalance = Number(depositBalance);
     if (bonusBalance !== undefined) player.bonusBalance = Number(bonusBalance);
     if (status !== undefined) player.status = status;

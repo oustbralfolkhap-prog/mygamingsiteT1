@@ -6,9 +6,10 @@ const User = require('../models/User');
 const GameOrchestrator = require('../config/gameOrchestrator');
 const financialLimiter = require('../middleware/financialLimiter');
 const { decrypt } = require('../config/encryption');
-const { getTierConfig } = require('../config/tiers');
+const { getTierConfig, getTierForTotal } = require('../config/tiers');
 const { getCached, setCached } = require('../config/simpleCache');
 const { BONUS_MIN_REDEEM_MULTIPLIER } = require('../config/bonusWallet');
+const { notifyUser } = require('../config/notifications');
 const router = express.Router();
 
 // GameAccount.password is encrypted at rest (see models/GameAccount.js) — this
@@ -534,9 +535,14 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
 //     behind as the account's remaining game balance, not paid out.
 //   - Withdrawal Fee: tierConfig.withdrawalFeePercent is deducted from the
 //     capped payout before crediting the wallet.
-// Bonus-sourced redeems pay out at 100% (no fee) with just the general $1
-// game-score floor, capped at the tier's flat maxRedeemCap -- none of the
-// three deposit-sourced gates above apply to them.
+// Bonus-sourced redeems pay out at 100% (no fee), gated by
+// BONUS_MIN_REDEEM_MULTIPLIER x the charged-in amount, capped at the tier's
+// flat maxRedeemCap -- none of the three deposit-sourced gates above apply.
+//
+// Either path, whenever the tier cap actually bites, the voided (not
+// credited) portion is banked as `lifetimeXP` instead of just disappearing --
+// that's the sole driver of vipTier auto-upgrades now (deposits no longer
+// move tier, see config/depositBonus.js).
 router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res) => {
   try {
     let { amount, notes } = req.body;
@@ -715,13 +721,32 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
     account.lastChargedAmount = 0;
     await account.save();
 
-    // Credit platform user balance atomically, and start the 24h platform-wide
-    // withdraw lock if any of this redeem got voided by the tier cap.
+    // Credit platform user balance atomically, and if any of this redeem got
+    // voided by the tier cap: start the 24h platform-wide withdraw lock AND
+    // bank the voided amount as lifetimeXP instead of letting it disappear.
     const userUpdate = { $inc: { depositBalance: creditAmount } };
     if (voidedAmount > 0) {
+      userUpdate.$inc.lifetimeXP = voidedAmount;
       userUpdate.$set = { lastCappedWithdrawalAt: new Date() };
     }
     const user = await User.findByIdAndUpdate(req.user._id, userUpdate, { new: true });
+
+    // A capped redeem can push lifetimeXP into a new tier -- check and
+    // auto-upgrade right away (mirrors the pattern config/depositBonus.js
+    // used to have for deposit-driven upgrades, before XP replaced deposits
+    // as the sole driver). Never auto-downgrades.
+    if (voidedAmount > 0) {
+      const newTier = getTierForTotal(user.lifetimeXP);
+      if (newTier.key !== req.user.vipTier) {
+        await User.findByIdAndUpdate(req.user._id, { vipTier: newTier.key });
+        await notifyUser(req.user._id, {
+          type: 'vip_tier_upgraded',
+          tone: 'success',
+          title: 'Tier Upgraded!',
+          message: `Congratulations! Your tier XP has unlocked ${newTier.label} tier.`
+        });
+      }
+    }
 
     const transaction = await ScoreTransaction.create({
       userId: req.user._id,
@@ -731,7 +756,7 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
       type: 'withdrawal',
       notes: notes || (
         voidedAmount > 0
-          ? `Redeemed $${amount} from ${account.gameDisplayName}. Tier-capped at $${cappedAmount}, fee $${feeAmount}, received $${creditAmount} cash. $${voidedAmount} voided (not credited).`
+          ? `Redeemed $${amount} from ${account.gameDisplayName}. Tier-capped at $${cappedAmount}, fee $${feeAmount}, received $${creditAmount} cash. $${voidedAmount} voided (not credited) -- banked as $${voidedAmount} tier XP.`
           : `Redeemed $${amount} from ${account.gameDisplayName} to platform wallet${feeAmount > 0 ? ` (fee $${feeAmount})` : ''} (received $${creditAmount} cash).`
       ),
       status: 'completed'
@@ -750,7 +775,8 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
         cappedAmount,
         feeAmount,
         capped: voidedAmount > 0,
-        voidedAmount
+        voidedAmount,
+        xpGained: voidedAmount
       }
     });
   } catch (error) {

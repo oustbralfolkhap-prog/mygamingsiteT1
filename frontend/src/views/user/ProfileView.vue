@@ -155,6 +155,10 @@
               <span class="font-bold" :style="{ color: tierColor }">${{ (auth.user?.lifetimeDepositTotal || 0).toFixed(2) }}</span>
             </div>
             <div class="flex justify-between">
+              <span class="text-on-surface-variant">Tier XP:</span>
+              <span class="font-bold" :style="{ color: tierColor }">{{ (auth.user?.lifetimeXP || 0).toFixed(0) }} XP</span>
+            </div>
+            <div class="flex justify-between">
               <span class="text-on-surface-variant">Member Since:</span>
               <span class="font-bold text-on-surface">{{ formatDate(auth.user?.createdAt) }}</span>
             </div>
@@ -290,12 +294,12 @@ const tierColor = computed(() => getTierColor(auth.user?.vipTier))
 const tierBadgeUrl = computed(() => `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/f_auto,q_auto/tier_badges/${auth.user?.vipTier || 'bronze'}.png`)
 
 const vipProgress = computed(() => {
-  const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeDepositTotal || 0)
+  const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeXP || 0)
   if (progress.isMaxTier || !progress.nextTier) {
     return { pointsLabel: progress.isMaxTier ? 'Maximum Tier Reached' : '', percent: progress.percent }
   }
   return {
-    pointsLabel: `$${progress.amountNeeded.toFixed(2)} deposit to ${progress.nextTier.label}`,
+    pointsLabel: `${progress.amountNeeded.toFixed(0)} XP to ${progress.nextTier.label}`,
     percent: progress.percent
   }
 })

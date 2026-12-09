@@ -1,4 +1,4 @@
-// Hardcoded 7-tier deposit-based VIP matrix. Not admin-editable for now (see
+// Hardcoded 7-tier XP-based VIP matrix. Not admin-editable for now (see
 // BonusSettings/CloverSettings for the pattern this WOULD follow if runtime
 // configurability is ever wanted instead) -- changing a number here requires
 // a deploy, same tradeoff as MIN_DEPOSIT_USD in routes/clover.js.
@@ -30,10 +30,10 @@ function isChimeMethod(method) {
   return method === 'chime';
 }
 
-// Tier config for a given lifetime deposit total. Scans highest-to-lowest so
-// the min/max overlap at exactly $36,000 (Ace's max, Legend's min) resolves
-// to Legend. Floors at Bronze for anything below $1 (e.g. a brand-new
-// account with lifetimeDepositTotal === 0).
+// Tier config for a given lifetime XP total (User.lifetimeXP). Scans
+// highest-to-lowest so the min/max overlap at exactly $36,000 (Ace's max,
+// Legend's min) resolves to Legend. Floors at Bronze for anything below $1
+// (e.g. a brand-new account with lifetimeXP === 0).
 function getTierForTotal(total) {
   for (let i = TIERS.length - 1; i >= 0; i--) {
     if (total >= TIERS[i].min) return TIERS[i];

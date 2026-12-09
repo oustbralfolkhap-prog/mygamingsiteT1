@@ -1,20 +1,20 @@
 // Shared by BOTH deposit-crediting paths (routes/admin.js's PATCH
-// /payments/:id and routes/clover.js's creditCloverDeposit()) so the new
-// tier-upgrade + tier-based bonus logic can never diverge between them --
-// those two files already duplicate the base deposit-crediting logic by
-// deliberate design (see the comment in clover.js), but this piece is new
-// and has exactly one implementation both call into.
+// /payments/:id and routes/clover.js's creditCloverDeposit()) so the
+// tier-based deposit bonus logic can never diverge between them -- those
+// two files already duplicate the base deposit-crediting logic by
+// deliberate design (see the comment in clover.js), but this piece has
+// exactly one implementation both call into.
 const User = require('../models/User');
 const { ScoreTransaction } = require('../models/index');
 const { notifyUser } = require('./notifications');
-const { getTierForTotal, getDepositBonusPercent } = require('./tiers');
+const { getDepositBonusPercent, getTierConfig } = require('./tiers');
 
 const roundMoney = (n) => Math.round(n * 100) / 100;
 
 // Called once per approved deposit, AFTER the base deposit/bonus credit
-// has already happened. Always grows lifetimeDepositTotal and auto-upgrades
-// vipTier if the new total crosses into a higher tier (never auto-downgrades
-// -- totals only grow; only an admin's manual override can lower a tier).
+// has already happened. Always grows lifetimeDepositTotal (a historical
+// reporting stat only -- deposits no longer drive vipTier; see
+// routes/games.js's withdraw route for the XP-based mechanic that does).
 //
 // Only pays the tier-based deposit bonus when `isFirstDeposit` is false --
 // a user's very first deposit ever keeps using the existing flat
@@ -22,8 +22,9 @@ const roundMoney = (n) => Math.round(n * 100) / 100;
 // caller, unchanged by this function.
 //
 // `previousVipTier` must be read by the caller BEFORE this call (the same
-// fetch already used for the hasReceivedDepositBonus check), so the upgrade
-// comparison isn't skewed by a write this function is about to make.
+// fetch already used for the hasReceivedDepositBonus check) -- it's the
+// tier this deposit's own tier-match bonus percent is based on, since a
+// deposit can no longer change vipTier mid-function.
 async function processTierDepositBonus({ userId, paymentAmount, method, ticketId, previousVipTier, isFirstDeposit, processedBy }) {
   const updatedUser = await User.findByIdAndUpdate(
     userId,
@@ -45,23 +46,11 @@ async function processTierDepositBonus({ userId, paymentAmount, method, ticketId
     });
   }
 
-  const newTier = getTierForTotal(updatedUser.lifetimeDepositTotal);
-  let tierUpgraded = false;
-
-  if (newTier.key !== previousVipTier) {
-    await User.findByIdAndUpdate(userId, { vipTier: newTier.key });
-    tierUpgraded = true;
-    await notifyUser(userId, {
-      type: 'vip_tier_upgraded',
-      tone: 'success',
-      title: 'Tier Upgraded!',
-      message: `Congratulations! Your lifetime deposits have unlocked ${newTier.label} tier.`
-    });
-  }
+  const currentTier = getTierConfig(previousVipTier);
 
   let bonusAmount = 0;
   if (!isFirstDeposit) {
-    const percent = getDepositBonusPercent(newTier.key, method);
+    const percent = getDepositBonusPercent(currentTier.key, method);
     if (percent > 0) {
       bonusAmount = roundMoney(paymentAmount * percent / 100);
       // Tier-match bonus money goes to the bonus wallet, not depositBalance --
@@ -74,20 +63,20 @@ async function processTierDepositBonus({ userId, paymentAmount, method, ticketId
         type: 'deposit_bonus',
         reference: ticketId,
         status: 'completed',
-        notes: `${newTier.label} tier deposit bonus (${percent}% of $${paymentAmount.toFixed(2)} via ${method})`,
+        notes: `${currentTier.label} tier deposit bonus (${percent}% of $${paymentAmount.toFixed(2)} via ${method})`,
         processedBy
       });
       await notifyUser(userId, {
         type: 'deposit_bonus',
         tone: 'success',
         title: 'Tier Deposit Bonus Credited!',
-        message: `You earned a $${bonusAmount.toFixed(2)} ${newTier.label} tier bonus (${percent}% match)!`,
+        message: `You earned a $${bonusAmount.toFixed(2)} ${currentTier.label} tier bonus (${percent}% match)!`,
         amount: bonusAmount
       });
     }
   }
 
-  return { lifetimeDepositTotal: updatedUser.lifetimeDepositTotal, tier: newTier.key, tierUpgraded, bonusAmount };
+  return { lifetimeDepositTotal: updatedUser.lifetimeDepositTotal, bonusAmount };
 }
 
 module.exports = { processTierDepositBonus };

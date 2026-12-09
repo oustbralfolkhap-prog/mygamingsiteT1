@@ -300,7 +300,7 @@ const { ensureTiersLoaded, computeTierProgress } = useTiers()
 ensureTiersLoaded()
 
 const vipProgress = computed(() => {
-  const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeDepositTotal || 0)
+  const progress = computeTierProgress(auth.user?.vipTier || 'bronze', auth.user?.lifetimeXP || 0)
   // computeTierProgress's own "tier matrix hasn't loaded yet" early-return
   // sets isMaxTier: false alongside nextTier: null -- guard both here so
   // that brief window (before ensureTiersLoaded() resolves) renders as a
@@ -309,7 +309,7 @@ const vipProgress = computed(() => {
     return { pointsLabel: progress.isMaxTier ? 'Maximum Tier Reached' : '', percent: progress.percent }
   }
   return {
-    pointsLabel: `$${progress.amountNeeded.toFixed(2)} deposit to ${progress.nextTier.label}`,
+    pointsLabel: `${progress.amountNeeded.toFixed(0)} XP to ${progress.nextTier.label}`,
     percent: progress.percent
   }
 })

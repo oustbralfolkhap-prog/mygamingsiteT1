@@ -13,8 +13,8 @@ const router = express.Router();
 
 // Backs the player-facing /tiers page -- the matrix itself is static
 // (config/tiers.js), bundled here with the current user's live progress so
-// the page needs exactly one request. auth.user.vipTier/lifetimeDepositTotal
-// (from GET /auth/me and the live balance_update socket snapshot) are the
+// the page needs exactly one request. auth.user.vipTier/lifetimeXP (from
+// GET /auth/me and the live balance_update socket snapshot) are the
 // reactive source of truth after this initial load, not this response.
 router.get('/tiers', protect, async (req, res) => {
   try {
@@ -23,7 +23,8 @@ router.get('/tiers', protect, async (req, res) => {
       data: {
         tiers: TIERS,
         currentTier: req.user.vipTier,
-        lifetimeDepositTotal: req.user.lifetimeDepositTotal
+        lifetimeDepositTotal: req.user.lifetimeDepositTotal,
+        lifetimeXP: req.user.lifetimeXP
       }
     });
   } catch (error) {
