@@ -72,6 +72,7 @@ const adminItems = [
   { to: '/withdrawals', icon: 'account_balance_wallet', label: 'Withdrawals', permission: 'withdrawals' },
   { to: '/kyc',         icon: 'badge',                 label: 'KYC',         permission: 'kyc' },
   { to: '/bonuses',     icon: 'redeem',                label: 'Bonuses',     permission: 'bonuses' },
+  { to: '/spin-wheel',  icon: 'casino',                label: 'Spin Wheel',  permission: 'spinWheel' },
   { to: '/offers',      icon: 'card_giftcard',         label: 'Offers',      permission: 'offers' },
   { to: '/support',     icon: 'headset_mic',          label: 'Live Chat',   permission: 'chat' },
   { to: '/roles',       icon: 'manage_accounts',      label: 'Staff',       permission: 'staffManagement' },

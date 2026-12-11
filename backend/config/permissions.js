@@ -16,6 +16,7 @@ const PERMISSIONS = [
   { key: 'gameCredentials', label: 'Game Credentials', description: 'View and edit vendor game panel login credentials (sensitive -- includes decrypted passwords).' },
   { key: 'panels',          label: 'Panels',           description: 'Toggle each configured game\'s Hot/New badges and put it into/out of vendor-update maintenance mode.' },
   { key: 'bonuses',         label: 'Bonuses',          description: 'Configure the deposit and referral bonus rules, and review referral activity.' },
+  { key: 'spinWheel',       label: 'Spin Wheel',      description: 'View daily Spin Wheel stats -- total spins, total won, and the list of players and their prizes.' },
   { key: 'auditLogs',       label: 'Audit Logs',       description: 'View the full staff action audit trail.' },
   { key: 'offers',          label: 'Offers',           description: 'View engagement segments (no deposit yet, inactive after playing) and send them marketing/reminder emails.' },
   { key: 'staffManagement', label: 'Staff Management', description: 'Create/edit staff accounts and assign their permissions. Cannot grant this permission itself, promote to superadmin, or edit your own access -- only a superadmin can do those.' }

@@ -2,7 +2,7 @@ const express = require('express');
 const { protect, requirePermission } = require('../middleware/auth');
 const { PERMISSION_KEYS } = require('../config/permissions');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings, SpinReward } = require('../models/index');
 const { encrypt } = require('../config/encryption');
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
@@ -86,6 +86,95 @@ router.get('/dashboard', requirePermission('dashboard'), async (req, res) => {
           totalWithdrawalsToday
         },
         recentActivity: recentLogs
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Spin Wheel Daily Stats ───────────────────────────────────────────────────
+// Scoped to a single calendar day (defaults to today, local server time --
+// same convention the dashboard's "Today" KPIs above use) rather than an
+// all-time view -- this is meant for a daily pulse check on the wheel
+// (volume, payout, any one player spinning/winning unusually much), not a
+// historical report.
+router.get('/spin-stats', requirePermission('spinWheel'), async (req, res) => {
+  try {
+    const { date, page = 1, limit = 20, search } = req.query;
+
+    // `new Date('YYYY-MM-DD')` parses as UTC midnight, not local midnight --
+    // in a timezone behind UTC that lands on the PREVIOUS local calendar day
+    // once setHours(0,0,0,0) below re-anchors it. Build from the y/m/d parts
+    // directly so a client-sent date always means that exact local day.
+    const dateMatch = typeof date === 'string' && date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const startOfDay = dateMatch
+      ? new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]))
+      : new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000);
+    const dateFilter = { spinDate: { $gte: startOfDay, $lt: endOfDay } };
+
+    const listQuery = { ...dateFilter };
+    if (search) {
+      const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escaped, 'i');
+      const matchingUsers = await User.find({ $or: [{ name: searchRegex }, { username: searchRegex }] }).select('_id').lean();
+      listQuery.userId = { $in: matchingUsers.map(u => u._id) };
+    }
+
+    // Summary aggregate, the biggest-win detail lookup, and the (possibly
+    // search-narrowed) paginated list are all independent reads.
+    const [summaryAgg, biggestWinRecord, spins, listTotal] = await Promise.all([
+      SpinReward.aggregate([
+        { $match: dateFilter },
+        { $group: {
+          _id: null,
+          totalSpins: { $sum: 1 },
+          totalWon: { $sum: '$rewardValue' },
+          uniquePlayers: { $addToSet: '$userId' }
+        } }
+      ]),
+      SpinReward.findOne(dateFilter).sort({ rewardValue: -1 }).populate('userId', 'name username').lean(),
+      SpinReward.find(listQuery)
+        .sort({ spinDate: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .populate('userId', 'name username')
+        .lean(),
+      SpinReward.countDocuments(listQuery)
+    ]);
+
+    const summary = summaryAgg[0] || { totalSpins: 0, totalWon: 0, uniquePlayers: [] };
+
+    res.json({
+      success: true,
+      data: {
+        date: `${startOfDay.getFullYear()}-${String(startOfDay.getMonth() + 1).padStart(2, '0')}-${String(startOfDay.getDate()).padStart(2, '0')}`,
+        summary: {
+          totalSpins: summary.totalSpins,
+          totalWon: summary.totalWon,
+          uniquePlayers: summary.uniquePlayers.length,
+          averageWin: summary.totalSpins > 0 ? summary.totalWon / summary.totalSpins : 0,
+          biggestWin: biggestWinRecord ? {
+            amount: biggestWinRecord.rewardValue,
+            label: biggestWinRecord.segmentLabel,
+            playerName: biggestWinRecord.userId?.name || 'Deleted Player',
+            playerUsername: biggestWinRecord.userId?.username || ''
+          } : null
+        },
+        spins: spins.map(s => ({
+          _id: s._id,
+          playerId: s.userId?._id || null,
+          playerName: s.userId?.name || 'Deleted Player',
+          playerUsername: s.userId?.username || '',
+          label: s.segmentLabel,
+          amount: s.rewardValue,
+          type: s.rewardType,
+          spinDate: s.spinDate
+        })),
+        pagination: { page: Number(page), limit: Number(limit), total: listTotal }
       }
     });
   } catch (error) {
