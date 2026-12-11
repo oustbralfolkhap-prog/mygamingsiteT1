@@ -58,13 +58,6 @@
             </option>
           </select>
         </div>
-        <div v-if="sendForm.segment === 'inactive'" class="space-y-xs">
-          <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Inactive for at least</label>
-          <div class="flex items-center gap-sm">
-            <input v-model.number="sendForm.days" type="number" min="1" step="1" class="input-field w-20" @change="fetchSegments" />
-            <span class="text-sm text-on-surface-variant">days</span>
-          </div>
-        </div>
       </div>
 
       <!-- Specific player mode -->
@@ -203,6 +196,35 @@
       </Transition>
     </Teleport>
 
+    <!-- Generic Confirm Dialog -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="confirmDialog.open" @click.self="confirmDialog.open = false"
+          class="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 backdrop-blur-sm p-md">
+          <div class="glass-gold w-full max-w-md rounded-2xl overflow-hidden shadow-gold border border-primary/20 text-on-surface bg-[#1e192d] p-lg text-center space-y-lg">
+            <div class="w-14 h-14 mx-auto rounded-full flex items-center justify-center" :class="confirmDialog.danger ? 'bg-error/10' : 'bg-primary/10'">
+              <span class="material-symbols-outlined text-3xl" :class="confirmDialog.danger ? 'text-error' : 'text-primary'">{{ confirmDialog.danger ? 'warning' : 'help' }}</span>
+            </div>
+            <div class="space-y-xs">
+              <h3 class="font-display font-bold text-xl text-on-surface">{{ confirmDialog.title }}</h3>
+              <p class="text-sm text-on-surface-variant">{{ confirmDialog.message }}</p>
+            </div>
+            <div class="flex gap-sm">
+              <button @click="confirmDialog.open = false"
+                class="flex-1 border border-outline-variant/30 text-on-surface-variant hover:text-white hover:bg-white/5 font-bold py-sm rounded-xl uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer">
+                Cancel
+              </button>
+              <button @click="runConfirm"
+                :class="confirmDialog.danger ? 'bg-error text-on-error' : 'btn-primary'"
+                class="flex-1 py-sm rounded-xl uppercase tracking-wider text-xs font-bold active:scale-95 transition-all cursor-pointer">
+                {{ confirmDialog.confirmText }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
     <!-- Edit Modal -->
     <Teleport to="body">
       <Transition name="fade">
@@ -312,7 +334,7 @@ const requiredPlaceholdersText = computed(() => (editing.value?.requiredPlacehol
 const sendableTemplates = computed(() => templates.value.filter(t => !t.requiredPlaceholders.includes('otp')))
 
 // ─── Send an Email ──────────────────────────────────────────────────────────
-const sendForm = reactive({ templateKey: '', segment: '', days: 2 })
+const sendForm = reactive({ templateKey: '', segment: '' })
 const audienceMode = ref('segment')
 const segments = ref([])
 const playerQuery = ref('')
@@ -323,7 +345,7 @@ const sending = ref(false)
 
 async function fetchSegments() {
   try {
-    const { data } = await api.get('/admin/email-templates/segments', { params: { days: sendForm.days } })
+    const { data } = await api.get('/admin/email-templates/segments')
     segments.value = data.data.segments
   } catch (e) {
     ui.error('Failed to load audience segments')
@@ -374,7 +396,7 @@ async function confirmSend() {
   try {
     const body = audienceMode.value === 'player'
       ? { templateKey: sendForm.templateKey, userId: selectedPlayer.value._id }
-      : { templateKey: sendForm.templateKey, segment: sendForm.segment, days: sendForm.days }
+      : { templateKey: sendForm.templateKey, segment: sendForm.segment }
     const { data } = await api.post('/admin/email-templates/send', body)
     ui.success(`Sent to ${data.data.sentCount} player${data.data.sentCount === 1 ? '' : 's'}${data.data.failedCount ? ` (${data.data.failedCount} failed)` : ''}.`)
     confirmingSend.value = false
@@ -416,19 +438,26 @@ async function createTemplate() {
   }
 }
 
-async function deleteTemplate(tpl) {
-  if (!confirm(`Delete "${tpl.label}"? This can't be undone.`)) return
-  deleting.value = true
-  try {
-    await api.delete(`/admin/email-templates/${tpl.key}`)
-    templates.value = templates.value.filter(t => t.key !== tpl.key)
-    if (editing.value?.key === tpl.key) closeEditor()
-    ui.success('Template deleted')
-  } catch (e) {
-    ui.error(e.response?.data?.message || 'Failed to delete template')
-  } finally {
-    deleting.value = false
-  }
+function deleteTemplate(tpl) {
+  askConfirm({
+    title: 'Delete this template?',
+    message: `Delete "${tpl.label}"? This can't be undone.`,
+    confirmText: 'Delete',
+    danger: true,
+    onConfirm: async () => {
+      deleting.value = true
+      try {
+        await api.delete(`/admin/email-templates/${tpl.key}`)
+        templates.value = templates.value.filter(t => t.key !== tpl.key)
+        if (editing.value?.key === tpl.key) closeEditor()
+        ui.success('Template deleted')
+      } catch (e) {
+        ui.error(e.response?.data?.message || 'Failed to delete template')
+      } finally {
+        deleting.value = false
+      }
+    }
+  })
 }
 
 // ─── Template list + editor ────────────────────────────────────────────────
@@ -515,24 +544,48 @@ async function sendTestEmail() {
   }
 }
 
-async function resetTemplate() {
-  if (!confirm(`Reset "${editing.value.label}" back to its default content? Your customization will be lost.`)) return
-  resetting.value = true
-  try {
-    const { data } = await api.post(`/admin/email-templates/${editing.value.key}/reset`)
-    form.subject = data.data.subject
-    form.bodyHtml = data.data.bodyHtml
-    form.ctaText = data.data.ctaText
-    form.ctaUrl = data.data.ctaUrl
-    form.footerText = data.data.footerText
-    editing.value.isCustomized = false
-    ui.success('Template reset to default')
-    loadTemplates()
-  } catch (e) {
-    ui.error('Failed to reset template')
-  } finally {
-    resetting.value = false
-  }
+function resetTemplate() {
+  askConfirm({
+    title: 'Reset to default?',
+    message: `Reset "${editing.value.label}" back to its default content? Your customization will be lost.`,
+    confirmText: 'Reset',
+    danger: true,
+    onConfirm: async () => {
+      resetting.value = true
+      try {
+        const { data } = await api.post(`/admin/email-templates/${editing.value.key}/reset`)
+        form.subject = data.data.subject
+        form.bodyHtml = data.data.bodyHtml
+        form.ctaText = data.data.ctaText
+        form.ctaUrl = data.data.ctaUrl
+        form.footerText = data.data.footerText
+        editing.value.isCustomized = false
+        ui.success('Template reset to default')
+        loadTemplates()
+      } catch (e) {
+        ui.error('Failed to reset template')
+      } finally {
+        resetting.value = false
+      }
+    }
+  })
+}
+
+// ─── Generic in-app confirmation dialog (replaces native confirm()) ────────
+const confirmDialog = reactive({ open: false, title: '', message: '', confirmText: 'Confirm', danger: false, onConfirm: null })
+
+function askConfirm({ title, message, confirmText = 'Confirm', danger = false, onConfirm }) {
+  confirmDialog.title = title
+  confirmDialog.message = message
+  confirmDialog.confirmText = confirmText
+  confirmDialog.danger = danger
+  confirmDialog.onConfirm = onConfirm
+  confirmDialog.open = true
+}
+
+function runConfirm() {
+  confirmDialog.open = false
+  confirmDialog.onConfirm?.()
 }
 
 onMounted(() => {

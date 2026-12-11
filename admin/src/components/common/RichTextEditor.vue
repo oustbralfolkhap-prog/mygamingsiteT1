@@ -44,11 +44,41 @@
       </div>
       <EditorContent :editor="editor" class="rich-text-content p-sm min-h-[160px] max-h-[320px] overflow-y-auto text-sm text-on-surface" />
     </div>
+
+    <!-- Link URL Dialog (replaces native window.prompt) -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="linkDialogOpen" @click.self="linkDialogOpen = false"
+          class="fixed inset-0 z-[75] flex items-center justify-center bg-black/70 backdrop-blur-sm p-md">
+          <div class="glass w-full max-w-sm rounded-2xl overflow-hidden">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-lg">Link URL</h3>
+              <button @click="linkDialogOpen = false" type="button">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <div class="p-lg space-y-md">
+              <input v-model="linkUrlInput" @keyup.enter="confirmLink" class="input-field" placeholder="https://" autofocus />
+              <div class="flex gap-sm">
+                <button v-if="editingHasLink" type="button" @click="removeLink"
+                  class="flex-1 border border-outline-variant/30 text-error hover:bg-error/10 font-bold py-sm rounded-xl uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer">
+                  Remove Link
+                </button>
+                <button type="button" @click="confirmLink"
+                  class="flex-1 btn-primary py-sm rounded-xl uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer">
+                  Apply
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, watch } from 'vue'
+import { ref, onBeforeUnmount, watch } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
@@ -82,16 +112,31 @@ function insertPlaceholder(token) {
   editor.value?.chain().focus().insertContent(placeholderLabel(token)).run()
 }
 
+const linkDialogOpen = ref(false)
+const linkUrlInput = ref('')
+const editingHasLink = ref(false)
+
 function setLink() {
   if (!editor.value) return
   const previousUrl = editor.value.getAttributes('link').href
-  const url = window.prompt('Link URL', previousUrl || 'https://')
-  if (url === null) return
-  if (url === '') {
+  linkUrlInput.value = previousUrl || 'https://'
+  editingHasLink.value = !!previousUrl
+  linkDialogOpen.value = true
+}
+
+function confirmLink() {
+  const url = linkUrlInput.value.trim()
+  linkDialogOpen.value = false
+  if (!url) {
     editor.value.chain().focus().extendMarkRange('link').unsetLink().run()
     return
   }
   editor.value.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+}
+
+function removeLink() {
+  linkDialogOpen.value = false
+  editor.value.chain().focus().extendMarkRange('link').unsetLink().run()
 }
 
 function toolbarBtnClass(active) {
@@ -149,4 +194,6 @@ onBeforeUnmount(() => {
 .rich-text-content :deep(.ProseMirror) {
   outline: none;
 }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

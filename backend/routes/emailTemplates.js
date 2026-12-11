@@ -12,7 +12,6 @@ router.use(protect);
 router.use(requirePermission('emailTemplates'));
 
 const SYSTEM_KEYS = Object.keys(EMAIL_TEMPLATE_DEFS);
-const DEFAULT_INACTIVITY_DAYS = 2;
 
 function getDef(key) {
   return EMAIL_TEMPLATE_DEFS[key] || null;
@@ -152,10 +151,9 @@ router.post('/custom', async (req, res) => {
 // ─── Audience picker metadata (segment labels + live counts) ───────────────
 router.get('/segments', async (req, res) => {
   try {
-    const days = parseInt(req.query.days, 10) || DEFAULT_INACTIVITY_DAYS;
-    const counts = await Promise.all(SEGMENT_DEFS.map(def => resolveSegment(def.key, days).then(users => users.length)));
+    const counts = await Promise.all(SEGMENT_DEFS.map(def => resolveSegment(def.key).then(users => users.length)));
     const segments = SEGMENT_DEFS.map((def, i) => ({ ...def, count: counts[i] }));
-    res.json({ success: true, data: { segments, days } });
+    res.json({ success: true, data: { segments } });
   } catch (error) {
     console.error('[EmailTemplates] Failed to load segments:', error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
@@ -226,7 +224,7 @@ router.post('/:key/test-send', async (req, res) => {
 // ─── Send a template to a player segment or a specific player ──────────────
 router.post('/send', async (req, res) => {
   try {
-    const { templateKey, segment, days, userId } = req.body;
+    const { templateKey, segment, userId } = req.body;
 
     const def = getDef(templateKey);
     if (def) {
@@ -245,8 +243,7 @@ router.post('/send', async (req, res) => {
       if (!user) return res.status(400).json({ success: false, message: 'Player not found or not eligible to receive email.' });
       recipients = [user];
     } else {
-      const effectiveDays = parseInt(days, 10) || DEFAULT_INACTIVITY_DAYS;
-      recipients = await resolveSegment(segment, effectiveDays);
+      recipients = await resolveSegment(segment);
       if (recipients === null) return res.status(400).json({ success: false, message: 'Unknown segment.' });
     }
 
@@ -273,7 +270,7 @@ router.post('/send', async (req, res) => {
       actorEmail: req.user.email,
       action: 'SEND_EMAIL_TEMPLATE',
       entityType: 'EmailTemplate',
-      metadata: { templateKey, segment: userId ? undefined : segment, days: segment === 'inactive' ? days : undefined, userId: userId || undefined, recipientCount: recipients.length, sentCount, failedCount },
+      metadata: { templateKey, segment: userId ? undefined : segment, userId: userId || undefined, recipientCount: recipients.length, sentCount, failedCount },
       status: 'success'
     });
 
