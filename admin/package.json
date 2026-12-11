@@ -8,6 +8,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tiptap/extension-link": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/vue-3": "^3.35.2",
     "axios": "^1.6.2",
     "pinia": "^2.1.7",
     "socket.io-client": "^4.8.3",

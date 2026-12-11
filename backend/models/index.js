@@ -347,6 +347,22 @@ kycSubmissionSchema.index({ idNumber: 1, userId: 1 });
 referralSchema.index({ referrerId: 1, createdAt: -1 });
 referralSchema.index({ status: 1, createdAt: -1 });
 
+// ─── Email Templates ───────────────────────────────────────────────────────
+// Admin-editable override for one of the emails backend/config/mail.js sends
+// (see config/emailTemplateDefs.js for the full key list and hardcoded
+// fallback content). One doc per key, created lazily on first save -- unlike
+// BonusSettings/CloverSettings above, this isn't a singleton since there are
+// several independent templates rather than one shared settings blob.
+const emailTemplateSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true },
+  subject: { type: String, required: true },
+  bodyHtml: { type: String, required: true },
+  ctaText: { type: String, default: '' },
+  ctaUrl: { type: String, default: '' },
+  footerText: { type: String, default: '' },
+  updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
 module.exports = {
   SpinReward: mongoose.model('SpinReward', spinRewardSchema),
   ScoreTransaction: mongoose.model('ScoreTransaction', scoreTransactionSchema),
@@ -364,5 +380,6 @@ module.exports = {
   KycSubmission: mongoose.model('KycSubmission', kycSubmissionSchema),
   BonusSettings: mongoose.model('BonusSettings', bonusSettingsSchema),
   Referral: mongoose.model('Referral', referralSchema),
-  CloverSettings: mongoose.model('CloverSettings', cloverSettingsSchema)
+  CloverSettings: mongoose.model('CloverSettings', cloverSettingsSchema),
+  EmailTemplate: mongoose.model('EmailTemplate', emailTemplateSchema)
 };

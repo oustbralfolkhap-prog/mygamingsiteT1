@@ -122,6 +122,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'offers' }
   },
   {
+    path: '/email-templates',
+    name: 'EmailTemplates',
+    component: lazyLoad(() => import('@/views/EmailTemplatesView.vue')),
+    meta: { requiresAuth: true, requiresPermission: 'emailTemplates' }
+  },
+  {
     path: '/spin-wheel',
     name: 'SpinWheelStats',
     component: lazyLoad(() => import('@/views/SpinWheelStatsView.vue')),

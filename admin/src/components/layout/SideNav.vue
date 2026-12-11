@@ -74,6 +74,7 @@ const adminItems = [
   { to: '/bonuses',     icon: 'redeem',                label: 'Bonuses',     permission: 'bonuses' },
   { to: '/spin-wheel',  icon: 'casino',                label: 'Spin Wheel',  permission: 'spinWheel' },
   { to: '/offers',      icon: 'card_giftcard',         label: 'Offers',      permission: 'offers' },
+  { to: '/email-templates', icon: 'mail',             label: 'Email Templates', permission: 'emailTemplates' },
   { to: '/support',     icon: 'headset_mic',          label: 'Live Chat',   permission: 'chat' },
   { to: '/roles',       icon: 'manage_accounts',      label: 'Staff',       permission: 'staffManagement' },
   { to: '/audit-log',   icon: 'fact_check',           label: 'Audit Log',   permission: 'auditLogs' },
