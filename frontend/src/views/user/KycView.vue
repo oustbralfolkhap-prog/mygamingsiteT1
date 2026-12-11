@@ -473,7 +473,14 @@ async function fetchStatus() {
   }
 }
 
-onMounted(fetchStatus)
+onMounted(async () => {
+  ui.startLoading('Loading verification status...')
+  try {
+    await fetchStatus()
+  } finally {
+    ui.stopLoading()
+  }
+})
 
 // The notifications store already receives kyc_approved/kyc_rejected pushes
 // over the live socket connection -- react immediately instead of making

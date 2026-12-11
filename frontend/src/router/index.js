@@ -235,6 +235,14 @@ router.beforeEach(async (to, from, next) => {
     return next({ name: 'Login', query: { redirect: to.fullPath } })
   }
 
+  // An already-logged-in user hitting /login or /register (stale tab, typed
+  // URL, old bookmark) could otherwise submit that form and overwrite their
+  // current session's token with a brand new one -- redirect them to their
+  // dashboard instead of letting the auth forms render at all.
+  if ((to.name === 'Login' || to.name === 'Register') && auth.isLoggedIn) {
+    return next({ name: 'Dashboard' })
+  }
+
   next()
 })
 

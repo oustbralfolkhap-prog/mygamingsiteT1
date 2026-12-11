@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-background flex items-center justify-center">
     <div class="text-center">
       <div class="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-lg"></div>
-      <p class="text-on-surface-variant font-display font-semibold text-xl">Entering the Crown...</p>
+      <p class="text-on-surface-variant font-display font-semibold text-xl">Entering the Lounge...</p>
     </div>
   </div>
 </template>

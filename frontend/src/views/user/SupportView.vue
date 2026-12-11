@@ -72,7 +72,7 @@
           <div v-else class="flex-grow flex items-center justify-center h-full">
             <div class="text-center space-y-md">
               <LoadingSpinner size="lg" />
-              <p class="text-sm text-on-surface-variant">Connecting to Support Concierge...</p>
+              <p class="text-sm text-on-surface-variant">Connecting to Support Lounge...</p>
             </div>
           </div>
         </div>

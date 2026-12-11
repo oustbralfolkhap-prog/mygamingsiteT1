@@ -51,13 +51,26 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import CurrentStatusCard from '@/components/tiers/CurrentStatusCard.vue'
 import TierCard from '@/components/tiers/TierCard.vue'
 import { useAuthStore } from '@/store/auth'
+import { useUiStore } from '@/store/ui'
 import { useTiers } from '@/composables/useTiers'
 
 const auth = useAuthStore()
+const ui = useUiStore()
 const { tiers, loaded, ensureTiersLoaded, computeTierProgress } = useTiers()
 
-onMounted(() => {
-  ensureTiersLoaded()
+// Same global full-screen LoadingScreen used by Dashboard/Wallet/Spin/
+// GameDetail/Games (see App.vue + store/ui.js) -- without this, the header
+// above appeared immediately while the tier matrix + card grid below sat on
+// the plain "Loading your tier status..." placeholder for however long the
+// fetch took.
+onMounted(async () => {
+  const alreadyCached = loaded.value
+  if (!alreadyCached) ui.startLoading('Loading your tier status...')
+  try {
+    await ensureTiersLoaded()
+  } finally {
+    if (!alreadyCached) ui.stopLoading()
+  }
 })
 
 const currentTierConfig = computed(() => {

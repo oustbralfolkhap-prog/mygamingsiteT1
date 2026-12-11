@@ -146,7 +146,22 @@ const DEFAULT_STYLE = { icon: 'sports_esports', color1: '#1a0a2e', color2: '#2d1
 // off at boot (see store/games.js) -- but calling it again here is free
 // (returns the cached/in-flight result) and keeps this page correct even if
 // someone lands here first via a direct link.
-onMounted(() => gamesStore.fetchGames())
+// Usually a no-op by the time this page mounts -- App.vue already kicked this
+// off at boot (see store/games.js) -- but awaiting it again here is free
+// (returns the cached/in-flight result) and keeps this page correct even if
+// someone lands here first via a direct link. Same global full-screen
+// LoadingScreen used by Home/Dashboard/Wallet/Spin/GameDetail (see App.vue +
+// store/ui.js) -- without this, the grid below just rendered empty (header/
+// footer visible, no games) for however long the catalog fetch took.
+onMounted(async () => {
+  const alreadyCached = gamesStore.loaded
+  if (!alreadyCached) ui.startLoading('Loading the game library...')
+  try {
+    await gamesStore.fetchGames()
+  } finally {
+    if (!alreadyCached) ui.stopLoading()
+  }
+})
 
 const allGames = computed(() => gamesStore.games.map(g => ({
   ...g,
