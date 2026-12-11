@@ -9,7 +9,7 @@ async function getNoDepositSegment() {
     isGuest: { $ne: true },
     status: 'active',
     depositCount: { $lte: 0 }
-  }).select('_id name email createdAt').sort({ createdAt: -1 }).lean();
+  }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
 }
 
 // depositCount only ever increments, once per approved deposit
@@ -21,7 +21,7 @@ async function getOneTimeDepositorSegment() {
     isGuest: { $ne: true },
     status: 'active',
     depositCount: 1
-  }).select('_id name email createdAt').sort({ createdAt: -1 }).lean();
+  }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
 }
 
 // Players who have deposited AND played at least once, but whose most
@@ -48,7 +48,7 @@ async function getInactiveSegment(days) {
 
   const lastPlayedMap = new Map(lastPlayedRows.map(r => [String(r._id), r.lastPlayedAt]));
   const users = await User.find({ _id: { $in: lastPlayedRows.map(r => r._id) } })
-    .select('_id name email lastLogin')
+    .select('_id name username email lastLogin')
     .lean();
 
   return users
@@ -56,7 +56,7 @@ async function getInactiveSegment(days) {
       const lastPlayedAt = lastPlayedMap.get(String(u._id));
       const lastLogin = u.lastLogin ? new Date(u.lastLogin) : null;
       const lastActivityAt = lastLogin && lastLogin > lastPlayedAt ? lastLogin : lastPlayedAt;
-      return { _id: u._id, name: u.name, email: u.email, lastActivityAt };
+      return { _id: u._id, name: u.name, username: u.username, email: u.email, lastActivityAt };
     })
     .filter(u => u.lastActivityAt < cutoff)
     .sort((a, b) => a.lastActivityAt - b.lastActivityAt);
@@ -72,7 +72,7 @@ async function getNeverReferredSegment() {
     isGuest: { $ne: true },
     status: 'active',
     _id: { $nin: referrerIds }
-  }).select('_id name email createdAt').sort({ createdAt: -1 }).lean();
+  }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
 }
 
 // Every active, non-guest player -- the broadest audience option.
@@ -81,7 +81,7 @@ async function getAllActiveUsersSegment() {
     role: 'user',
     isGuest: { $ne: true },
     status: 'active'
-  }).select('_id name email createdAt').sort({ createdAt: -1 }).lean();
+  }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
 }
 
 async function resolveSegment(segment, days) {

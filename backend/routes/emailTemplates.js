@@ -60,7 +60,7 @@ router.get('/', async (req, res) => {
       key: doc.key,
       label: doc.name,
       description: 'Custom broadcast email.',
-      availablePlaceholders: ['name'],
+      availablePlaceholders: ['username'],
       requiredPlaceholders: [],
       isCustom: true,
       isCustomized: true,
@@ -131,7 +131,7 @@ router.post('/custom', async (req, res) => {
           key: template.key,
           label: template.name,
           description: 'Custom broadcast email.',
-          availablePlaceholders: ['name'],
+          availablePlaceholders: ['username'],
           requiredPlaceholders: [],
           isCustom: true,
           isCustomized: true,
@@ -190,7 +190,7 @@ router.post('/:key/preview', async (req, res) => {
     const { subject, bodyHtml, ctaText, ctaUrl, footerText } = req.body;
     const { html } = renderEmailFromFields(
       { subject, bodyHtml, ctaText, ctaUrl, footerText, variant },
-      { otp: '123456', name: req.user.name || 'Test Player' }
+      { otp: '123456', username: req.user.username || 'TestPlayer' }
     );
 
     res.json({ success: true, data: { html } });
@@ -207,7 +207,7 @@ router.post('/:key/test-send', async (req, res) => {
     const { subject, bodyHtml, ctaText, ctaUrl, footerText } = req.body;
     const { subject: renderedSubject, html } = renderEmailFromFields(
       { subject, bodyHtml, ctaText, ctaUrl, footerText, variant },
-      { otp: '123456', name: req.user.name || 'Test Player' }
+      { otp: '123456', username: req.user.username || 'TestPlayer' }
     );
 
     await sendMailUsingHttpApi({
@@ -241,7 +241,7 @@ router.post('/send', async (req, res) => {
     let recipients;
     if (userId) {
       const user = await User.findOne({ _id: userId, role: 'user', isGuest: { $ne: true }, status: 'active' })
-        .select('_id name email').lean();
+        .select('_id name username email').lean();
       if (!user) return res.status(400).json({ success: false, message: 'Player not found or not eligible to receive email.' });
       recipients = [user];
     } else {
@@ -258,7 +258,7 @@ router.post('/send', async (req, res) => {
     let failedCount = 0;
     for (const u of recipients) {
       try {
-        const rendered = await resolveRenderedEmailForAnyTemplate(templateKey, { name: u.name });
+        const rendered = await resolveRenderedEmailForAnyTemplate(templateKey, { username: u.username });
         if (!rendered) throw new Error('Template not found at send time');
         await sendMailUsingHttpApi({ to: u.email, subject: rendered.subject, html: rendered.html });
         sentCount++;

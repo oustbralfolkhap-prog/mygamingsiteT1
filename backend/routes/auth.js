@@ -230,7 +230,7 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
     await user.save();
 
     // Send welcome email asynchronously in background
-    sendWelcomeEmail(user.email, user.name);
+    sendWelcomeEmail(user.email, user.username);
 
     // This is the account's first-ever verification -- i.e. registration
     // completing -- so any guest chat from before signing up carries over.

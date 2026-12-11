@@ -105,7 +105,7 @@ passport.use(new GoogleStrategy({
     if (ref) await linkReferral(user._id, ref);
 
     // Send welcome email asynchronously in background
-    sendWelcomeEmail(user.email, user.name);
+    sendWelcomeEmail(user.email, user.username);
 
     return done(null, user);
   } catch (error) {

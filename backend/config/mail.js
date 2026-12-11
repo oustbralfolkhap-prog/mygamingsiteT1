@@ -69,7 +69,7 @@ function substituteOtp(html, otp) {
 function substitutePlaceholders(str, vars = {}) {
   let out = String(str || '');
   if (vars.otp !== undefined) out = substituteOtp(out, vars.otp);
-  if (vars.name !== undefined) out = out.replace(/\{\{name\}\}/g, escapeHtml(vars.name));
+  if (vars.username !== undefined) out = out.replace(/\{\{username\}\}/g, escapeHtml(vars.username));
   return out;
 }
 
@@ -77,12 +77,17 @@ function substitutePlaceholders(str, vars = {}) {
 // body gets for {{otp}} would show up as literal markup in a mail client's
 // subject line, so subjects get a separate, un-styled substitution instead.
 // Strips \r\n defensively (otp is server-generated digits so this never
-// matters there; name is user-chosen at signup and could theoretically
+// matters there; username is chosen at signup and could theoretically
 // contain them).
+//
+// username rather than a "real name" field: many players never complete
+// KYC (the only place a real first/last name is collected), but username
+// is required and set at signup for every account, email or Google OAuth
+// alike -- so it's always available to personalize with.
 function substitutePlaceholdersPlain(str, vars = {}) {
   let out = String(str || '');
   if (vars.otp !== undefined) out = out.replace(/\{\{otp\}\}/g, String(vars.otp).replace(/[\r\n]/g, ''));
-  if (vars.name !== undefined) out = out.replace(/\{\{name\}\}/g, String(vars.name).replace(/[\r\n]/g, ''));
+  if (vars.username !== undefined) out = out.replace(/\{\{username\}\}/g, String(vars.username).replace(/[\r\n]/g, ''));
   return out;
 }
 
@@ -139,7 +144,7 @@ function renderEmailFromFields({ subject, bodyHtml, ctaText, ctaUrl, footerText,
 
 // Resolves a template's live content -- the admin's saved override if one
 // exists for this key, else the hardcoded default from emailTemplateDefs.js
-// -- then substitutes {{otp}}/{{name}} and assembles the final subject+html
+// -- then substitutes {{otp}}/{{username}} and assembles the final subject+html
 // a mailOptions object can be built from. Used by every send*Email function
 // below.
 async function resolveRenderedEmail(key, vars) {
@@ -201,14 +206,14 @@ async function sendOtpEmail(email, otp) {
   }
 }
 
-async function sendWelcomeEmail(email, name) {
+async function sendWelcomeEmail(email, username) {
   if (!process.env.SMTP_PASS) {
     console.log('ℹ️ [WELCOME EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
-    const { subject, html } = await resolveRenderedEmail('welcome', { name });
+    const { subject, html } = await resolveRenderedEmail('welcome', { username });
     await sendMailUsingHttpApi({ to: email, subject, html });
     console.log(`✉️ [WELCOME EMAIL] Welcome email successfully sent to ${email}`);
   } catch (error) {
@@ -237,14 +242,14 @@ async function sendPasswordResetEmail(email, otp) {
   }
 }
 
-async function sendSignupBonusReminderEmail(email, name) {
+async function sendSignupBonusReminderEmail(email, username) {
   if (!process.env.SMTP_PASS) {
     console.log('ℹ️ [OFFER EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
-    const { subject, html } = await resolveRenderedEmail('signupBonusReminder', { name });
+    const { subject, html } = await resolveRenderedEmail('signupBonusReminder', { username });
     await sendMailUsingHttpApi({ to: email, subject, html });
     console.log(`✉️ [OFFER EMAIL] Signup bonus reminder successfully sent to ${email}`);
   } catch (error) {
@@ -252,14 +257,14 @@ async function sendSignupBonusReminderEmail(email, name) {
   }
 }
 
-async function sendReengagementEmail(email, name) {
+async function sendReengagementEmail(email, username) {
   if (!process.env.SMTP_PASS) {
     console.log('ℹ️ [OFFER EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
-    const { subject, html } = await resolveRenderedEmail('reengagement', { name });
+    const { subject, html } = await resolveRenderedEmail('reengagement', { username });
     await sendMailUsingHttpApi({ to: email, subject, html });
     console.log(`✉️ [OFFER EMAIL] Re-engagement email successfully sent to ${email}`);
   } catch (error) {
