@@ -276,27 +276,6 @@ bonusSettingsSchema.statics.getSettings = async function () {
   return settings;
 };
 
-// ─── Security Settings (singleton) ─────────────────────────────────────────────
-// Admin-configurable fraud controls, surfaced on the admin IP Security tab.
-// maxSignupsPerIp caps how many real (non-guest) accounts may ever be
-// registered from the same IP -- enforced at the moment of account creation
-// in both signup paths (routes/auth.js POST /register and config/passport.js's
-// Google strategy) via config/ipSignupGuard.js, so a would-be spin-farmer
-// hits the wall on the (maxSignupsPerIp + 1)th signup attempt itself; the
-// accounts already under the cap are never touched or revoked by a later
-// lowering of this value.
-const securitySettingsSchema = new mongoose.Schema({
-  _id: { type: String, default: 'singleton' },
-  maxSignupsPerIp: { type: Number, default: 2, min: 1 },
-  updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
-}, { timestamps: true });
-
-securitySettingsSchema.statics.getSettings = async function () {
-  let settings = await this.findById('singleton');
-  if (!settings) settings = await this.create({ _id: 'singleton' });
-  return settings;
-};
-
 // ─── Clover Settings (singleton) ───────────────────────────────────────────────
 // Admin-managed Clover Ecommerce (Hosted Checkout) credentials, configured
 // from the same admin Credentials screen as game-vendor credentials rather
@@ -385,6 +364,5 @@ module.exports = {
   KycSubmission: mongoose.model('KycSubmission', kycSubmissionSchema),
   BonusSettings: mongoose.model('BonusSettings', bonusSettingsSchema),
   Referral: mongoose.model('Referral', referralSchema),
-  CloverSettings: mongoose.model('CloverSettings', cloverSettingsSchema),
-  SecuritySettings: mongoose.model('SecuritySettings', securitySettingsSchema)
+  CloverSettings: mongoose.model('CloverSettings', cloverSettingsSchema)
 };

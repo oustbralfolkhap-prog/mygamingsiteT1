@@ -1,6 +1,5 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const { resolveClientIp } = require('../config/resolveClientIp');
 
 const protect = async (req, res, next) => {
   let token;
@@ -18,7 +17,7 @@ const protect = async (req, res, next) => {
     // password is intentionally excluded here -- routes that need it (e.g.
     // verifying the current password before a change) do their own targeted
     // lookup rather than carrying the hash on every single protected request.
-    req.user = await User.findById(decoded.id).select('_id name email role permissions status avatar isEmailVerified vipTier vipPoints lifetimeDepositTotal lifetimeXP totalWagered username firstName lastName age gender authProvider depositBalance bonusBalance spinsAvailable spinStreak lastSpinDate isNewUser createdAt tokenVersion kycStatus hasReceivedDepositBonus referralCode referredBy lastCappedWithdrawalAt walletWithdrawPrincipal lastSeenAt');
+    req.user = await User.findById(decoded.id).select('_id name email role permissions status avatar isEmailVerified vipTier vipPoints lifetimeDepositTotal lifetimeXP totalWagered username firstName lastName age gender authProvider depositBalance bonusBalance spinsAvailable spinStreak lastSpinDate isNewUser createdAt tokenVersion kycStatus hasReceivedDepositBonus referralCode referredBy lastCappedWithdrawalAt walletWithdrawPrincipal');
 
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'User not found' });
@@ -40,17 +39,6 @@ const protect = async (req, res, next) => {
     // regardless of what the real user does to try to secure their account.
     if ((decoded.tokenVersion || 0) !== (req.user.tokenVersion || 0)) {
       return res.status(401).json({ success: false, message: 'Session expired, please log in again' });
-    }
-
-    // Refreshes the admin IP Security tab's "online now" signal on real
-    // traffic, not just at login -- throttled to once per 2 minutes per user
-    // so this doesn't turn into a DB write on every single API call. Never
-    // awaited: a write here must not add latency to every protected request,
-    // and losing one update to a crash/race is harmless (the next request
-    // within 2 minutes just writes it again).
-    const isStale = !req.user.lastSeenAt || (Date.now() - req.user.lastSeenAt.getTime()) > 2 * 60 * 1000;
-    if (isStale) {
-      User.updateOne({ _id: req.user._id }, { lastIp: resolveClientIp(req), lastSeenAt: new Date() }).catch(() => {});
     }
 
     next();

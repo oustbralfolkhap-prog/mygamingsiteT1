@@ -10,8 +10,6 @@ const { validatePassword } = require('../config/passwordPolicy');
 const { validateUsername } = require('../config/usernamePolicy');
 const { loginLimiter, passwordResetLimiter, authLimiter } = require('../middleware/authAttemptLimiter');
 const { verifyTurnstileToken } = require('../config/turnstile');
-const { isSignupBlockedForIp } = require('../config/ipSignupGuard');
-const { resolveClientIp } = require('../config/resolveClientIp');
 
 const router = express.Router();
 
@@ -115,7 +113,6 @@ router.get('/test-smtp', protect, requireRole('superadmin'), async (req, res) =>
 // ─── Register with Email & Password ──────────────────────────────────────────
 router.post('/register', authLimiter, async (req, res) => {
   try {
-    const clientIp = resolveClientIp(req);
     const { username, email, password, confirmPassword, referralCode } = req.body;
 
     const usernameError = validateUsername(username);
@@ -145,15 +142,6 @@ router.post('/register', authLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'An account with this email address already exists.' });
     }
 
-    // Admin-configurable cap on how many accounts may be registered from the
-    // same IP (see config/ipSignupGuard.js) -- blocks the signup itself
-    // rather than just withholding the bonus, so a farmer can't even get an
-    // unverified account sitting around waiting for an OTP. Existing
-    // accounts under the cap are completely unaffected.
-    if (await isSignupBlockedForIp(clientIp)) {
-      return res.status(403).json({ success: false, message: 'Too many accounts have already been registered from this network. Please contact support if you believe this is a mistake.' });
-    }
-
     // Every account gets its own shareable referral code, regardless of
     // whether they were referred by someone else.
     const ownReferralCode = await generateUniqueReferralCode();
@@ -166,10 +154,7 @@ router.post('/register', authLimiter, async (req, res) => {
       password, // hashed dynamically in User.js pre-save hook
       authProvider: 'email',
       isEmailVerified: false,
-      referralCode: ownReferralCode,
-      signupIp: clientIp,
-      lastIp: clientIp,
-      lastSeenAt: new Date()
+      referralCode: ownReferralCode
     });
 
     const otp = user.generateEmailOtp();
@@ -317,7 +302,6 @@ router.post('/resend-otp', authLimiter, async (req, res) => {
 // ─── Login with Email & Password ─────────────────────────────────────────────
 router.post('/login', loginLimiter, async (req, res) => {
   try {
-    const clientIp = resolveClientIp(req);
     const { email, password, turnstileToken } = req.body;
 
     if (!email || !password) {
@@ -336,7 +320,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     // the account's limited failed-attempt slots.
     // Temporarily disabled -- not needed for now.
     // if (user.role === 'staff' || user.role === 'superadmin') {
-    //   const captchaOk = await verifyTurnstileToken(turnstileToken, clientIp);
+    //   const captchaOk = await verifyTurnstileToken(turnstileToken, req.ip);
     //   if (!captchaOk) {
     //     return res.status(400).json({ success: false, message: 'Captcha verification failed. Please try again.' });
     //   }
@@ -410,10 +394,6 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     const token = generateToken(user._id, user.tokenVersion);
 
-    user.lastIp = clientIp;
-    user.lastSeenAt = new Date();
-    await user.save();
-
     await AuditLog.create({
       actorId: user._id,
       actorEmail: user.email,
@@ -421,7 +401,6 @@ router.post('/login', loginLimiter, async (req, res) => {
       entityType: 'User',
       entityId: user._id,
       metadata: { provider: 'email' },
-      ipAddress: clientIp,
       status: 'success'
     });
 
@@ -494,7 +473,7 @@ router.get('/google/callback',
         entityType: 'User',
         entityId: req.user._id,
         metadata: { provider: 'google', isNewUser: req.user.isNewUser },
-        ipAddress: resolveClientIp(req),
+        ipAddress: req.ip,
         status: 'success'
       });
 
