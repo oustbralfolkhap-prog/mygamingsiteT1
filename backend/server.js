@@ -8,6 +8,7 @@ const session = require('express-session');
 const { MongoStore } = require('connect-mongo');
 const passport = require('passport');
 require('dotenv').config();
+const { resolveClientIp } = require('./config/resolveClientIp');
 
 // Fail closed instead of silently falling back to a hardcoded, publicly-known
 // secret if these are ever missing (new environment, container misconfig,
@@ -371,6 +372,22 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     message: 'Fortune Palace API is running',
     timestamp: new Date().toISOString()
+  });
+});
+
+// ─── IP Resolution Diagnostic ──────────────────────────────────────────────────
+// Self-service way to verify TRUST_PROXY_HOPS / Cloudflare header resolution
+// is actually correct in a given deployment, without needing a non-VPN
+// tester or production log access -- just hit this and compare the fields.
+// Harmless to leave public: it only ever echoes the caller's own connection
+// metadata back to them, the same thing any "what's my IP" site already
+// does. See config/resolveClientIp.js for how `resolvedIp` itself is picked.
+app.get('/api/whoami', (req, res) => {
+  res.json({
+    resolvedIp: resolveClientIp(req),
+    reqIp: req.ip,
+    xForwardedFor: req.headers['x-forwarded-for'] || null,
+    cfConnectingIp: req.headers['cf-connecting-ip'] || null
   });
 });
 

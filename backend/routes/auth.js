@@ -11,6 +11,7 @@ const { validateUsername } = require('../config/usernamePolicy');
 const { loginLimiter, passwordResetLimiter, authLimiter } = require('../middleware/authAttemptLimiter');
 const { verifyTurnstileToken } = require('../config/turnstile');
 const { isSignupBlockedForIp } = require('../config/ipSignupGuard');
+const { resolveClientIp } = require('../config/resolveClientIp');
 
 const router = express.Router();
 
@@ -114,6 +115,7 @@ router.get('/test-smtp', protect, requireRole('superadmin'), async (req, res) =>
 // ─── Register with Email & Password ──────────────────────────────────────────
 router.post('/register', authLimiter, async (req, res) => {
   try {
+    const clientIp = resolveClientIp(req);
     const { username, email, password, confirmPassword, referralCode } = req.body;
 
     const usernameError = validateUsername(username);
@@ -148,7 +150,7 @@ router.post('/register', authLimiter, async (req, res) => {
     // rather than just withholding the bonus, so a farmer can't even get an
     // unverified account sitting around waiting for an OTP. Existing
     // accounts under the cap are completely unaffected.
-    if (await isSignupBlockedForIp(req.ip)) {
+    if (await isSignupBlockedForIp(clientIp)) {
       return res.status(403).json({ success: false, message: 'Too many accounts have already been registered from this network. Please contact support if you believe this is a mistake.' });
     }
 
@@ -165,8 +167,8 @@ router.post('/register', authLimiter, async (req, res) => {
       authProvider: 'email',
       isEmailVerified: false,
       referralCode: ownReferralCode,
-      signupIp: req.ip,
-      lastIp: req.ip,
+      signupIp: clientIp,
+      lastIp: clientIp,
       lastSeenAt: new Date()
     });
 
@@ -315,6 +317,7 @@ router.post('/resend-otp', authLimiter, async (req, res) => {
 // ─── Login with Email & Password ─────────────────────────────────────────────
 router.post('/login', loginLimiter, async (req, res) => {
   try {
+    const clientIp = resolveClientIp(req);
     const { email, password, turnstileToken } = req.body;
 
     if (!email || !password) {
@@ -333,7 +336,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     // the account's limited failed-attempt slots.
     // Temporarily disabled -- not needed for now.
     // if (user.role === 'staff' || user.role === 'superadmin') {
-    //   const captchaOk = await verifyTurnstileToken(turnstileToken, req.ip);
+    //   const captchaOk = await verifyTurnstileToken(turnstileToken, clientIp);
     //   if (!captchaOk) {
     //     return res.status(400).json({ success: false, message: 'Captcha verification failed. Please try again.' });
     //   }
@@ -407,7 +410,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     const token = generateToken(user._id, user.tokenVersion);
 
-    user.lastIp = req.ip;
+    user.lastIp = clientIp;
     user.lastSeenAt = new Date();
     await user.save();
 
@@ -418,7 +421,7 @@ router.post('/login', loginLimiter, async (req, res) => {
       entityType: 'User',
       entityId: user._id,
       metadata: { provider: 'email' },
-      ipAddress: req.ip,
+      ipAddress: clientIp,
       status: 'success'
     });
 
@@ -491,7 +494,7 @@ router.get('/google/callback',
         entityType: 'User',
         entityId: req.user._id,
         metadata: { provider: 'google', isNewUser: req.user.isNewUser },
-        ipAddress: req.ip,
+        ipAddress: resolveClientIp(req),
         status: 'success'
       });
 

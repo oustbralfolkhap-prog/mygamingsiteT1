@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { resolveClientIp } = require('../config/resolveClientIp');
 
 const protect = async (req, res, next) => {
   let token;
@@ -49,7 +50,7 @@ const protect = async (req, res, next) => {
     // within 2 minutes just writes it again).
     const isStale = !req.user.lastSeenAt || (Date.now() - req.user.lastSeenAt.getTime()) > 2 * 60 * 1000;
     if (isStale) {
-      User.updateOne({ _id: req.user._id }, { lastIp: req.ip, lastSeenAt: new Date() }).catch(() => {});
+      User.updateOne({ _id: req.user._id }, { lastIp: resolveClientIp(req), lastSeenAt: new Date() }).catch(() => {});
     }
 
     next();

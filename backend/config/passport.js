@@ -4,6 +4,7 @@ const User = require('../models/User');
 const { sendWelcomeEmail } = require('./mail');
 const { generateUniqueReferralCode, linkReferral, parseOAuthState } = require('./referral');
 const { isSignupBlockedForIp } = require('./ipSignupGuard');
+const { resolveClientIp } = require('./resolveClientIp');
 
 async function generateUniqueUsername(displayName, email) {
   let base = '';
@@ -48,13 +49,15 @@ passport.use(new GoogleStrategy({
   passReqToCallback: true
 }, async (req, accessToken, refreshToken, profile, done) => {
   try {
+    const clientIp = resolveClientIp(req);
+
     // Check if user already exists by googleId
     let user = await User.findOne({ googleId: profile.id });
 
     if (user) {
       // Update last login
       user.lastLogin = new Date();
-      user.lastIp = req.ip;
+      user.lastIp = clientIp;
       user.lastSeenAt = new Date();
       await user.save();
       return done(null, user);
@@ -70,7 +73,7 @@ passport.use(new GoogleStrategy({
       user.authProvider = 'google';
       user.isEmailVerified = true;
       user.lastLogin = new Date();
-      user.lastIp = req.ip;
+      user.lastIp = clientIp;
       user.lastSeenAt = new Date();
       if (!user.avatar || user.avatar.startsWith('https://lh3.googleusercontent.com')) {
         user.avatar = profile.photos[0]?.value || '';
@@ -90,7 +93,7 @@ passport.use(new GoogleStrategy({
     // bypassed by just using Google instead. Surfaces as the same generic
     // "auth_failed" redirect passport already uses for any other rejected
     // login/signup on this route.
-    if (await isSignupBlockedForIp(req.ip)) {
+    if (await isSignupBlockedForIp(clientIp)) {
       return done(null, false);
     }
 
@@ -112,8 +115,8 @@ passport.use(new GoogleStrategy({
       // is the equivalent "registration completed" moment for them (see
       // routes/auth.js POST /verify-otp for the email/password path).
       spinsAvailable: 1,
-      signupIp: req.ip,
-      lastIp: req.ip,
+      signupIp: clientIp,
+      lastIp: clientIp,
       lastSeenAt: new Date()
     });
 
