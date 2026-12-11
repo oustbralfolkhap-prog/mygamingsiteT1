@@ -3,6 +3,7 @@ const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/User');
 const { sendWelcomeEmail } = require('./mail');
 const { generateUniqueReferralCode, linkReferral, parseOAuthState } = require('./referral');
+const { isSignupBlockedForIp } = require('./ipSignupGuard');
 
 async function generateUniqueUsername(displayName, email) {
   let base = '';
@@ -53,6 +54,8 @@ passport.use(new GoogleStrategy({
     if (user) {
       // Update last login
       user.lastLogin = new Date();
+      user.lastIp = req.ip;
+      user.lastSeenAt = new Date();
       await user.save();
       return done(null, user);
     }
@@ -67,6 +70,8 @@ passport.use(new GoogleStrategy({
       user.authProvider = 'google';
       user.isEmailVerified = true;
       user.lastLogin = new Date();
+      user.lastIp = req.ip;
+      user.lastSeenAt = new Date();
       if (!user.avatar || user.avatar.startsWith('https://lh3.googleusercontent.com')) {
         user.avatar = profile.photos[0]?.value || '';
       }
@@ -75,6 +80,18 @@ passport.use(new GoogleStrategy({
       }
       await user.save();
       return done(null, user);
+    }
+
+    // Admin-configurable cap on how many accounts may be registered from the
+    // same IP (see config/ipSignupGuard.js) -- Google signups skip OTP and
+    // get their signup spin immediately on creation below, making this the
+    // MORE exploitable of the two signup paths, not less; must be enforced
+    // here too or the email/password path's equivalent check is trivially
+    // bypassed by just using Google instead. Surfaces as the same generic
+    // "auth_failed" redirect passport already uses for any other rejected
+    // login/signup on this route.
+    if (await isSignupBlockedForIp(req.ip)) {
+      return done(null, false);
     }
 
     // Create new customer
@@ -94,7 +111,10 @@ passport.use(new GoogleStrategy({
       // One-time signup bonus -- Google accounts skip OTP entirely, so this
       // is the equivalent "registration completed" moment for them (see
       // routes/auth.js POST /verify-otp for the email/password path).
-      spinsAvailable: 1
+      spinsAvailable: 1,
+      signupIp: req.ip,
+      lastIp: req.ip,
+      lastSeenAt: new Date()
     });
 
     // If they arrived via someone else's referral link -- see routes/auth.js's

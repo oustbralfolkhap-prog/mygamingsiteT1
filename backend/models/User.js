@@ -123,13 +123,28 @@ const userSchema = new mongoose.Schema({
 
   // Meta
   lastLogin: { type: Date, default: Date.now },
-  createdAt: { type: Date, default: Date.now }
+  createdAt: { type: Date, default: Date.now },
+
+  // IP-based signup abuse prevention (see config/ipSignupGuard.js and the
+  // admin IP Security tab, routes/admin.js GET/PUT /admin/ip-security/*).
+  // signupIp is captured once at account creation and never changes --
+  // lastIp/lastSeenAt are refreshed on every authenticated request (see
+  // middleware/auth.js's protect) so staff can see who's online right now
+  // and from where, not just where they first signed up from.
+  signupIp: { type: String },
+  lastIp: { type: String },
+  lastSeenAt: { type: Date }
 }, { timestamps: true });
 
 // Admin dashboard/player-list queries filter by role on nearly every request
 userSchema.index({ role: 1, createdAt: -1 });
 // Dashboard's "active users" KPI filters by role + lastLogin together
 userSchema.index({ role: 1, lastLogin: -1 });
+// IP Security tab's flagged-cluster lookup (group accounts sharing an IP)
+// and the signup-limit check itself (count accounts already on this IP).
+userSchema.index({ signupIp: 1 });
+// IP Security tab's "Online Now" list, sorted most-recent-first.
+userSchema.index({ lastSeenAt: -1 });
 
 // Central pre-save hook to enforce permanent Gravatar URL fallback based on email
 const crypto = require('crypto');

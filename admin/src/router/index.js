@@ -128,6 +128,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'spinWheel' }
   },
   {
+    path: '/ip-security',
+    name: 'IpSecurity',
+    component: lazyLoad(() => import('@/views/IpSecurityView.vue')),
+    meta: { requiresAuth: true, requiresPermission: 'ipSecurity' }
+  },
+  {
     path: '/support',
     name: 'AdminSupport',
     component: lazyLoad(() => import('@/views/AdminSupport.vue')),

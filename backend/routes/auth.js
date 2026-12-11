@@ -10,6 +10,7 @@ const { validatePassword } = require('../config/passwordPolicy');
 const { validateUsername } = require('../config/usernamePolicy');
 const { loginLimiter, passwordResetLimiter, authLimiter } = require('../middleware/authAttemptLimiter');
 const { verifyTurnstileToken } = require('../config/turnstile');
+const { isSignupBlockedForIp } = require('../config/ipSignupGuard');
 
 const router = express.Router();
 
@@ -142,6 +143,15 @@ router.post('/register', authLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'An account with this email address already exists.' });
     }
 
+    // Admin-configurable cap on how many accounts may be registered from the
+    // same IP (see config/ipSignupGuard.js) -- blocks the signup itself
+    // rather than just withholding the bonus, so a farmer can't even get an
+    // unverified account sitting around waiting for an OTP. Existing
+    // accounts under the cap are completely unaffected.
+    if (await isSignupBlockedForIp(req.ip)) {
+      return res.status(403).json({ success: false, message: 'Too many accounts have already been registered from this network. Please contact support if you believe this is a mistake.' });
+    }
+
     // Every account gets its own shareable referral code, regardless of
     // whether they were referred by someone else.
     const ownReferralCode = await generateUniqueReferralCode();
@@ -154,7 +164,10 @@ router.post('/register', authLimiter, async (req, res) => {
       password, // hashed dynamically in User.js pre-save hook
       authProvider: 'email',
       isEmailVerified: false,
-      referralCode: ownReferralCode
+      referralCode: ownReferralCode,
+      signupIp: req.ip,
+      lastIp: req.ip,
+      lastSeenAt: new Date()
     });
 
     const otp = user.generateEmailOtp();
@@ -394,6 +407,10 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     const token = generateToken(user._id, user.tokenVersion);
 
+    user.lastIp = req.ip;
+    user.lastSeenAt = new Date();
+    await user.save();
+
     await AuditLog.create({
       actorId: user._id,
       actorEmail: user.email,
@@ -401,6 +418,7 @@ router.post('/login', loginLimiter, async (req, res) => {
       entityType: 'User',
       entityId: user._id,
       metadata: { provider: 'email' },
+      ipAddress: req.ip,
       status: 'success'
     });
 
