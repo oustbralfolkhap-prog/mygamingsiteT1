@@ -2,7 +2,7 @@
   <AppLayout>
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-md mb-xl">
       <div>
-        <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Email Templates</h1>
+        <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Email Marketing</h1>
         <p class="text-on-surface-variant text-base md:text-lg mt-1">Customize every email the platform sends, and send any of them to a chosen audience.</p>
       </div>
       <button @click="openCreateModal" type="button" class="btn-primary flex items-center justify-center gap-2 cursor-pointer flex-shrink-0">
