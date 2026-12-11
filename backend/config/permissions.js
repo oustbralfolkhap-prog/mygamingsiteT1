@@ -18,8 +18,7 @@ const PERMISSIONS = [
   { key: 'bonuses',         label: 'Bonuses',          description: 'Configure the deposit and referral bonus rules, and review referral activity.' },
   { key: 'spinWheel',       label: 'Spin Wheel',      description: 'View daily Spin Wheel stats -- total spins, total won, and the list of players and their prizes.' },
   { key: 'auditLogs',       label: 'Audit Logs',       description: 'View the full staff action audit trail.' },
-  { key: 'offers',          label: 'Offers',           description: 'View engagement segments (no deposit yet, inactive after playing) and send them marketing/reminder emails.' },
-  { key: 'emailTemplates',  label: 'Email Templates',  description: 'Customize the subject, body, and call-to-action for every automated email the platform sends (signup code, password reset, welcome, offers).' },
+  { key: 'emailTemplates',  label: 'Email Templates',  description: 'Customize every automated/custom email template and send them to a chosen player segment or a specific player.' },
   { key: 'staffManagement', label: 'Staff Management', description: 'Create/edit staff accounts and assign their permissions. Cannot grant this permission itself, promote to superadmin, or edit your own access -- only a superadmin can do those.' }
 ];
 

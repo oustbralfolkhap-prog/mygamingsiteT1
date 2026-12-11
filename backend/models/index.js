@@ -348,13 +348,19 @@ referralSchema.index({ referrerId: 1, createdAt: -1 });
 referralSchema.index({ status: 1, createdAt: -1 });
 
 // ─── Email Templates ───────────────────────────────────────────────────────
-// Admin-editable override for one of the emails backend/config/mail.js sends
-// (see config/emailTemplateDefs.js for the full key list and hardcoded
-// fallback content). One doc per key, created lazily on first save -- unlike
-// BonusSettings/CloverSettings above, this isn't a singleton since there are
-// several independent templates rather than one shared settings blob.
+// Either an admin-editable override of one of the fixed system emails
+// backend/config/mail.js sends (see config/emailTemplateDefs.js for that key
+// list and hardcoded fallback content), or a fully admin-authored broadcast
+// template (isCustom: true, named by the admin, no fixed def/trigger --
+// sent on demand to a chosen player segment via routes/emailTemplates.js's
+// POST /send). One doc per key, created lazily on first save for system
+// keys -- unlike BonusSettings/CloverSettings above, this isn't a singleton
+// since there are several independent templates rather than one shared
+// settings blob.
 const emailTemplateSchema = new mongoose.Schema({
   key: { type: String, required: true, unique: true },
+  name: { type: String, default: '' },
+  isCustom: { type: Boolean, default: false },
   subject: { type: String, required: true },
   bodyHtml: { type: String, required: true },
   ctaText: { type: String, default: '' },

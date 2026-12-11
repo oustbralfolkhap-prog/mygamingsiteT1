@@ -15,8 +15,7 @@ export const PERMISSIONS = [
   { key: 'bonuses',         label: 'Bonuses',          icon: 'redeem',         description: 'Configure the deposit and referral bonus rules, and review referral activity.' },
   { key: 'spinWheel',       label: 'Spin Wheel',      icon: 'casino',         description: 'View daily Spin Wheel stats -- total spins, total won, and the list of players and their prizes.' },
   { key: 'auditLogs',       label: 'Audit Logs',       icon: 'history',        description: 'View the full staff action audit trail.' },
-  { key: 'offers',          label: 'Offers',           icon: 'card_giftcard',  description: 'View engagement segments (no deposit yet, inactive after playing) and send them marketing/reminder emails.' },
-  { key: 'emailTemplates',  label: 'Email Templates',  icon: 'mail',           description: 'Customize the subject, body, and call-to-action for every automated email the platform sends (signup code, password reset, welcome, offers).' },
+  { key: 'emailTemplates',  label: 'Email Templates',  icon: 'mail',           description: 'Customize every automated/custom email template and send them to a chosen player segment or a specific player.' },
   { key: 'staffManagement', label: 'Staff Management', icon: 'admin_panel_settings', description: 'Create/edit staff accounts and assign their permissions. Cannot self-grant, promote to superadmin, or edit own access -- only a superadmin can.' }
 ]
 

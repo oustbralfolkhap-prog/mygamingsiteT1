@@ -155,6 +155,28 @@ async function resolveRenderedEmail(key, vars) {
   }, vars);
 }
 
+// Like resolveRenderedEmail, but for routes/emailTemplates.js's "send to a
+// segment/player" broadcast, which can target either a fixed system
+// template (otp/passwordReset excluded by the route before this is ever
+// called) or an admin-authored custom one -- custom templates have no
+// EMAIL_TEMPLATE_DEFS entry, so this looks the key up both ways. Returns
+// null if the key matches neither, letting the route 400 cleanly.
+async function resolveRenderedEmailForAnyTemplate(key, vars) {
+  if (EMAIL_TEMPLATE_DEFS[key]) return resolveRenderedEmail(key, vars);
+
+  const custom = await EmailTemplate.findOne({ key, isCustom: true }).lean();
+  if (!custom) return null;
+
+  return renderEmailFromFields({
+    subject: custom.subject,
+    bodyHtml: custom.bodyHtml,
+    ctaText: custom.ctaText,
+    ctaUrl: custom.ctaUrl,
+    footerText: custom.footerText,
+    variant: 'simple'
+  }, vars);
+}
+
 async function sendOtpEmail(email, otp) {
   // Log the OTP to the console for local development convenience only — never
   // in production, where anyone with log/console access could take over any
@@ -252,6 +274,7 @@ module.exports = {
   sendSignupBonusReminderEmail,
   sendReengagementEmail,
   resolveRenderedEmail,
+  resolveRenderedEmailForAnyTemplate,
   renderEmailFromFields,
   sendMailUsingHttpApi
 };

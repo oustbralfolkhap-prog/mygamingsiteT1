@@ -1,9 +1,99 @@
 <template>
   <AppLayout>
-    <div class="mb-xl">
-      <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Email Templates</h1>
-      <p class="text-on-surface-variant text-base md:text-lg mt-1">Customize the subject, body, and call-to-action for every automated email the platform sends.</p>
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-md mb-xl">
+      <div>
+        <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Email Templates</h1>
+        <p class="text-on-surface-variant text-base md:text-lg mt-1">Customize every email the platform sends, and send any of them to a chosen audience.</p>
+      </div>
+      <button @click="openCreateModal" type="button" class="btn-primary flex items-center justify-center gap-2 cursor-pointer flex-shrink-0">
+        <span class="material-symbols-outlined text-sm">add</span>
+        <span>NEW TEMPLATE</span>
+      </button>
     </div>
+
+    <!-- Send an Email -->
+    <section class="glass rounded-xl p-lg space-y-md mb-xl">
+      <div class="flex items-start gap-sm">
+        <span class="material-symbols-outlined text-primary text-2xl">send</span>
+        <div>
+          <h3 class="font-display font-semibold text-xl text-on-surface">Send an Email</h3>
+          <p class="text-xs text-on-surface-variant mt-0.5">Pick a template and an audience, then send it on demand.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-md">
+        <div class="space-y-xs">
+          <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Template</label>
+          <select v-model="sendForm.templateKey" class="input-field">
+            <option value="" disabled>Select a template...</option>
+            <option v-for="tpl in sendableTemplates" :key="tpl.key" :value="tpl.key">
+              {{ tpl.label }}{{ tpl.isCustom ? ' (Custom)' : '' }}
+            </option>
+          </select>
+        </div>
+
+        <div class="space-y-xs">
+          <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Audience</label>
+          <div class="flex gap-xs">
+            <button type="button" @click="audienceMode = 'segment'"
+              :class="['flex-1 py-sm rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors', audienceMode === 'segment' ? 'bg-primary text-on-primary' : 'bg-surface-container-highest text-on-surface-variant']">
+              Segment
+            </button>
+            <button type="button" @click="audienceMode = 'player'"
+              :class="['flex-1 py-sm rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors', audienceMode === 'player' ? 'bg-primary text-on-primary' : 'bg-surface-container-highest text-on-surface-variant']">
+              Specific Player
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Segment mode -->
+      <div v-if="audienceMode === 'segment'" class="grid grid-cols-1 md:grid-cols-2 gap-md">
+        <div class="space-y-xs">
+          <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Segment</label>
+          <select v-model="sendForm.segment" class="input-field">
+            <option value="" disabled>Select a segment...</option>
+            <option v-for="seg in segments" :key="seg.key" :value="seg.key">
+              {{ seg.label }} ({{ seg.count }})
+            </option>
+          </select>
+        </div>
+        <div v-if="sendForm.segment === 'inactive'" class="space-y-xs">
+          <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Inactive for at least</label>
+          <div class="flex items-center gap-sm">
+            <input v-model.number="sendForm.days" type="number" min="1" step="1" class="input-field w-20" @change="fetchSegments" />
+            <span class="text-sm text-on-surface-variant">days</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Specific player mode -->
+      <div v-else class="space-y-xs">
+        <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Player</label>
+        <div v-if="selectedPlayer" class="flex items-center justify-between p-sm rounded-xl border border-outline-variant/30">
+          <span class="text-sm text-on-surface">{{ selectedPlayer.name }} <span class="text-on-surface-variant">({{ selectedPlayer.email }})</span></span>
+          <button type="button" @click="selectedPlayer = null" class="text-on-surface-variant hover:text-error cursor-pointer">
+            <span class="material-symbols-outlined text-base">close</span>
+          </button>
+        </div>
+        <template v-else>
+          <input v-model="playerQuery" @input="debouncedPlayerSearch" class="input-field" placeholder="Search by name, username, or email..." />
+          <div v-if="playerResults.length" class="rounded-xl border border-outline-variant/30 divide-y divide-outline-variant/10 max-h-40 overflow-y-auto">
+            <button v-for="p in playerResults" :key="p._id" type="button" @click="selectPlayer(p)"
+              class="w-full text-left px-sm py-sm text-sm hover:bg-white/5 cursor-pointer flex justify-between">
+              <span class="text-on-surface">{{ p.name }}</span>
+              <span class="text-on-surface-variant">{{ p.email }}</span>
+            </button>
+          </div>
+        </template>
+      </div>
+
+      <button type="button" @click="openSendConfirm" :disabled="!canSend"
+        class="w-full btn-primary py-md rounded-xl font-display font-bold uppercase tracking-wider flex items-center justify-center gap-sm disabled:opacity-40">
+        <span class="material-symbols-outlined text-lg">send</span>
+        Send Email
+      </button>
+    </section>
 
     <div v-if="loading" class="flex justify-center py-xl">
       <LoadingSpinner class="w-8 h-8" />
@@ -21,7 +111,10 @@
               <p class="text-xs text-on-surface-variant mt-0.5">{{ tpl.description }}</p>
             </div>
           </div>
-          <span v-if="tpl.isCustomized" class="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-primary/15 text-primary flex-shrink-0">
+          <button v-if="tpl.isCustom" type="button" @click.stop="deleteTemplate(tpl)" class="text-on-surface-variant hover:text-error cursor-pointer flex-shrink-0">
+            <span class="material-symbols-outlined text-lg">delete</span>
+          </button>
+          <span v-else-if="tpl.isCustomized" class="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-primary/15 text-primary flex-shrink-0">
             Customized
           </span>
         </div>
@@ -30,6 +123,85 @@
         </p>
       </div>
     </div>
+
+    <!-- Create Template Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="creating" @click.self="creating = false"
+          class="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-md p-md">
+          <div class="glass w-full max-w-md rounded-2xl overflow-hidden">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-xl">New Template</h3>
+              <button @click="creating = false" type="button">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <div class="p-lg space-y-md">
+              <div class="space-y-xs">
+                <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Name</label>
+                <input v-model="createForm.name" class="input-field" placeholder="e.g. Black Friday Promo" />
+              </div>
+              <div class="space-y-xs">
+                <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Start with</label>
+                <div class="flex gap-xs">
+                  <button type="button" @click="createForm.mode = 'scratch'"
+                    :class="['flex-1 py-sm rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors', createForm.mode === 'scratch' ? 'bg-primary text-on-primary' : 'bg-surface-container-highest text-on-surface-variant']">
+                    Blank
+                  </button>
+                  <button type="button" @click="createForm.mode = 'copy'"
+                    :class="['flex-1 py-sm rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors', createForm.mode === 'copy' ? 'bg-primary text-on-primary' : 'bg-surface-container-highest text-on-surface-variant']">
+                    Copy Existing
+                  </button>
+                </div>
+              </div>
+              <div v-if="createForm.mode === 'copy'" class="space-y-xs">
+                <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Copy from</label>
+                <select v-model="createForm.copyFromKey" class="input-field">
+                  <option value="" disabled>Select a template...</option>
+                  <option v-for="tpl in templates" :key="tpl.key" :value="tpl.key">{{ tpl.label }}</option>
+                </select>
+              </div>
+              <button type="button" @click="createTemplate" :disabled="creatingLoading || !createForm.name.trim() || (createForm.mode === 'copy' && !createForm.copyFromKey)"
+                class="w-full btn-primary flex items-center justify-center gap-2 mt-md">
+                <LoadingSpinner v-if="creatingLoading" class="w-4 h-4" />
+                {{ creatingLoading ? 'Creating...' : 'Create & Edit' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- Send Confirmation Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="confirmingSend" @click.self="confirmingSend = false"
+          class="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 backdrop-blur-sm p-md">
+          <div class="glass-gold w-full max-w-md rounded-2xl overflow-hidden shadow-gold border border-primary/20 text-on-surface bg-[#1e192d] p-lg text-center space-y-lg">
+            <div class="w-14 h-14 mx-auto rounded-full bg-primary/10 flex items-center justify-center">
+              <span class="material-symbols-outlined text-primary text-3xl">mail</span>
+            </div>
+            <div class="space-y-xs">
+              <h3 class="font-display font-bold text-xl text-on-surface">Send this email now?</h3>
+              <p class="text-sm text-on-surface-variant">
+                This will immediately send <strong class="text-on-surface">{{ selectedTemplateLabel }}</strong> to
+                <strong class="text-on-surface">{{ sendTargetDescription }}</strong>. This can't be undone.
+              </p>
+            </div>
+            <div class="flex gap-sm">
+              <button @click="confirmingSend = false" :disabled="sending"
+                class="flex-1 border border-outline-variant/30 text-on-surface-variant hover:text-white hover:bg-white/5 font-bold py-sm rounded-xl uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer disabled:opacity-50">
+                Cancel
+              </button>
+              <button @click="confirmSend" :disabled="sending"
+                class="flex-1 btn-primary py-sm rounded-xl uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer disabled:opacity-50">
+                {{ sending ? 'Sending...' : 'Send Now' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
 
     <!-- Edit Modal -->
     <Teleport to="body">
@@ -88,7 +260,12 @@
             </div>
 
             <div class="px-lg py-md border-t border-outline-variant flex flex-wrap items-center justify-end gap-sm bg-surface-container">
-              <button v-if="editing.isCustomized" type="button" @click="resetTemplate" :disabled="actionLoading"
+              <button v-if="editing.isCustom" type="button" @click="deleteTemplate(editing)" :disabled="actionLoading"
+                class="text-xs font-bold uppercase tracking-wider px-sm py-sm rounded-xl text-error hover:bg-error/10 cursor-pointer transition-colors flex items-center gap-1">
+                <span class="material-symbols-outlined text-base">delete</span>
+                Delete Template
+              </button>
+              <button v-else-if="editing.isCustomized" type="button" @click="resetTemplate" :disabled="actionLoading"
                 class="text-xs font-bold uppercase tracking-wider px-sm py-sm rounded-xl text-error hover:bg-error/10 cursor-pointer transition-colors flex items-center gap-1">
                 <span class="material-symbols-outlined text-base">restart_alt</span>
                 Reset to Default
@@ -128,9 +305,133 @@ const previewHtml = ref('')
 const saving = ref(false)
 const testSending = ref(false)
 const resetting = ref(false)
-const actionLoading = computed(() => saving.value || testSending.value || resetting.value)
+const deleting = ref(false)
+const actionLoading = computed(() => saving.value || testSending.value || resetting.value || deleting.value)
 const requiredPlaceholdersText = computed(() => (editing.value?.requiredPlaceholders || []).map(t => `{{${t}}}`).join(', '))
 
+const sendableTemplates = computed(() => templates.value.filter(t => !t.requiredPlaceholders.includes('otp')))
+
+// ─── Send an Email ──────────────────────────────────────────────────────────
+const sendForm = reactive({ templateKey: '', segment: '', days: 2 })
+const audienceMode = ref('segment')
+const segments = ref([])
+const playerQuery = ref('')
+const playerResults = ref([])
+const selectedPlayer = ref(null)
+const confirmingSend = ref(false)
+const sending = ref(false)
+
+async function fetchSegments() {
+  try {
+    const { data } = await api.get('/admin/email-templates/segments', { params: { days: sendForm.days } })
+    segments.value = data.data.segments
+  } catch (e) {
+    ui.error('Failed to load audience segments')
+  }
+}
+
+let playerSearchTimer = null
+function debouncedPlayerSearch() {
+  clearTimeout(playerSearchTimer)
+  playerSearchTimer = setTimeout(async () => {
+    if (!playerQuery.value.trim()) { playerResults.value = []; return }
+    try {
+      const { data } = await api.get('/admin/email-templates/players/search', { params: { q: playerQuery.value } })
+      playerResults.value = data.data.players
+    } catch (e) {
+      // Search is a convenience -- stay silent on failure.
+    }
+  }, 400)
+}
+
+function selectPlayer(p) {
+  selectedPlayer.value = p
+  playerResults.value = []
+  playerQuery.value = ''
+}
+
+const canSend = computed(() => {
+  if (!sendForm.templateKey) return false
+  return audienceMode.value === 'segment' ? !!sendForm.segment : !!selectedPlayer.value
+})
+
+const selectedTemplateLabel = computed(() => templates.value.find(t => t.key === sendForm.templateKey)?.label || '')
+
+const sendTargetDescription = computed(() => {
+  if (audienceMode.value === 'player') {
+    return selectedPlayer.value ? `${selectedPlayer.value.name} (${selectedPlayer.value.email})` : ''
+  }
+  const seg = segments.value.find(s => s.key === sendForm.segment)
+  return seg ? `${seg.count} player${seg.count === 1 ? '' : 's'} in "${seg.label}"` : ''
+})
+
+function openSendConfirm() {
+  confirmingSend.value = true
+}
+
+async function confirmSend() {
+  sending.value = true
+  try {
+    const body = audienceMode.value === 'player'
+      ? { templateKey: sendForm.templateKey, userId: selectedPlayer.value._id }
+      : { templateKey: sendForm.templateKey, segment: sendForm.segment, days: sendForm.days }
+    const { data } = await api.post('/admin/email-templates/send', body)
+    ui.success(`Sent to ${data.data.sentCount} player${data.data.sentCount === 1 ? '' : 's'}${data.data.failedCount ? ` (${data.data.failedCount} failed)` : ''}.`)
+    confirmingSend.value = false
+    selectedPlayer.value = null
+    fetchSegments()
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to send email')
+  } finally {
+    sending.value = false
+  }
+}
+
+// ─── Create Template ────────────────────────────────────────────────────────
+const creating = ref(false)
+const creatingLoading = ref(false)
+const createForm = reactive({ name: '', mode: 'scratch', copyFromKey: '' })
+
+function openCreateModal() {
+  createForm.name = ''
+  createForm.mode = 'scratch'
+  createForm.copyFromKey = ''
+  creating.value = true
+}
+
+async function createTemplate() {
+  creatingLoading.value = true
+  try {
+    const { data } = await api.post('/admin/email-templates/custom', {
+      name: createForm.name.trim(),
+      copyFromKey: createForm.mode === 'copy' ? createForm.copyFromKey : undefined
+    })
+    templates.value.push(data.data.template)
+    creating.value = false
+    openEditor(data.data.template)
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to create template')
+  } finally {
+    creatingLoading.value = false
+  }
+}
+
+async function deleteTemplate(tpl) {
+  if (!confirm(`Delete "${tpl.label}"? This can't be undone.`)) return
+  deleting.value = true
+  try {
+    await api.delete(`/admin/email-templates/${tpl.key}`)
+    templates.value = templates.value.filter(t => t.key !== tpl.key)
+    if (editing.value?.key === tpl.key) closeEditor()
+    ui.success('Template deleted')
+  } catch (e) {
+    ui.error(e.response?.data?.message || 'Failed to delete template')
+  } finally {
+    deleting.value = false
+  }
+}
+
+// ─── Template list + editor ────────────────────────────────────────────────
 async function loadTemplates() {
   loading.value = true
   try {
@@ -234,7 +535,10 @@ async function resetTemplate() {
   }
 }
 
-onMounted(loadTemplates)
+onMounted(() => {
+  loadTemplates()
+  fetchSegments()
+})
 </script>
 
 <style scoped>
