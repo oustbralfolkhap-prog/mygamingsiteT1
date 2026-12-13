@@ -112,6 +112,39 @@
         </div>
       </div>
     </div>
+
+    <!-- Spin Result Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showResultModal" @click.self="showResultModal = false"
+          class="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-md p-md">
+          <div class="glass-gold w-full max-w-sm rounded-2xl overflow-hidden shadow-gold border border-primary/30 text-center p-xl space-y-lg animate-scale-in">
+            <div class="w-20 h-20 mx-auto rounded-full flex items-center justify-center"
+              :class="lastSpinResult?.value > 0 ? 'bg-primary/15' : 'bg-surface-container-highest'">
+              <span class="material-symbols-outlined text-5xl"
+                :class="lastSpinResult?.value > 0 ? 'text-primary' : 'text-on-surface-variant'"
+                style="font-variation-settings:'FILL' 1">
+                {{ lastSpinResult?.value > 0 ? 'celebration' : 'sentiment_dissatisfied' }}
+              </span>
+            </div>
+            <div class="space-y-xs">
+              <h3 class="font-display font-extrabold text-2xl text-on-surface">
+                {{ lastSpinResult?.value > 0 ? `You Won ${lastSpinResult.label}!` : 'Better Luck Next Time!' }}
+              </h3>
+              <p v-if="lastSpinResult?.value > 0" class="text-sm text-on-surface-variant">
+                ${{ lastSpinResult.value }} has been added to your Bonus Wallet.
+              </p>
+              <p v-else class="text-sm text-on-surface-variant">
+                No reward this spin -- come back for your next free spin!
+              </p>
+            </div>
+            <button @click="showResultModal = false" class="btn-primary w-full uppercase tracking-wider font-bold">
+              Awesome!
+            </button>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </AppLayout>
 </template>
 
@@ -130,6 +163,8 @@ const ui         = useUiStore()
 const rotation   = ref(0)
 const isSpinning = ref(false)
 const justWon    = ref(false)
+const showResultModal = ref(false)
+const lastSpinResult  = ref(null)
 
 // Hardcoded wheel catalog -- rendered instantly with no backend fetch (this
 // used to be an admin-editable DB collection, fetched on page load). The
@@ -231,7 +266,8 @@ async function spin() {
       // auth.fetchMe() call, which the top nav's balance reads reactively.
       justWon.value = true
       setTimeout(() => { justWon.value = false }, 1200)
-      ui.success(segment.value > 0 ? `You won ${segment.label}!` : 'Try again next time!')
+      lastSpinResult.value = segment
+      showResultModal.value = true
       loadEligibility()
     }, 4100)
   } catch (err) {
@@ -320,5 +356,12 @@ function getTextColor(idx, seg) {
 @keyframes win-pulse {
   0%, 100% { transform: scale(1); box-shadow: none; }
   50% { transform: scale(1.18); box-shadow: 0 0 24px 8px rgba(242, 202, 80, 0.7); }
+}
+.animate-scale-in {
+  animation: scaleIn 0.3s ease-out;
+}
+@keyframes scaleIn {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 </style>
