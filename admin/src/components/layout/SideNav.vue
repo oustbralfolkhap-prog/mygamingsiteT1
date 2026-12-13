@@ -32,7 +32,11 @@
         @click="ui.closeSidebar()"
         :class="isActive(item.to) ? 'sidebar-item-active' : 'sidebar-item'">
         <span class="material-symbols-outlined text-xl">{{ item.icon }}</span>
-        <span class="uppercase tracking-wider text-xs font-bold">{{ item.label }}</span>
+        <span class="uppercase tracking-wider text-xs font-bold flex-1">{{ item.label }}</span>
+        <span v-if="item.to === '/support' && needsReplyCount > 0"
+          class="bg-secondary text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 flex-shrink-0">
+          {{ needsReplyCount > 99 ? '99+' : needsReplyCount }}
+        </span>
       </router-link>
     </nav>
 
@@ -45,10 +49,12 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { io } from 'socket.io-client'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import api from '@/composables/useApi'
 
 defineProps({
   showSide: {
@@ -91,4 +97,46 @@ function isActive(path) {
   if (path === '/') return route.path === '/'
   return route.path === path
 }
+
+// ─── "Live Chat" nav badge -- how many tickets are awaiting a reply ─────────
+// Visible from anywhere in the admin panel, not just the chat page itself
+// (which opens in its own tab -- see the target="_blank" above).
+const needsReplyCount = ref(0)
+let chatBadgeSocket = null
+let chatBadgePolling = null
+
+async function fetchNeedsReplyCount() {
+  try {
+    const { data } = await api.get('/support/needs-reply-count')
+    needsReplyCount.value = data.data.count
+  } catch (e) {
+    // Non-critical -- badge just keeps its last known value.
+  }
+}
+
+function connectChatBadgeSocket() {
+  const token = localStorage.getItem('us_token')
+  if (!token) return
+  const socketUrl = import.meta.env.VITE_API_URL
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
+    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin)
+
+  chatBadgeSocket = io(socketUrl, { auth: { token } })
+  chatBadgeSocket.on('connect', () => chatBadgeSocket.emit('join_admin_lobby'))
+  // A new message or a reply anywhere changes the count -- cheap enough to
+  // just refetch rather than guess the delta client-side.
+  chatBadgeSocket.on('thread_activity', fetchNeedsReplyCount)
+}
+
+onMounted(() => {
+  if (!auth.hasPermission('chat')) return
+  fetchNeedsReplyCount()
+  connectChatBadgeSocket()
+  chatBadgePolling = setInterval(fetchNeedsReplyCount, 30000)
+})
+
+onUnmounted(() => {
+  if (chatBadgeSocket) chatBadgeSocket.disconnect()
+  if (chatBadgePolling) clearInterval(chatBadgePolling)
+})
 </script>

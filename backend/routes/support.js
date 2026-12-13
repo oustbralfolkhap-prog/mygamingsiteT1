@@ -133,6 +133,20 @@ router.get('/threads', protect, async (req, res) => {
   }
 });
 
+// ─── Needs-reply count (nav badge, visible from anywhere in the admin panel) ─
+router.get('/needs-reply-count', protect, requirePermission('chat'), async (req, res) => {
+  try {
+    const count = await ChatThread.countDocuments({
+      status: { $in: ['open', 'assigned'] },
+      lastMessageSenderRole: { $nin: ['staff', 'superadmin'] }
+    });
+    res.json({ success: true, data: { count } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
 // ─── Get or Create Active Thread ─────────────────────────────────────────────
 router.get('/active', protect, async (req, res) => {
   try {
