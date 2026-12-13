@@ -26,13 +26,13 @@
     </div>
 
     <!-- Nav Items -->
-    <nav class="flex-1 flex flex-col gap-1">
+    <nav class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 pr-1" style="scrollbar-width: thin;">
       <router-link v-for="item in visibleAdminItems" :key="item.to" :to="item.to"
         :target="item.to === '/support' ? '_blank' : undefined"
         @click="ui.closeSidebar()"
         :class="isActive(item.to) ? 'sidebar-item-active' : 'sidebar-item'">
-        <span class="material-symbols-outlined text-xl">{{ item.icon }}</span>
-        <span class="uppercase tracking-wider text-xs font-bold">{{ item.label }}</span>
+        <span class="material-symbols-outlined text-lg">{{ item.icon }}</span>
+        <span class="uppercase tracking-wider text-[10.5px] font-bold">{{ item.label }}</span>
       </router-link>
     </nav>
 

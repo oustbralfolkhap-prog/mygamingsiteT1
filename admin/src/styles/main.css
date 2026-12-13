@@ -72,11 +72,11 @@
            transition-all active:scale-95 hover:bg-surface-variant;
   }
   .sidebar-item {
-    @apply text-on-surface-variant p-2 flex items-center gap-3 hover:bg-surface-variant hover:text-primary
-           transition-all duration-200 rounded-lg cursor-pointer font-body text-sm;
+    @apply text-on-surface-variant py-1.5 px-2 flex items-center gap-2 hover:bg-surface-variant hover:text-primary
+           transition-all duration-200 rounded-lg cursor-pointer font-body text-sm shrink-0;
   }
   .sidebar-item-active {
-    @apply bg-secondary-container text-on-secondary-container rounded-lg p-2 flex items-center gap-3 cursor-pointer font-body text-sm;
+    @apply bg-secondary-container text-on-secondary-container rounded-lg py-1.5 px-2 flex items-center gap-2 cursor-pointer font-body text-sm shrink-0;
   }
   .input-field {
     @apply w-full bg-surface-container-low border border-outline-variant rounded-lg p-md
