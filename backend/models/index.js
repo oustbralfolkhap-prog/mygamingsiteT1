@@ -206,7 +206,8 @@ const notificationSchema = new mongoose.Schema({
       'vip_tier_upgraded', 'vip_tier_downgraded',
       'chat_reply', 'balance_credited',
       'kyc_approved', 'kyc_rejected',
-      'deposit_bonus', 'referral_bonus', 'free_spin_earned'
+      'deposit_bonus', 'referral_bonus', 'free_spin_earned',
+      'game_score_added', 'game_score_withdrawn'
     ],
     required: true
   },

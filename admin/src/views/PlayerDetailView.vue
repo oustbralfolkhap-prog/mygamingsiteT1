@@ -227,13 +227,24 @@
               </div>
 
               <!-- Card Actions -->
-              <div class="p-4 pt-0 border-t border-outline-variant/10 mt-3 flex gap-2">
-                <button @click="openEditGameAccount(acc)" class="flex-1 bg-surface-container border border-outline-variant hover:border-primary/40 hover:text-primary text-on-surface text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
-                  <span class="material-symbols-outlined text-sm">edit</span> EDIT
-                </button>
-                <button @click="deleteGameAccount(acc._id)" class="flex-1 bg-surface-container border border-outline-variant hover:border-error/40 hover:text-error text-on-surface-variant text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
-                  <span class="material-symbols-outlined text-sm">delete</span> DELETE
-                </button>
+              <div class="p-4 pt-0 border-t border-outline-variant/10 mt-3 flex flex-col gap-2">
+                <div class="flex gap-2">
+                  <button @click="openEditGameAccount(acc)" class="flex-1 bg-surface-container border border-outline-variant hover:border-primary/40 hover:text-primary text-on-surface text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
+                    <span class="material-symbols-outlined text-sm">edit</span> EDIT
+                  </button>
+                  <button @click="deleteGameAccount(acc._id)" class="flex-1 bg-surface-container border border-outline-variant hover:border-error/40 hover:text-error text-on-surface-variant text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
+                    <span class="material-symbols-outlined text-sm">delete</span> DELETE
+                  </button>
+                </div>
+                <div class="flex gap-2">
+                  <button @click="openAddGameScore(acc)" class="flex-1 bg-primary/10 border border-primary/30 hover:bg-primary/20 text-primary text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95">
+                    <span class="material-symbols-outlined text-sm">add_circle</span> ADD SCORE
+                  </button>
+                  <button @click="confirmWithdrawGameScore(acc)" :disabled="!acc.balance || acc.balance < 1"
+                    class="flex-1 bg-secondary/10 border border-secondary/30 hover:bg-secondary/20 text-secondary text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <span class="material-symbols-outlined text-sm">account_balance_wallet</span> WITHDRAW
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -656,6 +667,69 @@
       </Transition>
     </Teleport>
 
+    <!-- Add Game Score Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showAddGameScoreModal" @click.self="showAddGameScoreModal = false" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-md p-md">
+          <div class="bg-surface w-full max-w-sm rounded-2xl border border-outline-variant/30 overflow-hidden shadow-2xl">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-lg text-primary flex items-center gap-sm">
+                <span class="material-symbols-outlined">add_circle</span>
+                <span>Add Score to {{ addGameScoreForm.gameDisplayName }}</span>
+              </h3>
+              <button @click="showAddGameScoreModal = false" class="cursor-pointer">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <form @submit.prevent="submitAddGameScore" class="p-lg space-y-md">
+              <p class="text-xs text-on-surface-variant">
+                Deposit wallet: <span class="font-mono font-bold text-on-surface">${{ fmtMoney(dossier.player.depositBalance) }}</span>
+                &middot; Bonus wallet: <span class="font-mono font-bold text-on-surface">${{ fmtMoney(dossier.player.bonusBalance) }}</span>
+              </p>
+
+              <div class="flex gap-sm">
+                <button type="button" @click="addGameScoreForm.walletType = 'deposit'"
+                  :class="addGameScoreForm.walletType === 'deposit' ? 'bg-primary text-on-primary shadow-gold-sm' : 'bg-surface-container border border-outline-variant text-on-surface-variant'"
+                  class="flex-1 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
+                  Deposit Wallet
+                </button>
+                <button type="button" @click="addGameScoreForm.walletType = 'bonus'"
+                  :class="addGameScoreForm.walletType === 'bonus' ? 'bg-secondary text-on-secondary shadow-md' : 'bg-surface-container border border-outline-variant text-on-surface-variant'"
+                  class="flex-1 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
+                  Bonus Wallet
+                </button>
+              </div>
+
+              <div class="space-y-xs">
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Amount ($)</label>
+                <input v-model.number="addGameScoreForm.amount" type="number" step="1"
+                  :min="addGameScoreForm.walletType === 'deposit' ? 5 : 1" required
+                  class="input-field-dark font-mono font-bold" />
+                <p class="text-[10px] text-on-surface-variant">
+                  Minimum {{ addGameScoreForm.walletType === 'deposit' ? '$5 from Deposit wallet' : '$1 from Bonus wallet' }}.
+                </p>
+              </div>
+
+              <p class="text-[10px] text-on-surface-variant leading-relaxed">
+                This pulls real funds from the player's {{ addGameScoreForm.walletType === 'deposit' ? 'Deposit' : 'Bonus' }} wallet and loads them onto the live game account, exactly like the player adding score themselves. They'll get a notification confirming it.
+              </p>
+
+              <div class="flex gap-md pt-md">
+                <button type="button" @click="showAddGameScoreModal = false" class="flex-1 bg-surface-container border border-outline-variant text-on-surface font-bold py-2 rounded-xl transition-all cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" :disabled="savingAddGameScore || !addGameScoreForm.amount"
+                  class="flex-1 bg-primary text-on-primary shadow-gold-sm font-bold py-2 rounded-xl transition-all flex items-center justify-center gap-sm cursor-pointer disabled:opacity-50">
+                  <span v-if="savingAddGameScore" class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
+                  <span>Add Score</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
     <!-- Grant Free Spins Modal -->
     <Teleport to="body">
       <Transition name="fade">
@@ -741,7 +815,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
@@ -902,6 +976,75 @@ async function submitBalanceAdjustment() {
     ui.error(error.response?.data?.message || 'Failed to adjust balance.')
   } finally {
     savingBalanceAdjustment.value = false
+  }
+}
+
+// Add Game Score State -- lets an admin credit a game account with score
+// pulled from the player's own deposit/bonus wallet, mirroring the player's
+// own Add Score action, for when a player asks for this over chat support.
+const showAddGameScoreModal = ref(false)
+const savingAddGameScore = ref(false)
+const addGameScoreForm = ref({ accountId: '', gameDisplayName: '', walletType: 'deposit', amount: null })
+
+function openAddGameScore(acc) {
+  if (acc.balance >= 1) {
+    ui.error(`This account's score ($${fmtMoney(acc.balance)}) must be less than $1 before adding new score.`)
+    return
+  }
+  addGameScoreForm.value = {
+    accountId: acc._id,
+    gameDisplayName: acc.gameDisplayName,
+    walletType: dossier.value.player.depositBalance >= 5 ? 'deposit' : 'bonus',
+    amount: null
+  }
+  showAddGameScoreModal.value = true
+}
+
+async function submitAddGameScore() {
+  if (!addGameScoreForm.value.amount || addGameScoreForm.value.amount <= 0) return
+  savingAddGameScore.value = true
+  try {
+    const userId = dossier.value.player._id
+    const { data } = await api.post(
+      `/admin/players/${userId}/game-accounts/${addGameScoreForm.value.accountId}/add-score`,
+      { amount: addGameScoreForm.value.amount, walletType: addGameScoreForm.value.walletType }
+    )
+    const accIdx = dossier.value.gameAccounts.findIndex(a => a._id === addGameScoreForm.value.accountId)
+    if (accIdx !== -1) dossier.value.gameAccounts[accIdx] = { ...data.data.account, showPass: false, showBalance: true, syncingBalance: false }
+    dossier.value.player.depositBalance = data.data.userBalances.depositBalance
+    dossier.value.player.bonusBalance = data.data.userBalances.bonusBalance
+    showAddGameScoreModal.value = false
+    ui.success(`$${addGameScoreForm.value.amount} added to ${addGameScoreForm.value.gameDisplayName}.`)
+  } catch (error) {
+    ui.error(error.response?.data?.message || 'Failed to add score.')
+  } finally {
+    savingAddGameScore.value = false
+  }
+}
+
+function confirmWithdrawGameScore(acc) {
+  triggerConfirm({
+    title: 'Redeem Game Score',
+    message: `Redeem the full current score from ${acc.gameDisplayName} back to this player's Deposit wallet? The real-time game balance will be synced and any tier caps/fees applied automatically, same as if the player redeemed it themselves.`,
+    type: 'warning',
+    onConfirm: () => withdrawGameScore(acc)
+  })
+}
+
+async function withdrawGameScore(acc) {
+  try {
+    const userId = dossier.value.player._id
+    const { data } = await api.post(
+      `/admin/players/${userId}/game-accounts/${acc._id}/withdraw-score`,
+      { amount: acc.balance }
+    )
+    const accIdx = dossier.value.gameAccounts.findIndex(a => a._id === acc._id)
+    if (accIdx !== -1) dossier.value.gameAccounts[accIdx] = { ...data.data.account, showPass: false, showBalance: true, syncingBalance: false }
+    dossier.value.player.depositBalance = data.data.userBalances.depositBalance
+    dossier.value.player.bonusBalance = data.data.userBalances.bonusBalance
+    ui.success(`Redeemed $${data.data.creditAmount} to the player's Deposit wallet.`)
+  } catch (error) {
+    ui.error(error.response?.data?.message || 'Failed to withdraw score.')
   }
 }
 
@@ -1066,7 +1209,51 @@ async function fetchPlayerDossier() {
 
 onMounted(() => {
   fetchPlayerDossier()
+  startBalancePolling()
+  document.addEventListener('visibilitychange', handleBalanceVisibility)
 })
+
+onUnmounted(() => {
+  stopBalancePolling()
+  document.removeEventListener('visibilitychange', handleBalanceVisibility)
+})
+
+// Cash/bonus balance and free spins can change from elsewhere (the player
+// depositing, redeeming in-game, a spin reward, another admin's action)
+// while this dossier is sitting open -- poll the three headline numbers
+// lightly instead of making the admin refresh the page to see them update.
+const balancePollInterval = ref(null)
+let isBalancePolling = false
+
+function startBalancePolling() {
+  stopBalancePolling()
+  balancePollInterval.value = setInterval(async () => {
+    if (isBalancePolling || document.hidden || !dossier.value.player) return
+    isBalancePolling = true
+    try {
+      const { data } = await api.get(`/admin/players/${dossier.value.player._id}/live-balances`)
+      dossier.value.player.depositBalance = data.data.depositBalance
+      dossier.value.player.bonusBalance = data.data.bonusBalance
+      dossier.value.player.spinsAvailable = data.data.spinsAvailable
+    } catch {
+      // Silent -- this is a background refresh, not a user-initiated action.
+    } finally {
+      isBalancePolling = false
+    }
+  }, 10000)
+}
+
+function stopBalancePolling() {
+  if (balancePollInterval.value) {
+    clearInterval(balancePollInterval.value)
+    balancePollInterval.value = null
+  }
+}
+
+function handleBalanceVisibility() {
+  if (document.hidden) stopBalancePolling()
+  else startBalancePolling()
+}
 
 // Update profile details
 async function updatePlayerProfile() {

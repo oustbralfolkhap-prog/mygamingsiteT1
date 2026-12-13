@@ -9,7 +9,10 @@ const { uploadImage } = require('../config/cloudinary');
 const { decrypt } = require('../config/encryption');
 const { notifyUser, pushBalanceUpdate } = require('../config/notifications');
 const { processTierDepositBonus } = require('../config/depositBonus');
-const { TIER_ORDER } = require('../config/tiers');
+const { TIER_ORDER, getTierConfig, getTierForTotal } = require('../config/tiers');
+const { BONUS_MIN_REDEEM_MULTIPLIER } = require('../config/bonusWallet');
+const GameOrchestrator = require('../config/gameOrchestrator');
+const RECHARGEABLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'];
 const { validatePassword } = require('../config/passwordPolicy');
 const { invalidate } = require('../config/simpleCache');
 const router = express.Router();
@@ -1609,8 +1612,7 @@ router.get('/players/:id/game-accounts/:accountId/sync', requirePermission('play
     const account = await GameAccount.findOne({ _id: req.params.accountId, userId: req.params.id });
     if (!account) return res.status(404).json({ success: false, message: 'Game account not found.' });
 
-    if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'].includes(account.gameName)) {
-      const GameOrchestrator = require('../config/gameOrchestrator');
+    if (RECHARGEABLE_GAMES.includes(account.gameName)) {
       try {
         const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
         account.externalId = liveDetails.user_id;
@@ -1624,6 +1626,341 @@ router.get('/players/:id/game-accounts/:accountId/sync', requirePermission('play
     res.json({ success: true, data: { ...account.toObject(), password: decrypt(account.password) } });
   } catch (error) {
     console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// 4c. Lightweight read used to auto-refresh the headline wallet/spin numbers
+// on a player's dossier while an admin has it open, without re-fetching the
+// whole dossier (game accounts, 300 transactions/deposits/withdrawals) just
+// to pick up a balance another part of the app changed in the meantime.
+router.get('/players/:id/live-balances', requirePermission('players'), async (req, res) => {
+  try {
+    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } })
+      .select('depositBalance bonusBalance spinsAvailable')
+      .lean();
+    if (!player) return res.status(404).json({ success: false, message: 'Player not found.' });
+    res.json({ success: true, data: player });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// 4d. Admin-assisted "Add Score": credit a player's game account with score
+// pulled from their own deposit or bonus wallet -- the same flow a player
+// triggers themselves (routes/games.js POST /accounts/:id/add-score), but
+// available to support staff for when a player asks for this over chat
+// instead of doing it themselves in-app.
+router.post('/players/:id/game-accounts/:accountId/add-score', requirePermission('players'), async (req, res) => {
+  try {
+    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } });
+    if (!player) return res.status(404).json({ success: false, message: 'Player not found.' });
+    if (!player.isEmailVerified) {
+      return res.status(403).json({ success: false, message: 'This player has not verified their email yet.' });
+    }
+
+    let { amount, walletType } = req.body;
+    amount = Number(amount);
+
+    if (!walletType || !['deposit', 'freeplay', 'bonus'].includes(walletType)) {
+      return res.status(400).json({ success: false, message: 'Please select a valid wallet type (deposit or bonus).' });
+    }
+    if (walletType === 'freeplay') walletType = 'bonus';
+
+    if (walletType === 'deposit') {
+      if (isNaN(amount) || amount < 5) {
+        return res.status(400).json({ success: false, message: 'Minimum deposit transfer amount is $5.' });
+      }
+    } else if (isNaN(amount) || amount < 1) {
+      return res.status(400).json({ success: false, message: 'Minimum bonus transfer amount is $1.' });
+    }
+
+    const account = await GameAccount.findOne({ _id: req.params.accountId, userId: player._id });
+    if (!account) return res.status(404).json({ success: false, message: 'Game account not found.' });
+
+    const game = await GameCredential.findOne({ gameName: account.gameName }).select('gameDisplayName isUnderUpdate').lean();
+    if (game?.isUnderUpdate) {
+      return res.status(400).json({ success: false, message: `${game.gameDisplayName} is currently under update. Please try another game.` });
+    }
+
+    if (RECHARGEABLE_GAMES.includes(account.gameName)) {
+      try {
+        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
+        account.externalId = liveDetails.user_id;
+        account.balance = liveDetails.balance;
+        await account.save();
+      } catch (e) {
+        return res.status(400).json({ success: false, message: `Failed to synchronize game balance before adding score: ${e.message || e}` });
+      }
+    }
+
+    if (account.balance >= 1) {
+      return res.status(400).json({ success: false, message: `This player's game account score must be less than $1 before adding new score. Current balance: $${account.balance.toFixed(2)}.` });
+    }
+    if (player.depositBalance < 5 && player.bonusBalance < 1) {
+      return res.status(400).json({ success: false, message: 'This player must have at least $5 in Deposit or $1 in Bonus wallet to add score.' });
+    }
+
+    const balanceField = walletType === 'deposit' ? 'depositBalance' : 'bonusBalance';
+
+    let updatedPlayer = await User.findOneAndUpdate(
+      { _id: player._id, [balanceField]: { $gte: amount } },
+      { $inc: { [balanceField]: -amount } },
+      { new: true }
+    );
+    if (!updatedPlayer) {
+      return res.status(400).json({ success: false, message: `Insufficient ${walletType === 'deposit' ? 'Deposit' : 'Bonus'} wallet balance.` });
+    }
+
+    try {
+      if (RECHARGEABLE_GAMES.includes(account.gameName)) {
+        if (!account.externalId) {
+          const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
+          account.externalId = liveDetails.user_id;
+        }
+        const success = await GameOrchestrator.rechargeExternalScore(account.gameName, account.externalId, account.username, account.balance, amount);
+        if (!success) throw new Error(`${account.gameDisplayName} server recharge transaction failed.`);
+      }
+    } catch (rechargeError) {
+      updatedPlayer = await User.findByIdAndUpdate(player._id, { $inc: { [balanceField]: amount } }, { new: true });
+      return res.status(500).json({ success: false, message: rechargeError.message });
+    }
+
+    account.balance += amount;
+    account.activeWalletSource = walletType;
+    account.lastChargedAmount = amount;
+    await account.save();
+
+    const transaction = await ScoreTransaction.create({
+      userId: player._id,
+      gameAccountId: account._id,
+      gameName: account.gameName,
+      amount,
+      type: 'deposit',
+      walletSource: walletType,
+      notes: `Admin credited $${amount} from ${walletType} wallet to ${account.gameDisplayName}`,
+      processedBy: req.user._id,
+      status: 'completed'
+    });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'ADMIN_ADD_GAME_SCORE',
+      entityType: 'GameAccount',
+      entityId: account._id,
+      metadata: { gameName: account.gameName, amount, walletType },
+      status: 'success'
+    });
+
+    await notifyUser(player._id, {
+      type: 'game_score_added',
+      tone: 'success',
+      title: 'Score Added',
+      message: `$${amount} was added to your ${account.gameDisplayName} account from your ${walletType === 'deposit' ? 'Deposit' : 'Bonus'} wallet.`
+    });
+
+    res.json({
+      success: true,
+      data: {
+        account: { ...account.toObject(), password: decrypt(account.password) },
+        transaction,
+        userBalances: { depositBalance: updatedPlayer.depositBalance, bonusBalance: updatedPlayer.bonusBalance }
+      }
+    });
+  } catch (error) {
+    console.error('[Admin] Add game score failed:', error.message);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// 4e. Admin-assisted "Withdraw Score": redeem a player's game account score
+// back to their platform wallet, mirroring routes/games.js POST
+// /accounts/:id/withdraw (same tier caps, fees, and 24h capped-redeem lock)
+// so admin-triggered redeems stay subject to the same real accounting rules
+// as a player redeeming it themselves.
+router.post('/players/:id/game-accounts/:accountId/withdraw-score', requirePermission('players'), async (req, res) => {
+  try {
+    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } });
+    if (!player) return res.status(404).json({ success: false, message: 'Player not found.' });
+
+    let { amount } = req.body;
+    amount = Number(amount);
+
+    const account = await GameAccount.findOne({ _id: req.params.accountId, userId: player._id });
+    if (!account) return res.status(404).json({ success: false, message: 'Game account not found.' });
+
+    if (player.lastCappedWithdrawalAt) {
+      const unlocksAt = new Date(player.lastCappedWithdrawalAt).getTime() + 24 * 60 * 60 * 1000;
+      const msRemaining = unlocksAt - Date.now();
+      if (msRemaining > 0) {
+        const hoursRemaining = Math.ceil(msRemaining / (60 * 60 * 1000));
+        return res.status(400).json({
+          success: false,
+          message: `This player's last redemption hit the tier limit, so their withdrawals are locked for 24 hours. Please try again in about ${hoursRemaining} hour${hoursRemaining === 1 ? '' : 's'}.`
+        });
+      }
+    }
+
+    if (RECHARGEABLE_GAMES.includes(account.gameName)) {
+      try {
+        const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
+        account.externalId = liveDetails.user_id;
+        account.balance = liveDetails.balance;
+        await account.save();
+      } catch (e) {
+        return res.status(400).json({ success: false, message: `Failed to synchronize game balance before withdrawal: ${e.message || e}` });
+      }
+    }
+
+    const tierConfig = getTierConfig(player.vipTier);
+    const walletSource = account.activeWalletSource;
+    const isBonusSourced = walletSource === 'bonus' || walletSource === 'freeplay';
+
+    if (walletSource === 'deposit') {
+      amount = account.balance;
+    }
+
+    amount = Math.floor(amount);
+    if (isNaN(amount) || amount <= 0) {
+      return res.status(400).json({ success: false, message: 'Game score must be at least $1 to redeem.' });
+    }
+    if (account.balance < amount) {
+      return res.status(400).json({ success: false, message: `Insufficient game balance. Current score is $${account.balance.toFixed(2)}.` });
+    }
+
+    let minRequired = 0;
+    if (walletSource === 'deposit') {
+      minRequired = tierConfig.minRedeemMultiplier * account.lastChargedAmount;
+      if (account.balance < minRequired) {
+        return res.status(400).json({
+          success: false,
+          message: `Withdrawal locked. For deposits, the game score must be at least ${tierConfig.minRedeemMultiplier}x the charged amount ($${minRequired.toFixed(2)}) at the player's ${tierConfig.label} tier. Current score is $${account.balance.toFixed(2)}.`
+        });
+      }
+    } else if (isBonusSourced) {
+      minRequired = BONUS_MIN_REDEEM_MULTIPLIER * account.lastChargedAmount;
+      if (account.balance < minRequired) {
+        return res.status(400).json({
+          success: false,
+          message: `Withdrawal locked. For bonus-sourced accounts, the game score must be at least ${BONUS_MIN_REDEEM_MULTIPLIER}x the charged amount ($${minRequired.toFixed(2)}). Current score is $${account.balance.toFixed(2)}.`
+        });
+      }
+    }
+
+    let cappedAmount = amount;
+    let voidedAmount = 0;
+    if (walletSource === 'deposit') {
+      const effectiveCap = Math.max(minRequired, tierConfig.withdrawLimit);
+      cappedAmount = Math.min(amount, effectiveCap);
+      voidedAmount = Number((amount - cappedAmount).toFixed(2));
+    }
+
+    const preWithdrawBalance = account.balance;
+
+    const lockedAccount = await GameAccount.findOneAndUpdate(
+      { _id: account._id, balance: { $gte: amount } },
+      { $inc: { balance: -amount } },
+      { new: true }
+    );
+    if (!lockedAccount) {
+      return res.status(400).json({ success: false, message: `Insufficient game balance. Current score is $${account.balance.toFixed(2)}.` });
+    }
+    account.balance = lockedAccount.balance;
+
+    let feeAmount = 0;
+    let creditAmount = cappedAmount;
+    if (isBonusSourced) {
+      creditAmount = Math.min(cappedAmount, tierConfig.maxRedeemCap);
+      voidedAmount = Number((cappedAmount - creditAmount).toFixed(2));
+    } else if (walletSource === 'deposit') {
+      feeAmount = Number((cappedAmount * tierConfig.withdrawalFeePercent / 100).toFixed(2));
+      creditAmount = Number((cappedAmount - feeAmount).toFixed(2));
+    }
+
+    try {
+      if (RECHARGEABLE_GAMES.includes(account.gameName)) {
+        if (!account.externalId) {
+          const liveDetails = await GameOrchestrator.fetchExternalUserDetails(account.gameName, account.username, account);
+          account.externalId = liveDetails.user_id;
+        }
+        const success = await GameOrchestrator.redeemExternalScore(account.gameName, account.externalId, account.username, preWithdrawBalance, amount);
+        if (!success) throw new Error(`${account.gameDisplayName} server redeem transaction failed.`);
+      }
+    } catch (redeemError) {
+      await GameAccount.findByIdAndUpdate(account._id, { $inc: { balance: amount } });
+      return res.status(500).json({ success: false, message: redeemError.message });
+    }
+
+    account.activeWalletSource = null;
+    account.lastChargedAmount = 0;
+    await account.save();
+
+    const userUpdate = { $inc: { depositBalance: creditAmount } };
+    if (voidedAmount > 0) {
+      userUpdate.$inc.lifetimeXP = voidedAmount;
+      userUpdate.$set = { lastCappedWithdrawalAt: new Date() };
+    }
+    const updatedPlayer = await User.findByIdAndUpdate(player._id, userUpdate, { new: true });
+
+    if (voidedAmount > 0) {
+      const newTier = getTierForTotal(updatedPlayer.lifetimeXP);
+      if (newTier.key !== player.vipTier) {
+        await User.findByIdAndUpdate(player._id, { vipTier: newTier.key });
+        await notifyUser(player._id, {
+          type: 'vip_tier_upgraded',
+          tone: 'success',
+          title: 'Tier Upgraded!',
+          message: `Congratulations! Your tier XP has unlocked ${newTier.label} tier.`
+        });
+      }
+    }
+
+    const transaction = await ScoreTransaction.create({
+      userId: player._id,
+      gameAccountId: account._id,
+      gameName: account.gameName,
+      amount,
+      type: 'withdrawal',
+      walletSource: isBonusSourced ? 'bonus' : 'deposit',
+      notes: voidedAmount > 0
+        ? `Admin redeemed $${amount} from ${account.gameDisplayName}. Tier-capped at $${cappedAmount}, fee $${feeAmount}, received $${creditAmount} cash. $${voidedAmount} of score converted to ${voidedAmount} tier XP.`
+        : `Admin redeemed $${amount} from ${account.gameDisplayName} to platform wallet${feeAmount > 0 ? ` (fee $${feeAmount})` : ''} (received $${creditAmount} cash).`,
+      processedBy: req.user._id,
+      status: 'completed'
+    });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'ADMIN_WITHDRAW_GAME_SCORE',
+      entityType: 'GameAccount',
+      entityId: account._id,
+      metadata: { gameName: account.gameName, amount, creditAmount, feeAmount, voidedAmount },
+      status: 'success'
+    });
+
+    await notifyUser(player._id, {
+      type: 'game_score_withdrawn',
+      tone: 'success',
+      title: 'Score Redeemed',
+      message: `$${amount} was redeemed from your ${account.gameDisplayName} account. $${creditAmount} was credited to your Deposit wallet.`
+    });
+
+    res.json({
+      success: true,
+      data: {
+        account: { ...account.toObject(), password: decrypt(account.password) },
+        transaction,
+        userBalances: { depositBalance: updatedPlayer.depositBalance, bonusBalance: updatedPlayer.bonusBalance },
+        creditAmount,
+        feeAmount,
+        voidedAmount
+      }
+    });
+  } catch (error) {
+    console.error('[Admin] Withdraw game score failed:', error.message);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
