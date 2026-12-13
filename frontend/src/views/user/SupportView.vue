@@ -313,13 +313,20 @@ function openLightbox(img) {
   lightboxImage.value = img
 }
 
+// Relative time only for the first 6 hours -- anything older switches to an
+// absolute date+time instead, so a message from yesterday (or last week)
+// never gets misread as being from earlier today.
 function formatTime(date) {
   if (!date) return 'Just now'
   const d = new Date(date)
-  const diff = Math.round((Date.now() - d.getTime()) / 60000)
-  if (diff < 1) return 'Just now'
-  if (diff < 60) return `${diff} min${diff > 1 ? 's' : ''} ago`
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })
+  const diffMin = Math.round((Date.now() - d.getTime()) / 60000)
+  if (diffMin < 1) return 'Just now'
+  if (diffMin < 60) return `${diffMin} min${diffMin > 1 ? 's' : ''} ago`
+  if (diffMin < 360) {
+    const diffHr = Math.floor(diffMin / 60)
+    return `${diffHr} hour${diffHr > 1 ? 's' : ''} ago`
+  }
+  return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
 }
 </script>
 

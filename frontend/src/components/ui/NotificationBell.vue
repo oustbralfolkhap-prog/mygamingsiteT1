@@ -94,15 +94,18 @@ function toneIcon(tone) {
   return 'info'
 }
 
+// Relative time only for the first 6 hours -- anything older switches to an
+// absolute date+time instead, so an old notification never gets misread as
+// being from earlier today.
 function formatTime(date) {
   if (!date) return ''
   const d = new Date(date)
   const diffMin = Math.round((Date.now() - d.getTime()) / 60000)
   if (diffMin < 1) return 'Just now'
   if (diffMin < 60) return `${diffMin}m ago`
-  const diffHr = Math.round(diffMin / 60)
-  if (diffHr < 24) return `${diffHr}h ago`
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const diffHr = Math.floor(diffMin / 60)
+  if (diffHr < 6) return `${diffHr}h ago`
+  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
 }
 </script>
 
