@@ -511,6 +511,7 @@ router.post('/accounts/:id/add-score', protect, financialLimiter, async (req, re
       gameName: account.gameName,
       amount: amount,
       type: 'deposit',
+      walletSource: walletType,
       notes: notes || `Loaded $${amount} from ${walletType} wallet to ${account.gameDisplayName}`,
       status: 'completed'
     });
@@ -754,6 +755,7 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
       gameName: account.gameName,
       amount: amount,
       type: 'withdrawal',
+      walletSource: isBonusSourced ? 'bonus' : 'deposit',
       notes: notes || (
         voidedAmount > 0
           ? `Redeemed $${amount} from ${account.gameDisplayName}. Tier-capped at $${cappedAmount}, fee $${feeAmount}, received $${creditAmount} cash. $${voidedAmount} of score converted to ${voidedAmount} tier XP.`

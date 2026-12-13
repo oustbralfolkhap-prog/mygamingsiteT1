@@ -17,6 +17,7 @@ const scoreTransactionSchema = new mongoose.Schema({
   gameName: { type: String },
   amount: { type: Number, required: true },
   type: { type: String, enum: ['deposit', 'withdrawal', 'win', 'loss', 'bonus', 'spin_reward', 'admin_credit', 'admin_debit', 'deposit_bonus', 'referral_bonus'], required: true },
+  walletSource: { type: String, enum: ['deposit', 'bonus'] },
   reference: { type: String },
   status: { type: String, enum: ['pending', 'completed', 'failed', 'reversed'], default: 'completed' },
   notes: { type: String },

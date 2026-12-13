@@ -304,7 +304,7 @@
                         {{ tx.type === 'deposit' ? '+' : '-' }}${{ tx.amount?.toFixed(2) }}
                       </span>
                     </div>
-                    <p class="text-[11px] text-on-surface-variant mt-xs line-clamp-2" :title="tx.notes">{{ tx.notes }}</p>
+                    <p class="text-[11px] text-on-surface-variant mt-xs">{{ txSummary(tx) }}</p>
                     <div class="flex items-center justify-between mt-xs">
                       <span class="text-[10px] text-on-surface-variant">
                         {{ new Date(tx.createdAt).toLocaleDateString() }}
@@ -999,6 +999,16 @@ function copyToClipboard(text) {
   if (!text) return
   navigator.clipboard.writeText(text)
   ui.success('Copied to clipboard!')
+}
+
+function txSummary(tx) {
+  const walletLabel = tx.walletSource === 'bonus' ? 'Bonus Wallet' : 'Deposit Wallet'
+  const amount = tx.amount?.toFixed(2)
+  const gameLabel = game.value?.displayName || myAccount.value?.gameDisplayName || ''
+  if (tx.type === 'deposit') {
+    return `$${amount} credited from ${walletLabel} in ${gameLabel}`
+  }
+  return `$${amount} withdrawn from ${gameLabel} in ${walletLabel}`
 }
 
 async function syncLiveBalance(isManual = false) {
