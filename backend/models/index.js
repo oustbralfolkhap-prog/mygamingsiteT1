@@ -71,6 +71,12 @@ const chatThreadSchema = new mongoose.Schema({
   priority: { type: String, enum: ['low', 'standard', 'high', 'urgent'], default: 'standard' },
   caseNumber: { type: String, unique: true },
   lastMessageAt: { type: Date, default: Date.now },
+  // Denormalized preview of the thread's most recent message -- lets the
+  // admin inbox list show real content without a join/lookup per row.
+  // senderRole mirrors ChatMessage.senderRole so the inbox can label it
+  // "You: ..." when staff sent it, same as every real chat app's thread list.
+  lastMessage: { type: String, default: '' },
+  lastMessageSenderRole: { type: String, enum: ['user', 'staff', 'superadmin', 'system'] },
   unreadCount: { type: Number, default: 0 },
   userHasMessaged: { type: Boolean, default: false }
 }, { timestamps: true });

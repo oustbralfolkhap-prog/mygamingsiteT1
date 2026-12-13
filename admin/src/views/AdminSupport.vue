@@ -36,10 +36,9 @@
                   <div class="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center">
                     <span class="material-symbols-outlined text-sm text-primary">person</span>
                   </div>
-                  <span v-if="thread.unreadCount > 0"
-                    class="absolute -top-1 -right-1 w-4 h-4 bg-secondary rounded-full flex items-center justify-center text-white text-[10px] font-bold">
-                    {{ thread.unreadCount }}
-                  </span>
+                  <span v-if="needsReply(thread)"
+                    class="absolute -top-0.5 -right-0.5 w-3 h-3 bg-secondary rounded-full border-2 border-surface-container"
+                    title="Awaiting your reply"></span>
                 </div>
                 <div>
                   <p class="font-bold text-sm text-on-surface">{{ thread.userId?.name || 'Guest User' }}</p>
@@ -55,7 +54,9 @@
                   }">{{ thread.priority }}</span>
               </div>
             </div>
-            <p class="text-xs text-on-surface-variant truncate pl-10">{{ thread.lastMessage || 'Awaiting agent support...' }}</p>
+            <p class="text-xs truncate pl-10" :class="needsReply(thread) ? 'text-on-surface font-semibold' : 'text-on-surface-variant'">
+              {{ lastMessagePreview(thread) }}
+            </p>
           </div>
         </div>
       </div>
@@ -369,7 +370,8 @@ const connectSocket = () => {
     
     if (tIdx !== -1) {
       const thread = threads.value[tIdx];
-      thread.lastMessage = activity.message.message;
+      thread.lastMessage = activity.lastMessage;
+      thread.lastMessageSenderRole = activity.lastMessageSenderRole;
       thread.lastMessageAt = activity.lastMessageAt;
       thread.status = activity.status;
       
@@ -671,6 +673,19 @@ async function deleteSavedReply(reply) {
 
 function isStaffSender(msg) {
   return ['staff', 'superadmin'].includes(msg.senderRole || msg.senderId?.role)
+}
+
+// A ticket "needs a reply" iff it's still active and the most recent message
+// came from the customer (or the automated welcome message) -- flips off the
+// moment any staff member sends something, not just when someone views it.
+function needsReply(thread) {
+  if (thread.status !== 'open' && thread.status !== 'assigned') return false
+  return !['staff', 'superadmin'].includes(thread.lastMessageSenderRole)
+}
+
+function lastMessagePreview(thread) {
+  const prefix = ['staff', 'superadmin'].includes(thread.lastMessageSenderRole) ? 'You: ' : ''
+  return prefix + (thread.lastMessage || 'New conversation')
 }
 
 function openLightbox(img) {

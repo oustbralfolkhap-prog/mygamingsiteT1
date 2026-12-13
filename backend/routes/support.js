@@ -10,6 +10,16 @@ const router = express.Router();
 
 const WELCOME_MESSAGE = "👋 Welcome to Fortune Palace! Our support team is online and available right now — ask us anything, we're happy to help.";
 
+// Short preview text for the admin inbox's thread list -- mirrors
+// AdminSupport.vue's own toast-preview fallback for an attachment-only
+// message, kept in sync so both read the same way.
+function previewFor(message, attachments) {
+  const text = (message || '').trim();
+  if (text) return text;
+  if (attachments && attachments.length) return '📷 Photo';
+  return '';
+}
+
 const CASE_NUMBER_COUNTER_ID = 'chatThreadCaseNumber';
 
 // These routes are shared between customers (viewing/sending in their own
@@ -84,7 +94,9 @@ router.post('/threads', protect, async (req, res) => {
       userId: req.user._id,
       subject: subject || 'Support Request',
       priority: priority || 'standard',
-      caseNumber: await generateCaseNumber()
+      caseNumber: await generateCaseNumber(),
+      lastMessage: WELCOME_MESSAGE,
+      lastMessageSenderRole: 'system'
     });
 
     await ChatMessage.create({
@@ -140,7 +152,9 @@ router.get('/active', protect, async (req, res) => {
         userId: req.user._id,
         subject: 'Support Chat',
         priority: 'standard',
-        caseNumber: await generateCaseNumber()
+        caseNumber: await generateCaseNumber(),
+        lastMessage: WELCOME_MESSAGE,
+        lastMessageSenderRole: 'system'
       });
 
       await ChatMessage.create({
@@ -243,6 +257,8 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
       }
       thread.unreadCount = (thread.unreadCount || 0) + 1;
     }
+    thread.lastMessage = previewFor(message, uploadedAttachments);
+    thread.lastMessageSenderRole = msg.senderRole;
     thread.lastMessageAt = new Date();
     await thread.save();
 
@@ -257,6 +273,8 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
         message: populated,
         unreadCount: thread.unreadCount,
         status: thread.status,
+        lastMessage: thread.lastMessage,
+        lastMessageSenderRole: thread.lastMessageSenderRole,
         lastMessageAt: thread.lastMessageAt
       });
     } catch (socketErr) {
