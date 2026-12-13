@@ -117,7 +117,7 @@
     <Teleport to="body">
       <Transition name="fade">
         <div v-if="showResultModal" @click.self="showResultModal = false"
-          class="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm p-md">
+          class="fixed inset-0 z-[200] flex items-center justify-center bg-black/35 p-md">
           <div class="glass-gold w-full max-w-sm rounded-2xl overflow-hidden shadow-gold border border-primary/30 text-center p-xl space-y-lg animate-scale-in">
             <div class="w-20 h-20 mx-auto rounded-full flex items-center justify-center"
               :class="lastSpinResult?.value > 0 ? 'bg-primary/15' : 'bg-surface-container-highest'">
