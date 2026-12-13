@@ -304,7 +304,7 @@
                         {{ tx.type === 'deposit' ? '+' : '-' }}${{ tx.amount?.toFixed(2) }}
                       </span>
                     </div>
-                    <p class="text-[11px] text-on-surface-variant mt-xs truncate" :title="tx.notes">{{ tx.notes }}</p>
+                    <p class="text-[11px] text-on-surface-variant mt-xs line-clamp-2" :title="tx.notes">{{ tx.notes }}</p>
                     <div class="flex items-center justify-between mt-xs">
                       <span class="text-[10px] text-on-surface-variant">
                         {{ new Date(tx.createdAt).toLocaleDateString() }}
