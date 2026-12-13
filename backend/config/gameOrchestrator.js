@@ -911,8 +911,35 @@ class GameOrchestrator {
     }
 
     console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
-    const token = await this.getValidToken(credential);
-    return this.getEgameCurrentScore(credential, token);
+    let token = await this.getValidToken(credential);
+    let attempts = 0;
+    const maxAttempts = 2;
+    while (true) {
+      attempts++;
+      try {
+        return await this.getEgameCurrentScore(credential, token);
+      } catch (error) {
+        // getValidToken() only trusts its own cached expiry -- the vendor can
+        // invalidate the session early (actual expiry, or another device
+        // logging in) and this call is the first sign of it. Same
+        // "没有权限"/token-invalid detection + relogin-and-retry already used
+        // by every other Egame-family flow (e.g. account creation above).
+        const isTokenError = error.message && (
+          error.message.includes('token invalid') ||
+          error.message.includes('其它设备登录') ||
+          error.message.includes('没有权限')
+        );
+        if (isTokenError && attempts < maxAttempts) {
+          console.warn(`[GameOrchestrator] ${gameName} agent balance lookup hit an invalidated session (${error.message}). Renewing token and retrying...`);
+          credential.token = null;
+          credential.tokenExpiresAt = null;
+          await credential.save();
+          token = await this.loginExternalGame(credential);
+          continue;
+        }
+        throw error;
+      }
+    }
   }
 
   static async getOrionAgentBalance(gameName) {
