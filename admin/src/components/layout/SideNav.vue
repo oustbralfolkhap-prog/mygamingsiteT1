@@ -64,6 +64,7 @@ const ui     = useUiStore()
 
 const adminItems = [
   { to: '/',             icon: 'admin_panel_settings', label: 'Dashboard',   permission: 'dashboard' },
+  { to: '/reports',     icon: 'analytics',            label: 'Reports',     permission: 'reports' },
   { to: '/players',     icon: 'group',                label: 'Users',       permission: 'players' },
   { to: '/credentials', icon: 'key',                  label: 'Credentials', permission: 'gameCredentials' },
   { to: '/panels',      icon: 'dashboard_customize',  label: 'Panels',      permission: 'panels' },

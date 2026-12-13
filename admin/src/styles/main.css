@@ -106,3 +106,21 @@
     background-clip: text;
   }
 }
+
+/* Used by ReportsView.vue's "Print / Save as PDF" button -- hides the app
+   chrome (AppLayout's header/aside/footer) so the browser's print/PDF output
+   shows only the report content, full width. Global (not scoped) since the
+   chrome lives in separate components ReportsView can't reach with a scoped
+   style block. Anything that wants a clean print should add .print-area. */
+@media print {
+  header, aside, footer {
+    display: none !important;
+  }
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

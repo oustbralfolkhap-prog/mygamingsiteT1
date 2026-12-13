@@ -50,6 +50,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'dashboard' }
   },
   {
+    path: '/reports',
+    name: 'Reports',
+    component: lazyLoad(() => import('@/views/ReportsView.vue')),
+    meta: { requiresAuth: true, requiresPermission: 'reports' }
+  },
+  {
     path: '/roles',
     name: 'RoleManagement',
     component: lazyLoad(() => import('@/views/RoleManagement.vue')),
