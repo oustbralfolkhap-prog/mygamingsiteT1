@@ -158,6 +158,7 @@ import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import { useNotificationsStore } from '@/store/notifications'
+import { useGameSyncStore } from '@/store/gameSync'
 import api, { getGuestToken, ensureGuestSession } from '@/composables/useApi'
 
 const auth             = useAuthStore()
@@ -365,6 +366,15 @@ function connectSocket() {
       if (snapshot.status !== undefined) auth.user.status = snapshot.status;
       if (snapshot.spinsAvailable !== undefined) auth.user.spinsAvailable = snapshot.spinsAvailable;
     }
+  });
+
+  // An admin adding/withdrawing score on the player's behalf (see
+  // routes/admin.js) changes a GameAccount, not the User document, so it
+  // isn't covered by balance_update above -- relay it through gameSync so
+  // GameDetailView.vue can patch its own account refs live if that account
+  // happens to be open right now.
+  socket.on('game_account_updated', (payload) => {
+    useGameSyncStore().setAccountUpdate(payload);
   });
 }
 

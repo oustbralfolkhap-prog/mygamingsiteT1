@@ -688,6 +688,7 @@ import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
+import { useGameSyncStore } from '@/store/gameSync'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { useTiers } from '@/composables/useTiers'
@@ -723,12 +724,27 @@ const router = useRouter()
 const auth   = useAuthStore()
 const ui     = useUiStore()
 const gamesStore = useGamesStore()
+const gameSync = useGameSyncStore()
 const { tiers, ensureTiersLoaded } = useTiers()
 ensureTiersLoaded()
 
 const game              = ref(null)
 const myAccount         = ref(null)
 const allMyAccounts     = ref([])
+
+// An admin adding/withdrawing score on this player's behalf (support chat
+// request) pushes a live update through gameSync (see ChatWidget.vue) --
+// patch it in here if it's for the account currently open/listed so the
+// score reflects the change without the player refreshing.
+watch(() => gameSync.lastUpdate, (update) => {
+  if (!update) return
+  const patch = { balance: update.balance, activeWalletSource: update.activeWalletSource, lastChargedAmount: update.lastChargedAmount }
+  if (myAccount.value?._id === update._id) {
+    myAccount.value = { ...myAccount.value, ...patch }
+  }
+  const idx = allMyAccounts.value.findIndex(a => a._id === update._id)
+  if (idx !== -1) allMyAccounts.value[idx] = { ...allMyAccounts.value[idx], ...patch }
+})
 
 // Wallet sync modals & forms
 const showAddScore      = ref(false)
