@@ -880,28 +880,47 @@ class GameOrchestrator {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
     }
 
-    const token = await this.getValidToken(credential);
+    let token = await this.getValidToken(credential);
     const defaultUrl = gameName === 'cash_machine' ? 'https://agentserver.cashmachine777.com' : 'https://agentserver1.gameroom777.com';
     const baseUrl = credential.apiBaseUrl || defaultUrl;
     const url = `${baseUrl}/api/agent/getMoney`;
 
-    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
-    const response = await axios.post(url, {}, {
-      headers: {
-        'Accept': 'application/json, text/javascript, */*; q=0.01',
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
-        'Authorization': `Bearer ${token}`,
-        'Origin': baseUrl,
-        'Referer': `${baseUrl}/admin/player/recharge`
-      },
-      timeout: 15000
-    });
+    let attempts = 0;
+    const maxAttempts = 2;
+    while (true) {
+      attempts++;
+      console.log(`[GameOrchestrator] Querying agent balance for ${gameName}... (Attempt ${attempts}/${maxAttempts})`);
+      const response = await axios.post(url, {}, {
+        headers: {
+          'Accept': 'application/json, text/javascript, */*; q=0.01',
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+          'Authorization': `Bearer ${token}`,
+          'Origin': baseUrl,
+          'Referer': `${baseUrl}/admin/player/recharge`
+        },
+        timeout: 15000
+      });
 
-    const resData = response.data || {};
-    if (resData.status_code === 200 && resData.data !== undefined) {
-      return Number(resData.data);
+      const resData = response.data || {};
+      if (resData.status_code === 200 && resData.data !== undefined) {
+        return Number(resData.data);
+      }
+
+      // Same token-invalidation signal used by every other GameRoom flow
+      // (e.g. fetchExternalUserDetails above) -- getValidToken() only trusts
+      // its own cached expiry, so a session the vendor killed early still
+      // looks "valid" locally until an actual request like this one fails.
+      const isTokenError = resData.status_code === 401 || resData.message?.includes('token');
+      if (isTokenError && attempts < maxAttempts) {
+        console.warn(`[GameOrchestrator] ${gameName} agent balance lookup hit an invalidated session. Renewing token and retrying...`);
+        credential.token = null;
+        credential.tokenExpiresAt = null;
+        await credential.save();
+        token = await this.getValidToken(credential);
+        continue;
+      }
+      throw new Error(resData.message || `Failed to fetch agent balance (status_code: ${resData.status_code})`);
     }
-    throw new Error(resData.message || `Failed to fetch agent balance (status_code: ${resData.status_code})`);
   }
 
   static async getEgameAgentBalance(gameName) {
@@ -992,19 +1011,36 @@ class GameOrchestrator {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
     }
     const baseUrl = credential.apiBaseUrl || 'https://agent.yolo777.game';
-    const session = await this.getDcatSession(credential);
 
-    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
-    const res = await axios.get(`${baseUrl}/admin/refresh_score`, {
-      headers: { 'User-Agent': this.getDcatUserAgent(), 'Cookie': session.cookie, 'X-Requested-With': 'XMLHttpRequest' },
-      timeout: 20000
-    });
+    let attempts = 0;
+    const maxAttempts = 2;
+    while (true) {
+      attempts++;
+      const session = await this.getDcatSession(credential);
+      console.log(`[GameOrchestrator] Querying agent balance for ${gameName}... (Attempt ${attempts}/${maxAttempts})`);
+      const res = await axios.get(`${baseUrl}/admin/refresh_score`, {
+        headers: { 'User-Agent': this.getDcatUserAgent(), 'Cookie': session.cookie, 'X-Requested-With': 'XMLHttpRequest' },
+        timeout: 20000
+      });
 
-    const value = Number(String(res.data).trim());
-    if (isNaN(value)) {
+      const value = Number(String(res.data).trim());
+      if (!isNaN(value)) {
+        return value;
+      }
+
+      // getDcatSession() only trusts its own cached expiry -- a bare,
+      // non-numeric response here (typically the login page's HTML, if the
+      // vendor killed the session early) is the real-world signal that it
+      // was wrong. Force a fresh login and retry once before giving up.
+      if (attempts < maxAttempts) {
+        console.warn(`[GameOrchestrator] ${gameName} agent balance lookup got a non-numeric response (likely an invalidated session). Renewing session and retrying...`);
+        credential.token = null;
+        credential.tokenExpiresAt = null;
+        await credential.save();
+        continue;
+      }
       throw new Error(`Unexpected refresh_score response for ${gameName}: ${String(res.data).slice(0, 100)}`);
     }
-    return value;
   }
 
   static getDcatUserAgent() {
@@ -1245,21 +1281,38 @@ class GameOrchestrator {
     }
     const querystring = require('querystring');
     const baseUrl = credential.apiBaseUrl || 'https://agent.bluedragon777.com';
-    const cookie = await this.getAspxSession(credential);
 
-    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
-    const res = await axios.post(`${baseUrl}/ashx/getData/GetCurrScore.ashx`,
-      querystring.stringify({ action: 'GetCurrScore', CurDateTime: Date.now() }),
-      {
-        headers: { 'User-Agent': this.getAspxUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Cookie': cookie, 'X-Requested-With': 'XMLHttpRequest' },
-        timeout: 20000
-      });
+    let attempts = 0;
+    const maxAttempts = 2;
+    while (true) {
+      attempts++;
+      const cookie = await this.getAspxSession(credential);
+      console.log(`[GameOrchestrator] Querying agent balance for ${gameName}... (Attempt ${attempts}/${maxAttempts})`);
+      const res = await axios.post(`${baseUrl}/ashx/getData/GetCurrScore.ashx`,
+        querystring.stringify({ action: 'GetCurrScore', CurDateTime: Date.now() }),
+        {
+          headers: { 'User-Agent': this.getAspxUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Cookie': cookie, 'X-Requested-With': 'XMLHttpRequest' },
+          timeout: 20000
+        });
 
-    const value = res.data?.results?.[0]?.LimitNum;
-    if (value === undefined || value === null || isNaN(Number(value))) {
+      const value = res.data?.results?.[0]?.LimitNum;
+      if (value !== undefined && value !== null && !isNaN(Number(value))) {
+        return Number(value);
+      }
+
+      // getAspxSession() only trusts its own conservative 15-minute TTL
+      // guess -- a missing/unparseable result here (typically the login
+      // page, if the real cookie died earlier than that) is the actual
+      // signal. Force a fresh login and retry once before giving up.
+      if (attempts < maxAttempts) {
+        console.warn(`[GameOrchestrator] ${gameName} agent balance lookup got an unexpected response (likely an invalidated session). Renewing session and retrying...`);
+        credential.token = null;
+        credential.tokenExpiresAt = null;
+        await credential.save();
+        continue;
+      }
       throw new Error(`Unexpected GetCurrScore response for ${gameName}: ${JSON.stringify(res.data).slice(0, 100)}`);
     }
-    return Number(value);
   }
 
   static getDcatHeaders(session) {
