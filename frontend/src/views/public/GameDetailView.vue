@@ -54,19 +54,19 @@
                    no generic placeholder fallback, since that would send players
                    to an unrelated vendor's page. -->
               <!-- Web Play -->
-              <a v-if="game?.webLink" :href="game.webLink" target="_blank" @click="handlePlayLink($event, game.webLink)"
+              <a v-if="game?.webLink" :href="externalHref(game.webLink)" target="_blank" @click="handlePlayLink($event, game.webLink)"
                 class="btn-primary text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 flex items-center gap-2 shadow-gold no-underline">
                 <span class="material-symbols-outlined text-sm sm:text-base md:text-lg">language</span>
                 PLAY WEB
               </a>
               <!-- Android Download -->
-              <a v-if="game?.androidLink" :href="game.androidLink" target="_blank" @click="handlePlayLink($event, game.androidLink)"
+              <a v-if="game?.androidLink" :href="externalHref(game.androidLink)" target="_blank" @click="handlePlayLink($event, game.androidLink)"
                 class="btn-secondary text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 flex items-center gap-2 bg-[#1a2e0a] border border-[#334411] text-[#b4ffab] no-underline rounded-xl active:scale-95 transition-transform hover:brightness-110">
                 <span class="material-symbols-outlined text-sm sm:text-base md:text-lg">android</span>
                 ANDROID
               </a>
               <!-- iOS App Store -->
-              <a v-if="game?.iosLink" :href="game.iosLink" target="_blank" @click="handlePlayLink($event, game.iosLink)"
+              <a v-if="game?.iosLink" :href="externalHref(game.iosLink)" target="_blank" @click="handlePlayLink($event, game.iosLink)"
                 class="btn-ghost text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 flex items-center gap-2 bg-[#1a0a2e] border border-[#221144] text-[#d7a8ff] no-underline rounded-xl active:scale-95 transition-transform hover:brightness-110">
                 <span class="material-symbols-outlined text-sm sm:text-base md:text-lg">phone_iphone</span>
                 IOS
@@ -977,6 +977,17 @@ watch(() => route.params.id, (id, oldId) => {
 function playGame() {
   if (!auth.isLoggedIn) return router.push('/login')
   ui.info(`Launching ${game.value?.displayName}...`)
+}
+
+// An admin-entered link saved without a scheme (e.g. "gamevault999.app")
+// is a RELATIVE url to the browser, not an external one -- clicking it
+// resolves against our own origin and the SPA's catch-all route just lands
+// back on our own site instead of erroring, making the bug look like a
+// broken button rather than a bad link. Force a scheme so it's always
+// treated as external.
+function externalHref(url) {
+  if (!url) return ''
+  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url.replace(/^\/+/, '')}`
 }
 
 function handlePlayLink(event, url) {

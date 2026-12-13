@@ -414,6 +414,18 @@ function sanitizeApiBaseUrl(url) {
   return url.trim().replace(/#.*$/, '').replace(/\/+$/, '');
 }
 
+// A link saved here without a scheme (e.g. "gamevault999.app") is a RELATIVE
+// url to the browser, not an external one -- clicking it on the player
+// frontend resolves against our own origin and the SPA's catch-all route
+// just lands back on our own site instead of visibly erroring. Force a
+// scheme at save time so this can't be entered wrong.
+function normalizeExternalUrl(url) {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  return /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed.replace(/^\/+/, '')}`;
+}
+
 // ─── Game Credentials ─────────────────────────────────────────────────────────
 router.get('/credentials', requirePermission('gameCredentials'), async (req, res) => {
   try {
@@ -435,9 +447,9 @@ router.post('/credentials', requirePermission('gameCredentials'), async (req, re
       gameId,
       loginUsername,
       apiBaseUrl: sanitizeApiBaseUrl(apiBaseUrl),
-      webLink: webLink || '',
-      androidLink: androidLink || '',
-      iosLink: iosLink || '',
+      webLink: normalizeExternalUrl(webLink),
+      androidLink: normalizeExternalUrl(androidLink),
+      iosLink: normalizeExternalUrl(iosLink),
       updatedBy: req.user._id,
       status: 'active'
     };
