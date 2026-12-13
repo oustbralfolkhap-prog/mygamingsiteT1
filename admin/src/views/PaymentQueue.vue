@@ -110,7 +110,7 @@
                         <span class="text-on-surface capitalize font-semibold text-[10px]">{{ h.method?.replace('_', ' ') }}</span>
                       </div>
                       <p class="text-[9px] text-on-surface-variant mt-0.5">
-                        {{ new Date(h.createdAt).toLocaleDateString() }} · {{ new Date(h.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }) }}
+                        {{ new Date(h.createdAt).toLocaleDateString('en-US', { timeZone: ADMIN_TIMEZONE }) }} · {{ new Date(h.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: ADMIN_TIMEZONE }) }}
                       </p>
                       <p v-if="h.internalNotes" class="text-[9px] text-error/80 italic mt-0.5 max-w-[200px] truncate" :title="h.internalNotes">
                         Note: {{ h.internalNotes }}
@@ -339,6 +339,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
 
@@ -510,7 +511,7 @@ function mapPayment(p) {
     vipTier: p.userId?.vipTier || 'Bronze',
     method: p.method?.replace('_', ' ') || 'Deposit',
     amount: p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
-    time: new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
+    time: new Date(p.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: ADMIN_TIMEZONE }),
     status: p.status,
     priority: p.priority,
     ticketId: p.ticketId,

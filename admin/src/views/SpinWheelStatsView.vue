@@ -133,6 +133,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
 
@@ -271,6 +272,6 @@ function fmtMoney(v = 0) {
 
 function formatTime(dateStr) {
   if (!dateStr) return '--'
-  return new Date(dateStr).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  return new Date(dateStr).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: ADMIN_TIMEZONE })
 }
 </script>

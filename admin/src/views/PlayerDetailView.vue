@@ -748,6 +748,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api from '@/composables/useApi'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -1229,7 +1230,8 @@ function formatDate(dateStr) {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    timeZone: ADMIN_TIMEZONE
   })
 }
 
@@ -1238,7 +1240,8 @@ function formatDateShort(dateStr) {
   return new Date(dateStr).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
-    year: 'numeric'
+    year: 'numeric',
+    timeZone: ADMIN_TIMEZONE
   })
 }
 

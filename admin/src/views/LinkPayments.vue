@@ -78,6 +78,7 @@ import { io } from 'socket.io-client'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
 const filter = ref('All')
@@ -107,7 +108,7 @@ function mapPayment(p) {
     status: p.status,
     displayStatus: displayStatusFor(p.status, p.createdAt),
     ticketId: p.ticketId,
-    dateLabel: new Date(p.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short', hour12: true })
+    dateLabel: new Date(p.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', hour12: true, timeZone: ADMIN_TIMEZONE })
   }
 }
 

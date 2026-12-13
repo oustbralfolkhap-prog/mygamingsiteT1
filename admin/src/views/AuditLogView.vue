@@ -195,6 +195,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
 
@@ -274,7 +275,8 @@ function formatDateTime(dateStr) {
   if (!dateStr) return 'N/A'
   return new Date(dateStr).toLocaleString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
+    hour: '2-digit', minute: '2-digit',
+    timeZone: ADMIN_TIMEZONE
   })
 }
 </script>

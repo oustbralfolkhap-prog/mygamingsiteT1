@@ -123,6 +123,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
 
@@ -191,7 +192,8 @@ function formatDateShort(dateStr) {
   return new Date(dateStr).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
-    year: 'numeric'
+    year: 'numeric',
+    timeZone: ADMIN_TIMEZONE
   })
 }
 </script>

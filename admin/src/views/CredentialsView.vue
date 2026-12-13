@@ -333,6 +333,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
 
@@ -495,7 +496,7 @@ async function fetchCredentials() {
       iosLink: cred.iosLink || '',
       token: cred.token || '',
       tokenExpiresAt: cred.tokenExpiresAt || '',
-      updated: new Date(cred.updatedAt).toLocaleDateString()
+      updated: new Date(cred.updatedAt).toLocaleDateString('en-US', { timeZone: ADMIN_TIMEZONE })
     }))
   } catch (e) {
     console.error("Failed to fetch credentials", e)

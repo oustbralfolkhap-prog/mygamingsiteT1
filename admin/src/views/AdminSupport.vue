@@ -285,6 +285,7 @@ import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { io } from 'socket.io-client'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
 
@@ -673,7 +674,7 @@ function formatTime(date) {
   const diff = Math.round((Date.now() - d.getTime()) / 60000)
   if (diff < 1) return 'Just now'
   if (diff < 60) return `${diff}m ago`
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: ADMIN_TIMEZONE })
 }
 </script>
 

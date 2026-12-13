@@ -3,6 +3,8 @@
  * Extracted from PlayerDetailView, PlayersView, WithdrawalQueue, etc.
  * Views can be gradually refactored to use this composable.
  */
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
+
 export function useFormatters() {
   const fmtMoney = (v = 0) => {
     return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -14,7 +16,8 @@ export function useFormatters() {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
+      timeZone: ADMIN_TIMEZONE
     })
   }
 
@@ -23,7 +26,8 @@ export function useFormatters() {
     return new Date(dateStr).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      year: 'numeric'
+      year: 'numeric',
+      timeZone: ADMIN_TIMEZONE
     })
   }
 

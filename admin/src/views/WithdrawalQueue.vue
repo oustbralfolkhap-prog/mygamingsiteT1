@@ -295,7 +295,7 @@
                         <div class="text-right">Prize</div>
                       </div>
                       <div v-for="s in dossier.spins.recent" :key="s._id" class="grid grid-cols-3 p-sm">
-                        <div class="text-on-surface-variant text-[10px]">{{ new Date(s.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) }}</div>
+                        <div class="text-on-surface-variant text-[10px]">{{ new Date(s.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: ADMIN_TIMEZONE }) }}</div>
                         <div class="text-on-surface truncate capitalize">{{ s.segmentLabel || s.rewardType }}</div>
                         <div class="text-right font-bold text-primary">
                           {{ s.rewardType === 'points' ? `${s.rewardValue} Pts` : `$${fmtMoney(s.rewardValue)}` }}
@@ -467,6 +467,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
 
@@ -512,7 +513,7 @@ function mapWithdrawal(w) {
     vipTier: w.userId?.vipTier || 'Bronze',
     method: w.method,
     amount: w.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
-    time: new Date(w.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
+    time: new Date(w.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: ADMIN_TIMEZONE }),
     status: w.status,
     ticketId: w.ticketId,
     receiverTag: w.receiverTag,

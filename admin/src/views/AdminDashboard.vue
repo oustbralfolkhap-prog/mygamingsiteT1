@@ -91,6 +91,7 @@ import { ref, onMounted } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const latency = ref(0)
 
@@ -159,6 +160,6 @@ function formatTimeAgo(dateString) {
   if (mins < 60) return `${mins} MIN AGO`
   const hrs = Math.floor(mins / 60)
   if (hrs < 24) return `${hrs} HR AGO`
-  return new Date(dateString).toLocaleDateString()
+  return new Date(dateString).toLocaleDateString('en-US', { timeZone: ADMIN_TIMEZONE })
 }
 </script>
