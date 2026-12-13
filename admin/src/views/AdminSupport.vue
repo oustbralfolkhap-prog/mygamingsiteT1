@@ -72,7 +72,7 @@
               <div class="min-w-0">
                 <p class="font-bold text-on-surface truncate">{{ selectedThread.userId?.name || 'Guest User' }}</p>
                 <router-link
-                  v-if="selectedThread.userId?._id || selectedThread.userId?.id"
+                  v-if="(selectedThread.userId?._id || selectedThread.userId?.id) && !selectedThread.userId?.isGuest"
                   :to="'/players/' + (selectedThread.userId?._id || selectedThread.userId?.id)"
                   target="_blank"
                   class="text-xs text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
