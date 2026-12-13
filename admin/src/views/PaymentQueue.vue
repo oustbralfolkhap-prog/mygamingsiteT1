@@ -110,7 +110,7 @@
                         <span class="text-on-surface capitalize font-semibold text-[10px]">{{ h.method?.replace('_', ' ') }}</span>
                       </div>
                       <p class="text-[9px] text-on-surface-variant mt-0.5">
-                        {{ new Date(h.createdAt).toLocaleDateString() }} · {{ new Date(h.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }}
+                        {{ new Date(h.createdAt).toLocaleDateString() }} · {{ new Date(h.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }) }}
                       </p>
                       <p v-if="h.internalNotes" class="text-[9px] text-error/80 italic mt-0.5 max-w-[200px] truncate" :title="h.internalNotes">
                         Note: {{ h.internalNotes }}
@@ -510,7 +510,7 @@ function mapPayment(p) {
     vipTier: p.userId?.vipTier || 'Bronze',
     method: p.method?.replace('_', ' ') || 'Deposit',
     amount: p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
-    time: new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    time: new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
     status: p.status,
     priority: p.priority,
     ticketId: p.ticketId,

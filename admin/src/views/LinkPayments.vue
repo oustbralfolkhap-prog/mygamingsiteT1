@@ -107,7 +107,7 @@ function mapPayment(p) {
     status: p.status,
     displayStatus: displayStatusFor(p.status, p.createdAt),
     ticketId: p.ticketId,
-    dateLabel: new Date(p.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    dateLabel: new Date(p.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short', hour12: true })
   }
 }
 

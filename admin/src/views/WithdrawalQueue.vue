@@ -512,7 +512,7 @@ function mapWithdrawal(w) {
     vipTier: w.userId?.vipTier || 'Bronze',
     method: w.method,
     amount: w.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }),
-    time: new Date(w.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    time: new Date(w.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
     status: w.status,
     ticketId: w.ticketId,
     receiverTag: w.receiverTag,

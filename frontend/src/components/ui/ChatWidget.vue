@@ -481,7 +481,7 @@ function formatTime(date) {
   const diff = Math.round((Date.now() - d.getTime()) / 60000)
   if (diff < 1) return 'Just now'
   if (diff < 60) return `${diff}m ago`
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })
 }
 </script>
 

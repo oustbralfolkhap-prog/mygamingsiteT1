@@ -308,7 +308,7 @@
                     <div class="flex items-center justify-between mt-xs">
                       <span class="text-[10px] text-on-surface-variant">
                         {{ new Date(tx.createdAt).toLocaleDateString() }}
-                        {{ new Date(tx.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }}
+                        {{ new Date(tx.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: true}) }}
                       </span>
                       <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
                         {{ tx.status }}
