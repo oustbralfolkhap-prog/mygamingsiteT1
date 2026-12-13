@@ -67,6 +67,42 @@
           </div>
         </div>
 
+        <!-- Score / Deposits / Withdrawals Breakdown -->
+        <div class="glass rounded-xl overflow-hidden">
+          <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-sm">
+            <h4 class="font-display font-semibold text-sm text-on-surface flex items-center gap-xs">
+              <span class="material-symbols-outlined text-base text-primary">{{ breakdownMeta.icon }}</span> {{ breakdownMeta.title }}
+            </h4>
+            <div class="flex gap-xs no-print">
+              <button v-for="opt in breakdownOptions" :key="opt.value" @click="breakdownView = opt.value"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide border transition-all cursor-pointer"
+                :class="breakdownView === opt.value ? 'bg-primary/15 text-primary border-primary/40' : 'bg-surface-container border-outline-variant text-on-surface-variant hover:border-primary/30'">
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="bg-surface-container-high text-on-surface-variant uppercase tracking-wider">
+                <th v-for="col in breakdownMeta.columns" :key="col" class="p-3 font-bold">{{ col }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="breakdownRows.length === 0">
+                <td :colspan="breakdownMeta.columns.length" class="text-on-surface-variant text-xs text-center py-lg">No data for this period.</td>
+              </tr>
+              <tr v-for="(row, i) in breakdownRows" :key="i" class="border-t border-outline-variant/20">
+                <td v-for="(cell, j) in row" :key="j" :class="j === 0 ? 'p-3 text-on-surface font-semibold' : 'p-3 text-on-surface-variant'">{{ cell }}</td>
+              </tr>
+            </tbody>
+            <tfoot v-if="breakdownRows.length">
+              <tr class="border-t-2 border-primary/30 bg-surface-container-high/50">
+                <td v-for="(cell, j) in breakdownTotalRow" :key="j" class="p-3 font-bold" :class="j === 0 ? 'text-on-surface' : 'text-primary'">{{ cell }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
         <!-- Trend Charts -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-lg">
           <div class="glass p-lg rounded-xl">
@@ -232,6 +268,53 @@ const METHOD_LABELS = {
 function methodLabel(m) {
   return METHOD_LABELS[m] || m
 }
+
+const breakdownOptions = [
+  { value: 'score', label: 'Score' },
+  { value: 'deposits', label: 'Deposits' },
+  { value: 'withdrawals', label: 'Withdrawals' }
+]
+const breakdownView = ref('score')
+
+const BREAKDOWN_META = {
+  score: { title: 'Score Used by Game', icon: 'sports_esports', columns: ['Game', 'Times Added', 'Score Used'] },
+  deposits: { title: 'Deposits by Method', icon: 'payments', columns: ['Method', 'Count', 'Amount'] },
+  withdrawals: { title: 'Withdrawals by Method', icon: 'account_balance_wallet', columns: ['Method', 'Count', 'Paid Out', 'Fees'] }
+}
+const breakdownMeta = computed(() => BREAKDOWN_META[breakdownView.value])
+
+const breakdownRows = computed(() => {
+  if (!report.value) return []
+  if (breakdownView.value === 'score') {
+    return report.value.topGames
+      .filter(g => g.loaded > 0)
+      .sort((a, b) => b.loaded - a.loaded)
+      .map(g => [g.gameDisplayName, g.loadedCount, `$${fmtMoney(g.loaded)}`])
+  }
+  if (breakdownView.value === 'deposits') {
+    return report.value.depositsByMethod.map(m => [methodLabel(m.method), m.count, `$${fmtMoney(m.amount)}`])
+  }
+  return report.value.withdrawalsByMethod.map(m => [methodLabel(m.method), m.count, `$${fmtMoney(m.amount - m.feeAmount)}`, `$${fmtMoney(m.feeAmount)}`])
+})
+
+const breakdownTotalRow = computed(() => {
+  if (!report.value) return []
+  if (breakdownView.value === 'score') {
+    const games = report.value.topGames.filter(g => g.loaded > 0)
+    return ['Total', games.reduce((s, g) => s + g.loadedCount, 0), `$${fmtMoney(games.reduce((s, g) => s + g.loaded, 0))}`]
+  }
+  if (breakdownView.value === 'deposits') {
+    const rows = report.value.depositsByMethod
+    return ['Total', rows.reduce((s, m) => s + m.count, 0), `$${fmtMoney(rows.reduce((s, m) => s + m.amount, 0))}`]
+  }
+  const rows = report.value.withdrawalsByMethod
+  return [
+    'Total',
+    rows.reduce((s, m) => s + m.count, 0),
+    `$${fmtMoney(rows.reduce((s, m) => s + (m.amount - m.feeAmount), 0))}`,
+    `$${fmtMoney(rows.reduce((s, m) => s + m.feeAmount, 0))}`
+  ]
+})
 
 const kpis = computed(() => {
   if (!report.value) return []
