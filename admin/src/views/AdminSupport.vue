@@ -46,12 +46,6 @@
               </div>
               <div class="text-right flex-shrink-0">
                 <p class="text-xs text-on-surface-variant">{{ formatTime(thread.lastMessageAt || thread.createdAt) }}</p>
-                <span class="text-xs px-1.5 py-0.5 rounded font-bold uppercase mt-0.5 inline-block"
-                  :class="{
-                    'bg-error/10 text-error': thread.priority === 'High',
-                    'bg-secondary/10 text-secondary': thread.priority === 'Standard',
-                    'bg-primary/10 text-primary': thread.priority === 'Urgent',
-                  }">{{ thread.priority }}</span>
               </div>
             </div>
             <p class="text-xs truncate pl-10" :class="needsReply(thread) ? 'text-on-surface font-semibold' : 'text-on-surface-variant'">
@@ -77,10 +71,15 @@
               </div>
               <div class="min-w-0">
                 <p class="font-bold text-on-surface truncate">{{ selectedThread.userId?.name || 'Guest User' }}</p>
-                <div class="flex items-center gap-xs">
-                  <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0"></span>
-                  <span class="text-xs text-on-surface-variant truncate">Online</span>
-                </div>
+                <router-link
+                  v-if="selectedThread.userId?._id || selectedThread.userId?.id"
+                  :to="'/players/' + (selectedThread.userId?._id || selectedThread.userId?.id)"
+                  target="_blank"
+                  class="text-xs text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span class="material-symbols-outlined text-sm">manage_accounts</span>
+                  <span>View Customer</span>
+                </router-link>
               </div>
             </div>
             <div class="flex items-center gap-sm flex-shrink-0">
@@ -215,30 +214,6 @@
             <p class="font-display font-semibold text-2xl text-on-surface-variant">Select a ticket to begin</p>
             <p class="text-on-surface-variant text-sm mt-2">{{ filteredThreads.length }} tickets waiting</p>
           </div>
-        </div>
-      </div>
-
-      <!-- Right: Player Info Panel -->
-      <div v-if="selectedThread" class="hidden lg:flex w-64 flex-shrink-0 border-l border-outline-variant bg-surface-container flex flex-col p-lg gap-lg overflow-y-auto">
-        <div class="text-center">
-          <div class="w-16 h-16 rounded-full bg-secondary-container mx-auto flex items-center justify-center mb-sm">
-            <span class="material-symbols-outlined text-on-secondary-container text-3xl">person</span>
-          </div>
-          <p class="font-bold text-on-surface">{{ selectedThread.userId?.name || 'Guest User' }}</p>
-          <p class="text-xs text-on-surface-variant">@{{ selectedThread.userId?.username || 'N/A' }}</p>
-          <span class="badge-vip mt-1 inline-block uppercase">{{ selectedThread.userId?.vipTier || 'Bronze' }}</span>
-        </div>
-
-        <div class="mt-md">
-          <router-link
-            v-if="selectedThread.userId?._id || selectedThread.userId?.id"
-            :to="'/players/' + (selectedThread.userId?._id || selectedThread.userId?.id)"
-            target="_blank"
-            class="btn-primary w-full text-xs py-sm flex items-center justify-center gap-1 font-bold shadow-gold"
-          >
-            <span class="material-symbols-outlined text-sm">manage_accounts</span>
-            <span>VIEW CUSTOMER</span>
-          </router-link>
         </div>
       </div>
     </div>
