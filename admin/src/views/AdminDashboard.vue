@@ -153,13 +153,16 @@ onMounted(async () => {
   }
 })
 
+// Relative time only for the first 6 hours -- anything older switches to an
+// absolute date+time instead, same convention as AdminSupport.vue's chat
+// timestamps, so older activity never gets misread as being from today.
 function formatTimeAgo(dateString) {
   const diff = Date.now() - new Date(dateString).getTime()
   const mins = Math.floor(diff / 60000)
   if (mins < 1) return 'JUST NOW'
   if (mins < 60) return `${mins} MIN AGO`
   const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs} HR AGO`
-  return new Date(dateString).toLocaleDateString('en-US', { timeZone: ADMIN_TIMEZONE })
+  if (hrs < 6) return `${hrs} HR AGO`
+  return new Date(dateString).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: ADMIN_TIMEZONE })
 }
 </script>
