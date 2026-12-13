@@ -50,27 +50,15 @@
 
             <div class="flex flex-wrap gap-xs sm:gap-md">
               <!-- 4 Button Row under game name -->
-              <!-- Each link only shows up if the admin actually configured it,
+              <!-- Only shows up if the admin actually configured a web link,
                    AND only once the player has an active game account here --
-                   no point sending someone to download/launch a game they
-                   haven't even created login credentials for yet. -->
-              <!-- Web Play -->
+                   no point sending someone to launch a game they haven't even
+                   created login credentials for yet.
+                   Android/iOS buttons temporarily removed per request. -->
               <a v-if="myAccount && game?.webLink" :href="externalHref(game.webLink)" target="_blank" @click="handlePlayLink($event, game.webLink)"
                 class="btn-primary text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 flex items-center gap-2 shadow-gold no-underline">
                 <span class="material-symbols-outlined text-sm sm:text-base md:text-lg">language</span>
-                PLAY WEB
-              </a>
-              <!-- Android Download -->
-              <a v-if="myAccount && game?.androidLink" :href="externalHref(game.androidLink)" target="_blank" @click="handlePlayLink($event, game.androidLink)"
-                class="btn-secondary text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 flex items-center gap-2 bg-[#1a2e0a] border border-[#334411] text-[#b4ffab] no-underline rounded-xl active:scale-95 transition-transform hover:brightness-110">
-                <span class="material-symbols-outlined text-sm sm:text-base md:text-lg">android</span>
-                ANDROID
-              </a>
-              <!-- iOS App Store -->
-              <a v-if="myAccount && game?.iosLink" :href="externalHref(game.iosLink)" target="_blank" @click="handlePlayLink($event, game.iosLink)"
-                class="btn-ghost text-xs py-2 px-4 sm:text-base sm:py-3 sm:px-6 md:text-xl md:py-4 md:px-10 flex items-center gap-2 bg-[#1a0a2e] border border-[#221144] text-[#d7a8ff] no-underline rounded-xl active:scale-95 transition-transform hover:brightness-110">
-                <span class="material-symbols-outlined text-sm sm:text-base md:text-lg">phone_iphone</span>
-                IOS
+                PLAY NOW
               </a>
 
               <!-- Create Account or Account Connected Status -->
