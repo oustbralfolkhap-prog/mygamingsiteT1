@@ -73,7 +73,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { io } from 'socket.io-client'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -115,6 +116,78 @@ async function fetchLinkPayments() {
   payments.value = data.data.map(mapPayment)
 }
 
+const pollingInterval = ref(null)
+let isPolling = false
+let socket = null
+
+const startPolling = () => {
+  stopPolling()
+  // Safety net (socket reconnect gap, or a webhook that landed while this
+  // tab wasn't focused) -- the socket listeners below are what make a new
+  // submission or a status flip show up instantly.
+  pollingInterval.value = setInterval(async () => {
+    if (isPolling || document.hidden) return
+    isPolling = true
+    try {
+      await fetchLinkPayments()
+    } finally {
+      isPolling = false
+    }
+  }, 15000)
+}
+
+const stopPolling = () => {
+  if (pollingInterval.value) {
+    clearInterval(pollingInterval.value)
+    pollingInterval.value = null
+  }
+}
+
+const handleVisibility = () => {
+  if (document.hidden) stopPolling()
+  else startPolling()
+}
+
+function connectSocket() {
+  disconnectSocket()
+  const token = localStorage.getItem('us_token')
+  if (!token) return
+
+  const socketUrl = import.meta.env.VITE_API_URL
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
+    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin)
+
+  socket = io(socketUrl, { auth: { token } })
+
+  socket.on('connect', () => {
+    socket.emit('join_admin_lobby')
+  })
+
+  // A player just started a new Clover/card/Google Pay/Apple Pay deposit --
+  // show it instantly instead of waiting for the next poll tick.
+  socket.on('link_payment_submitted', (payment) => {
+    const mapped = mapPayment(payment)
+    if (payments.value.some(p => p.id === mapped.id)) return
+    payments.value.unshift(mapped)
+  })
+
+  // The Clover webhook just resolved a pending deposit -- flip its status in
+  // place rather than re-fetching the whole list.
+  socket.on('link_payment_updated', ({ _id, status }) => {
+    const existing = payments.value.find(p => p.id === _id)
+    if (!existing) return
+    existing.status = status
+    existing.displayStatus = status
+  })
+}
+
+function disconnectSocket() {
+  if (socket) {
+    socket.disconnect()
+    socket = null
+  }
+}
+
 const filteredPayments = computed(() => {
   if (filter.value === 'All') return payments.value
   return payments.value.filter(p => p.displayStatus === filter.value.toLowerCase())
@@ -140,5 +213,14 @@ onMounted(async () => {
   } finally {
     ui.stopLoading()
   }
+  startPolling()
+  connectSocket()
+  document.addEventListener('visibilitychange', handleVisibility)
+})
+
+onUnmounted(() => {
+  stopPolling()
+  disconnectSocket()
+  document.removeEventListener('visibilitychange', handleVisibility)
 })
 </script>

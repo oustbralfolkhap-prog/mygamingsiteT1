@@ -5,6 +5,7 @@ const financialLimiter = require('../middleware/financialLimiter');
 const { PaymentConfirmation, ScoreTransaction, BonusSettings, Referral } = require('../models/index');
 const User = require('../models/User');
 const { notifyUser } = require('../config/notifications');
+const { getIO } = require('../config/socket');
 const { createCheckoutSession, verifyWebhookSignature, getCloverCredentials } = require('../config/clover');
 const { processTierDepositBonus } = require('../config/depositBonus');
 const router = express.Router();
@@ -86,7 +87,7 @@ router.post('/checkout-session', protect, financialLimiter, async (req, res) => 
       }
     });
 
-    await PaymentConfirmation.create({
+    const confirmation = await PaymentConfirmation.create({
       userId: req.user._id,
       ticketId,
       amount,
@@ -96,6 +97,18 @@ router.post('/checkout-session', protect, financialLimiter, async (req, res) => 
       kycVerified: true,
       cloverCheckoutSessionId: session.checkoutSessionId
     });
+
+    // Live push to any admin currently on the Link Payments screen -- see
+    // LinkPayments.vue's socket listener. Mirrors routes/payments.js's
+    // 'payment_submitted' emit for the manual-review queue.
+    try {
+      getIO().to('admin_lobby').emit('link_payment_submitted', {
+        ...confirmation.toObject(),
+        userId: { _id: req.user._id, name: req.user.name, username: req.user.username, vipTier: req.user.vipTier, email: req.user.email }
+      });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
 
     res.status(201).json({
       success: true,
@@ -209,6 +222,15 @@ router.post('/webhook', async (req, res) => {
       // saw a matching session -- both are safe/expected to just ack.
       console.log('[CLOVER WEBHOOK] No matching pending payment for session', checkoutSessionId);
       return res.status(200).json({ success: true });
+    }
+
+    // Live push so an admin sitting on the Link Payments screen sees the
+    // pending->approved/rejected flip instantly instead of only on refresh --
+    // just the id/status, since the row already exists client-side.
+    try {
+      getIO().to('admin_lobby').emit('link_payment_updated', { _id: payment._id, status: resolvedStatus });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
     }
 
     if (resolvedStatus === 'approved') {
