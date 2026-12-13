@@ -207,7 +207,7 @@
               </div>
 
               <!-- Live Redemption Progress Tracker -->
-              <div v-if="myAccount.activeWalletSource" class="bg-surface-container-highest/50 rounded-xl p-md border border-outline-variant/20 space-y-sm">
+              <div v-if="myAccount.activeWalletSource && (myAccount.balance || 0) >= 1" class="bg-surface-container-highest/50 rounded-xl p-md border border-outline-variant/20 space-y-sm">
                 <div class="flex justify-between items-center">
                   <div class="flex items-center gap-xs">
                     <span class="material-symbols-outlined text-sm text-[#ffbc0d]">lock_open</span>
