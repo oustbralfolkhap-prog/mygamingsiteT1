@@ -205,7 +205,28 @@ router.get('/admin/submissions/:id', protect, requirePermission('kyc'), async (r
         .map(o => ({ _id: o._id, idNumber: o.idNumber, idType: o.idType, status: o.status, createdAt: o.createdAt, user: o.userId }));
     }
 
-    res.json({ success: true, data: { ...submission, duplicates } });
+    // The player's most recent earlier submission (if any) -- e.g. this one
+    // is a resubmission after a prior rejection. Surfaced so the admin can
+    // see why it was rejected last time and what actually changed, without
+    // digging through the full submissions list for the same account.
+    const prior = await KycSubmission.findOne({
+      userId: submission.userId._id,
+      _id: { $ne: submission._id },
+      createdAt: { $lt: submission.createdAt }
+    }).sort({ createdAt: -1 }).lean();
+
+    let previousSubmission = null;
+    if (prior) {
+      const { idFrontUrl, idBackUrl, ...rest } = prior;
+      previousSubmission = {
+        ...rest,
+        // Images themselves are excluded (base64, can be several MB each) --
+        // only whether they changed is useful for the diff view.
+        idImagesChanged: idFrontUrl !== submission.idFrontUrl || idBackUrl !== submission.idBackUrl
+      };
+    }
+
+    res.json({ success: true, data: { ...submission, duplicates, previousSubmission } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });

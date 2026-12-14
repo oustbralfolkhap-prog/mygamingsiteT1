@@ -100,6 +100,31 @@
                 </div>
               </div>
 
+              <!-- Previous submission (resubmission after a rejection) -->
+              <div v-if="selectedSubmission.previousSubmission" class="p-md rounded-xl border border-outline-variant/40 bg-surface-container space-y-sm">
+                <p class="text-xs font-bold uppercase tracking-wider flex items-center gap-xs text-on-surface-variant">
+                  <span class="material-symbols-outlined text-sm">history</span>
+                  Previously Submitted {{ formatDate(selectedSubmission.previousSubmission.createdAt) }}
+                </p>
+                <div v-if="selectedSubmission.previousSubmission.rejectionReason" class="p-sm bg-error/5 border border-error/20 rounded-lg">
+                  <p class="text-[10px] text-error uppercase tracking-wider font-bold">Rejected Because</p>
+                  <p class="text-xs text-on-surface mt-1">{{ selectedSubmission.previousSubmission.rejectionReason }}</p>
+                </div>
+                <div v-if="changedFields.length || selectedSubmission.previousSubmission.idImagesChanged" class="space-y-1">
+                  <p class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">What Changed</p>
+                  <div v-for="f in changedFields" :key="f.label" class="text-xs flex flex-wrap items-center gap-xs">
+                    <span class="text-on-surface-variant">{{ f.label }}:</span>
+                    <span class="text-error/80 line-through">{{ f.before }}</span>
+                    <span class="material-symbols-outlined text-[12px] text-on-surface-variant">arrow_forward</span>
+                    <span class="text-primary font-semibold">{{ f.after }}</span>
+                  </div>
+                  <p v-if="selectedSubmission.previousSubmission.idImagesChanged" class="text-xs text-on-surface-variant">
+                    ID photo(s) re-uploaded
+                  </p>
+                </div>
+                <p v-else class="text-xs text-on-surface-variant">No submitted details changed since the last attempt.</p>
+              </div>
+
               <!-- Submitted Info -->
               <div class="grid grid-cols-2 gap-md text-xs">
                 <div>
@@ -353,4 +378,43 @@ const ID_TYPE_LABELS = { passport: 'Passport', national_id: 'National ID', drive
 function formatIdType(type) {
   return ID_TYPE_LABELS[type] || type
 }
+
+function getPath(obj, path) {
+  return path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj)
+}
+
+const DIFF_FIELDS = [
+  { key: 'legalFirstName', label: 'First Name' },
+  { key: 'legalMiddleName', label: 'Middle Name' },
+  { key: 'legalLastName', label: 'Last Name' },
+  { key: 'dateOfBirth', label: 'Date of Birth', format: formatDate },
+  { key: 'nationality', label: 'Nationality' },
+  { key: 'gender', label: 'Gender' },
+  { key: 'address.street', label: 'Street' },
+  { key: 'address.apartmentUnit', label: 'Apt/Unit' },
+  { key: 'address.city', label: 'City' },
+  { key: 'address.state', label: 'State' },
+  { key: 'address.zip', label: 'ZIP' },
+  { key: 'address.country', label: 'Country' },
+  { key: 'idType', label: 'ID Type', format: formatIdType },
+  { key: 'idNumber', label: 'ID Number' }
+]
+
+// Only the fields that actually changed from the player's previous
+// (rejected) submission -- the whole point is a quick "what did they fix"
+// view, not a full re-listing of every field.
+const changedFields = computed(() => {
+  const prev = selectedSubmission.value?.previousSubmission
+  if (!prev) return []
+  const current = selectedSubmission.value
+  return DIFF_FIELDS
+    .map(f => {
+      const before = getPath(prev, f.key)
+      const after = getPath(current, f.key)
+      if ((before || '') === (after || '')) return null
+      const fmt = f.format || (v => v || '—')
+      return { label: f.label, before: fmt(before), after: fmt(after) }
+    })
+    .filter(Boolean)
+})
 </script>
