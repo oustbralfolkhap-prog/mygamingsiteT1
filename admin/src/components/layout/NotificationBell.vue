@@ -18,7 +18,7 @@
       <div
         v-if="open"
         v-click-outside="() => (open = false)"
-        class="absolute right-0 mt-2 w-80 max-w-[90vw] glass rounded-xl border border-outline-variant shadow-xl overflow-hidden z-50"
+        class="notif-dropdown absolute right-0 mt-2 w-80 max-w-[90vw] rounded-xl border border-outline-variant shadow-xl overflow-hidden z-50"
       >
         <div class="flex items-center justify-between px-md py-sm border-b border-outline-variant bg-surface-container-low">
           <span class="text-sm font-display font-semibold text-on-surface">Notifications</span>
@@ -100,6 +100,17 @@ const vClickOutside = {
 </script>
 
 <style scoped>
+/* The shared .glass utility (60% opacity) is meant for cards sitting inline
+   in the page's own background, not a floating panel over arbitrary live
+   content -- at that opacity, text/colors from whatever happens to be
+   underneath (e.g. a status pill) show through clearly enough to read.
+   Matches Snackbar.vue's near-opaque floating-panel background instead. */
+.notif-dropdown {
+  background: rgba(15, 15, 20, 0.97);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
 .dropdown-enter-active,
 .dropdown-leave-active {
   transition: all 0.15s ease;
