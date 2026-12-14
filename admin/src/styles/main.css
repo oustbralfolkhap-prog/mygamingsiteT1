@@ -26,14 +26,16 @@
     margin: 0;
   }
 
-  /* Every <select class="input-field"> across the admin was relying on
-     each browser's own native dropdown arrow, which Chrome/WebKit renders
-     flush against the far edge of the padding box -- looked like it was
-     floating way off to the right compared to the rest of the field.
-     Swapping in our own inset chevron (colored to match the muted
-     on-surface-variant token used everywhere else) and padding the text
-     away from it fixes every select at once, not just one screen. */
-  select.input-field {
+  /* Every <select> across the admin was relying on each browser's own
+     native dropdown arrow, which Chrome/WebKit renders flush against the
+     far edge of the padding box -- looked like it was floating way off to
+     the right compared to the rest of the field. Swapping in our own inset
+     chevron (colored to match the muted on-surface-variant token used
+     everywhere else) and padding the text away from it fixes every select
+     at once, not just one screen. Unqualified (not just .input-field) since
+     several filter bars (Reports, Audit Log, Spin Wheel Stats) build their
+     own one-off select styling inline rather than using that class. */
+  select {
     -webkit-appearance: none;
     -moz-appearance: none;
     appearance: none;
@@ -42,6 +44,17 @@
     background-repeat: no-repeat;
     background-position: right 0.9rem center;
     background-size: 1.1rem;
+  }
+
+  /* Native <input type="date"> calendar-picker icon (and the calendar
+     popup itself) defaults to the light-theme rendering in every browser --
+     a dark icon on this app's near-black field backgrounds, so it was
+     effectively invisible. `color-scheme: dark` tells the browser to use
+     its own dark-mode form-control rendering instead, no custom icon
+     needed. Same root cause would hit any future type="date"/"time"/etc.
+     field, so this is unqualified rather than scoped to one screen. */
+  input[type="date"] {
+    color-scheme: dark;
   }
 }
 
