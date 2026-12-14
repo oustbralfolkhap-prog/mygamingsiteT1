@@ -112,8 +112,12 @@ onMounted(() => {
   if (!socket) return
   socket.on('payment_submitted', onPaymentSubmitted)
   socket.on('payment_resolved', onPaymentResolved)
-  socket.on('link_payment_submitted', onPaymentSubmitted)
-  socket.on('link_payment_updated', onPaymentResolved)
+  // Deliberately NOT listening to link_payment_submitted/link_payment_updated
+  // here -- those are card/Google Pay/Apple Pay/Clover deposits, resolved
+  // automatically by Clover's webhook with no admin action needed, so they'd
+  // just be a false "money received" alert for a checkout that may still
+  // fail or get abandoned. LinkPayments.vue still listens to both directly
+  // for its own in-page live list.
   socket.on('withdrawal_submitted', onWithdrawalSubmitted)
   socket.on('withdrawal_resolved', onWithdrawalResolved)
   socket.on('kyc_submitted', onKycSubmitted)
@@ -126,8 +130,6 @@ onUnmounted(() => {
   if (!socket) return
   socket.off('payment_submitted', onPaymentSubmitted)
   socket.off('payment_resolved', onPaymentResolved)
-  socket.off('link_payment_submitted', onPaymentSubmitted)
-  socket.off('link_payment_updated', onPaymentResolved)
   socket.off('withdrawal_submitted', onWithdrawalSubmitted)
   socket.off('withdrawal_resolved', onWithdrawalResolved)
   socket.off('kyc_submitted', onKycSubmitted)
