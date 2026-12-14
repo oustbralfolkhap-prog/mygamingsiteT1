@@ -140,12 +140,16 @@
                 </div>
 
                 <!-- User Payout QR Image (Optional) -->
-                <div v-if="selectedRequest.receiverQrUrl" class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
+                <div v-if="selectedRequest.receiverQrUrl || loadingDetail" class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
                   <p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-sm">Player Payout QR Code</p>
                   <div class="aspect-video bg-surface-container rounded-lg flex items-center justify-center border border-outline-variant/30 overflow-hidden relative group">
-                    <img :src="selectedRequest.receiverQrUrl" 
+                    <img v-if="selectedRequest.receiverQrUrl" :src="selectedRequest.receiverQrUrl"
                       class="w-full h-full object-contain cursor-zoom-in group-hover:scale-102 transition-transform duration-300"
                       @click="openLightbox(selectedRequest.receiverQrUrl)" />
+                    <div v-else class="flex flex-col items-center gap-sm text-on-surface-variant">
+                      <span class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
+                      <p class="text-[10px] uppercase tracking-wider">Loading...</p>
+                    </div>
                   </div>
                 </div>
 
@@ -168,14 +172,18 @@
                 </div>
 
                 <!-- Payout Completion Receipt (For Approved Requests) -->
-                <div v-if="selectedRequest.status === 'approved' && selectedRequest.proofUrl" class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
+                <div v-if="selectedRequest.status === 'approved' && (selectedRequest.proofUrl || loadingDetail)" class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
                   <p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-sm">Payout Screenshot Receipt</p>
                   <div class="aspect-video bg-surface-container rounded-lg flex items-center justify-center border border-outline-variant/30 overflow-hidden relative group">
-                    <img :src="selectedRequest.proofUrl" 
+                    <img v-if="selectedRequest.proofUrl" :src="selectedRequest.proofUrl"
                       class="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
                       @click="openLightbox(selectedRequest.proofUrl)" />
-                    <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                    <div v-if="selectedRequest.proofUrl" class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                       <span class="material-symbols-outlined text-white text-2xl">zoom_in</span>
+                    </div>
+                    <div v-else class="flex flex-col items-center gap-sm text-on-surface-variant">
+                      <span class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
+                      <p class="text-[10px] uppercase tracking-wider">Loading...</p>
                     </div>
                   </div>
                 </div>
@@ -488,6 +496,7 @@ const lightboxImage        = ref(null)
 
 const activePanelTab  = ref('verification') // 'verification' or 'dossier'
 const loadingDossier  = ref(false)
+const loadingDetail   = ref(false)
 const dossier         = ref(null)
 
 const payoutForm = ref({
@@ -668,6 +677,7 @@ watch(selectedRequest, (newVal) => {
 // detail route for the actual images once staff opens a specific row.
 async function selectRequest(w) {
   selectedRequest.value = w
+  loadingDetail.value = true
   try {
     const { data } = await api.get(`/withdrawals/admin/requests/${w.id}`)
     if (selectedRequest.value?.id === w.id) {
@@ -675,6 +685,8 @@ async function selectRequest(w) {
     }
   } catch (e) {
     console.error('Failed to fetch withdrawal request detail', e)
+  } finally {
+    if (selectedRequest.value?.id === w.id) loadingDetail.value = false
   }
 }
 

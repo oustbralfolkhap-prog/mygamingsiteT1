@@ -161,13 +161,19 @@
               <div class="grid grid-cols-2 gap-md">
                 <div>
                   <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px] mb-xs">Front of ID</p>
-                  <img :src="selectedSubmission.idFrontUrl" class="w-full h-32 object-cover rounded-xl border border-outline-variant/30 cursor-pointer hover:opacity-90"
+                  <img v-if="selectedSubmission.idFrontUrl" :src="selectedSubmission.idFrontUrl" class="w-full h-32 object-cover rounded-xl border border-outline-variant/30 cursor-pointer hover:opacity-90"
                     @click="openLightbox(selectedSubmission.idFrontUrl)" />
+                  <div v-else class="w-full h-32 rounded-xl border border-outline-variant/30 bg-surface-container flex items-center justify-center">
+                    <span class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
+                  </div>
                 </div>
-                <div v-if="selectedSubmission.idBackUrl">
+                <div v-if="selectedSubmission.idBackUrl || loadingDetail">
                   <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px] mb-xs">Back of ID</p>
-                  <img :src="selectedSubmission.idBackUrl" class="w-full h-32 object-cover rounded-xl border border-outline-variant/30 cursor-pointer hover:opacity-90"
+                  <img v-if="selectedSubmission.idBackUrl" :src="selectedSubmission.idBackUrl" class="w-full h-32 object-cover rounded-xl border border-outline-variant/30 cursor-pointer hover:opacity-90"
                     @click="openLightbox(selectedSubmission.idBackUrl)" />
+                  <div v-else class="w-full h-32 rounded-xl border border-outline-variant/30 bg-surface-container flex items-center justify-center">
+                    <span class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
+                  </div>
                 </div>
               </div>
 

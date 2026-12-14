@@ -157,13 +157,17 @@
                 <p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-md">Payment Proof Screenshot</p>
                 <div class="aspect-video bg-surface-container rounded-lg flex items-center justify-center border border-outline-variant/30 overflow-hidden relative group">
                   <template v-if="selectedPayment.proofUrl">
-                    <img :src="selectedPayment.proofUrl" 
+                    <img :src="selectedPayment.proofUrl"
                       class="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
                       @click="openLightbox(selectedPayment.proofUrl)" />
                     <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                       <span class="material-symbols-outlined text-white text-2xl">zoom_in</span>
                     </div>
                   </template>
+                  <div v-else-if="loadingProof" class="flex flex-col items-center gap-sm text-on-surface-variant">
+                    <span class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
+                    <p class="text-[10px] uppercase tracking-wider">Loading screenshot...</p>
+                  </div>
                   <div v-else class="text-center">
                     <span class="material-symbols-outlined text-on-surface-variant text-5xl block mb-sm">image</span>
                     <p class="text-xs text-on-surface-variant">No screenshot provided</p>
@@ -351,6 +355,7 @@ const payments          = ref([])
 const processingPayment = ref(false)
 const userHistory       = ref([])
 const loadingHistory    = ref(false)
+const loadingProof      = ref(false)
 
 const showGatewayModal  = ref(false)
 const loadingGateways   = ref(false)
@@ -531,6 +536,7 @@ async function fetchPayments() {
 // the actual proof image once staff opens a specific row.
 async function selectPayment(payment) {
   selectedPayment.value = payment
+  loadingProof.value = true
   try {
     const { data } = await api.get(`/admin/payments/${payment.id}`)
     if (selectedPayment.value?.id === payment.id) {
@@ -538,6 +544,8 @@ async function selectPayment(payment) {
     }
   } catch (e) {
     console.error('Failed to fetch payment detail', e)
+  } finally {
+    if (selectedPayment.value?.id === payment.id) loadingProof.value = false
   }
 }
 
