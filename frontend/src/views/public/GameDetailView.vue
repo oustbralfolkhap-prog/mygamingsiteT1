@@ -15,7 +15,7 @@
         <p class="text-on-surface-variant text-base md:text-lg leading-relaxed mb-xl">
           This game is currently being updated by the provider and is temporarily unavailable. Please try again later, or pick another game below.
         </p>
-        <router-link to="/games" class="btn-primary inline-flex items-center gap-2 shadow-gold no-underline">
+        <router-link to="/games" class="btn-primary inline-flex items-center gap-2 shadow-gold no-underline mb-xl">
           <span class="material-symbols-outlined text-sm">sports_esports</span>
           BROWSE OTHER GAMES
         </router-link>
