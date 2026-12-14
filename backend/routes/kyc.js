@@ -61,6 +61,27 @@ router.post('/submit', protect, async (req, res) => {
       return res.status(400).json({ success: false, message: `Please provide: ${missing.join(', ')}.` });
     }
 
+    // Mirrors KycView.vue's own validation -- these are format checks, not
+    // just presence, so a request that skips the frontend (or a stale
+    // client) can't still land garbage data (e.g. a ZIP of letters, a name
+    // of digits) for an admin to review.
+    const NAME_RE = /^[\p{L}][\p{L}\s'-]*$/u;
+    const US_ZIP_RE = /^\d{5}(-\d{4})?$/;
+    const GENERIC_POSTAL_RE = /^[A-Za-z0-9][A-Za-z0-9\s-]{1,9}$/;
+    const invalid = [];
+    if (!NAME_RE.test(legalFirstName.trim())) invalid.push('first name');
+    if (!NAME_RE.test(legalLastName.trim())) invalid.push('last name');
+    if (legalMiddleName?.trim() && !NAME_RE.test(legalMiddleName.trim())) invalid.push('middle name');
+    if (/^\d+$/.test(state.trim())) invalid.push('state');
+    if (/^\d+$/.test(city.trim())) invalid.push('city');
+    const trimmedZip = zip.trim();
+    const zipValid = (country || 'United States').trim() === 'United States' ? US_ZIP_RE.test(trimmedZip) : GENERIC_POSTAL_RE.test(trimmedZip);
+    if (!zipValid) invalid.push('ZIP code');
+    if (!/^[A-Za-z0-9\s-]{4,30}$/.test(idNumber.trim())) invalid.push('ID number');
+    if (invalid.length) {
+      return res.status(400).json({ success: false, message: `Please enter a valid ${invalid.join(', ')}.` });
+    }
+
     const dob = new Date(dateOfBirth);
     const age = (Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
     if (isNaN(dob.getTime()) || age < 18) {

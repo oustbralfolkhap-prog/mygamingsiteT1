@@ -34,7 +34,11 @@
         </div>
 
         <!-- Status banner (pending / approved / rejected) -->
-        <section v-if="kycStatus !== 'not_submitted'" class="glass rounded-xl p-lg flex items-center gap-md mb-lg"
+        <!-- Hidden on the review step: once a rejected player has edited and
+             moved on to Review & Submit, this still-visible "Rejected" banner
+             reads as if the brand-new submission they're about to send was
+             already rejected, not the old one they're replacing. -->
+        <section v-if="kycStatus !== 'not_submitted' && uiStep !== 'review'" class="glass rounded-xl p-lg flex items-center gap-md mb-lg"
           :class="statusBannerClass">
           <span class="material-symbols-outlined text-3xl shrink-0">{{ statusIcon }}</span>
           <div class="min-w-0">
@@ -62,7 +66,9 @@
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Middle Name <span class="normal-case font-normal">(optional)</span></label>
-                <input v-model="form.legalMiddleName" placeholder="Enter middle name (optional)" class="input-field" />
+                <input v-model="form.legalMiddleName" @input="errors.legalMiddleName = ''" :ref="el => fieldRefs.legalMiddleName = el"
+                  placeholder="Enter middle name (optional)" class="input-field" :class="errors.legalMiddleName ? '!border-error' : ''" />
+                <p v-if="errors.legalMiddleName" class="text-error text-xs mt-1">{{ errors.legalMiddleName }}</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Last Name <span class="text-primary">*</span></label>
@@ -195,7 +201,15 @@
                 @drop.prevent="handleDrop($event, 'idFrontUrl', 'front')"
                 class="cursor-pointer border-2 border-dashed rounded-xl p-lg text-center transition-colors relative overflow-hidden"
                 :class="form.idFrontUrl ? 'border-primary/50' : errors.idFrontUrl ? '!border-error' : dragOver.front ? 'border-primary bg-primary/5' : 'border-outline-variant hover:border-primary/40'">
-                <img v-if="form.idFrontUrl" :src="form.idFrontUrl" class="w-full h-36 object-contain rounded-lg mx-auto" />
+                <template v-if="form.idFrontUrl">
+                  <img :src="form.idFrontUrl" class="w-full h-36 object-contain rounded-lg mx-auto" />
+                  <button type="button" @click.stop="removeDocument('idFrontUrl', 'front')"
+                    class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 hover:bg-error text-white flex items-center justify-center transition-colors cursor-pointer"
+                    aria-label="Remove uploaded document">
+                    <span class="material-symbols-outlined text-base">close</span>
+                  </button>
+                  <p class="text-[10px] text-on-surface-variant mt-xs">Click image to replace, or use the ✕ to remove.</p>
+                </template>
                 <template v-else>
                   <span class="material-symbols-outlined text-3xl text-on-surface-variant block mb-xs">cloud_upload</span>
                   <p class="text-xs text-on-surface">Drag and drop your document here, or <span class="text-primary font-bold">browse files</span></p>
@@ -213,7 +227,14 @@
                 @drop.prevent="handleDrop($event, 'idBackUrl', 'back')"
                 class="cursor-pointer border-2 border-dashed rounded-xl p-md text-center transition-colors relative overflow-hidden"
                 :class="form.idBackUrl ? 'border-primary/50' : dragOver.back ? 'border-primary bg-primary/5' : 'border-outline-variant hover:border-primary/40'">
-                <img v-if="form.idBackUrl" :src="form.idBackUrl" class="w-full h-24 object-contain rounded-lg mx-auto" />
+                <template v-if="form.idBackUrl">
+                  <img :src="form.idBackUrl" class="w-full h-24 object-contain rounded-lg mx-auto" />
+                  <button type="button" @click.stop="removeDocument('idBackUrl', 'back')"
+                    class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 hover:bg-error text-white flex items-center justify-center transition-colors cursor-pointer"
+                    aria-label="Remove uploaded document">
+                    <span class="material-symbols-outlined text-base">close</span>
+                  </button>
+                </template>
                 <p v-else class="text-xs text-on-surface-variant">Drag and drop, or <span class="text-primary font-bold">browse files</span></p>
               </div>
               <input type="file" ref="backFileInput" class="hidden" accept="image/*" @change="e => handleFileInputChange(e, 'idBackUrl')" />
@@ -530,6 +551,15 @@ function handleDrop(event, field, which) {
   if (file) processFile(file, field)
 }
 
+function removeDocument(field, which) {
+  form.value[field] = ''
+  // Clears the <input type="file">'s own value too -- otherwise re-selecting
+  // the exact same file after removing it wouldn't fire 'change' at all,
+  // since the browser only fires it on an actual value change.
+  const input = which === 'front' ? frontFileInput.value : backFileInput.value
+  if (input) input.value = ''
+}
+
 function formatDate(d) {
   if (!d) return ''
   return new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
@@ -541,12 +571,33 @@ function formatIdType(type) {
 
 // Order matters: this is the order fields are scrolled to when more than
 // one is invalid, so it should follow the form's visual top-to-bottom flow.
-const FIELD_ORDER = ['legalFirstName', 'legalLastName', 'dateOfBirth', 'nationality', 'country', 'state', 'city', 'zip', 'street', 'idNumber', 'idFrontUrl']
+const FIELD_ORDER = ['legalFirstName', 'legalMiddleName', 'legalLastName', 'dateOfBirth', 'nationality', 'country', 'state', 'city', 'zip', 'street', 'idNumber', 'idFrontUrl']
+
+// Letters (incl. accented), spaces, hyphens, and apostrophes only -- catches
+// stray digits/symbols without rejecting real names like "Mary-Jane O'Neil".
+const NAME_RE = /^[\p{L}][\p{L}\s'-]*$/u
+// Most non-US postal codes mix letters and digits (e.g. Canada "A1A 1A1",
+// UK "SW1A 1AA") -- only US has a fixed digits-only format, so that's the
+// one case this can actually validate strictly without false-rejecting a
+// real address from a player anywhere else.
+const US_ZIP_RE = /^\d{5}(-\d{4})?$/
+const GENERIC_POSTAL_RE = /^[A-Za-z0-9][A-Za-z0-9\s-]{1,9}$/
 
 function continueToReview() {
   const next = {}
-  if (!form.value.legalFirstName.trim()) next.legalFirstName = 'First name is required.'
-  if (!form.value.legalLastName.trim()) next.legalLastName = 'Last name is required.'
+  if (!form.value.legalFirstName.trim()) {
+    next.legalFirstName = 'First name is required.'
+  } else if (!NAME_RE.test(form.value.legalFirstName.trim())) {
+    next.legalFirstName = 'First name can only contain letters.'
+  }
+  if (!form.value.legalLastName.trim()) {
+    next.legalLastName = 'Last name is required.'
+  } else if (!NAME_RE.test(form.value.legalLastName.trim())) {
+    next.legalLastName = 'Last name can only contain letters.'
+  }
+  if (form.value.legalMiddleName.trim() && !NAME_RE.test(form.value.legalMiddleName.trim())) {
+    next.legalMiddleName = 'Middle name can only contain letters.'
+  }
   if (!form.value.dateOfBirth) {
     next.dateOfBirth = 'Date of birth is required.'
   } else {
@@ -556,11 +607,29 @@ function continueToReview() {
   }
   if (!form.value.nationality) next.nationality = 'Please select your nationality.'
   if (!form.value.country) next.country = 'Please select your country of residence.'
-  if (!form.value.state.trim()) next.state = 'State / province is required.'
-  if (!form.value.city.trim()) next.city = 'City is required.'
-  if (!form.value.zip.trim()) next.zip = 'ZIP code is required.'
+  if (!form.value.state.trim()) {
+    next.state = 'State / province is required.'
+  } else if (/^\d+$/.test(form.value.state.trim())) {
+    next.state = 'Please enter a valid state or province.'
+  }
+  if (!form.value.city.trim()) {
+    next.city = 'City is required.'
+  } else if (/^\d+$/.test(form.value.city.trim())) {
+    next.city = 'Please enter a valid city.'
+  }
+  if (!form.value.zip.trim()) {
+    next.zip = 'ZIP code is required.'
+  } else {
+    const zip = form.value.zip.trim()
+    const isValid = form.value.country === 'United States' ? US_ZIP_RE.test(zip) : GENERIC_POSTAL_RE.test(zip)
+    if (!isValid) next.zip = form.value.country === 'United States' ? 'Enter a valid 5-digit US ZIP code.' : 'Please enter a valid postal code.'
+  }
   if (!form.value.street.trim()) next.street = 'Street address is required.'
-  if (!form.value.idNumber.trim()) next.idNumber = 'ID number is required.'
+  if (!form.value.idNumber.trim()) {
+    next.idNumber = 'ID number is required.'
+  } else if (!/^[A-Za-z0-9\s-]{4,30}$/.test(form.value.idNumber.trim())) {
+    next.idNumber = 'Enter a valid ID number (4-30 letters/numbers).'
+  }
   if (!form.value.idFrontUrl) next.idFrontUrl = 'Please upload the front of your ID.'
 
   errors.value = next
