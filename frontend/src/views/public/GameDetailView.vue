@@ -645,6 +645,9 @@
                 <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Confirm Password</label>
                 <div class="relative">
                   <input v-model="resetPasswordForm.confirmPassword" :type="resetPasswordVisible ? 'text' : 'password'" placeholder="Confirm new password" class="input-field w-full pr-10" />
+                  <button @click="resetPasswordVisible = !resetPasswordVisible" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors bg-transparent border-0 cursor-pointer">
+                    <span class="material-symbols-outlined text-sm">{{ resetPasswordVisible ? 'visibility_off' : 'visibility' }}</span>
+                  </button>
                 </div>
                 <p v-if="resetPasswordError" class="text-xs text-error mt-1">⚠️ {{ resetPasswordError }}</p>
               </div>
