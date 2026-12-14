@@ -57,6 +57,7 @@ router.post('/submit', protect, async (req, res) => {
     if (!['passport', 'national_id', 'drivers_license'].includes(idType)) missing.push('ID type');
     if (!idNumber?.trim()) missing.push('ID number');
     if (!idFrontUrl) missing.push('front of ID photo');
+    if (!idBackUrl) missing.push('back of ID photo');
     if (missing.length) {
       return res.status(400).json({ success: false, message: `Please provide: ${missing.join(', ')}.` });
     }
@@ -95,7 +96,7 @@ router.post('/submit', protect, async (req, res) => {
     // concurrency handling, so it won't be a clean 2x).
     const [uploadedFrontUrl, uploadedBackUrl] = await Promise.all([
       uploadImage(idFrontUrl, 'kyc', true),
-      idBackUrl ? uploadImage(idBackUrl, 'kyc', true) : Promise.resolve(undefined)
+      uploadImage(idBackUrl, 'kyc', true)
     ]);
 
     const submission = await KycSubmission.create({

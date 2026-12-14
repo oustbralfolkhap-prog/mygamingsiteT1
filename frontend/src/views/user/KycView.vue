@@ -221,12 +221,12 @@
             </div>
 
             <div class="space-y-xs">
-              <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Back of ID <span class="normal-case font-normal">(if applicable)</span></label>
-              <div @click="triggerFileInput('back')"
+              <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Back of ID <span class="text-primary">*</span></label>
+              <div @click="triggerFileInput('back')" :ref="el => fieldRefs.idBackUrl = el"
                 @dragover.prevent="dragOver.back = true" @dragleave.prevent="dragOver.back = false"
                 @drop.prevent="handleDrop($event, 'idBackUrl', 'back')"
                 class="cursor-pointer border-2 border-dashed rounded-xl p-md text-center transition-colors relative overflow-hidden"
-                :class="form.idBackUrl ? 'border-primary/50' : dragOver.back ? 'border-primary bg-primary/5' : 'border-outline-variant hover:border-primary/40'">
+                :class="form.idBackUrl ? 'border-primary/50' : errors.idBackUrl ? '!border-error' : dragOver.back ? 'border-primary bg-primary/5' : 'border-outline-variant hover:border-primary/40'">
                 <template v-if="form.idBackUrl">
                   <img :src="form.idBackUrl" class="w-full h-24 object-contain rounded-lg mx-auto" />
                   <button type="button" @click.stop="removeDocument('idBackUrl', 'back')"
@@ -237,6 +237,7 @@
                 </template>
                 <p v-else class="text-xs text-on-surface-variant">Drag and drop, or <span class="text-primary font-bold">browse files</span></p>
               </div>
+              <p v-if="errors.idBackUrl" class="text-error text-xs mt-1">{{ errors.idBackUrl }}</p>
               <input type="file" ref="backFileInput" class="hidden" accept="image/*" @change="e => handleFileInputChange(e, 'idBackUrl')" />
             </div>
           </div>
@@ -571,7 +572,7 @@ function formatIdType(type) {
 
 // Order matters: this is the order fields are scrolled to when more than
 // one is invalid, so it should follow the form's visual top-to-bottom flow.
-const FIELD_ORDER = ['legalFirstName', 'legalMiddleName', 'legalLastName', 'dateOfBirth', 'nationality', 'country', 'state', 'city', 'zip', 'street', 'idNumber', 'idFrontUrl']
+const FIELD_ORDER = ['legalFirstName', 'legalMiddleName', 'legalLastName', 'dateOfBirth', 'nationality', 'country', 'state', 'city', 'zip', 'street', 'idNumber', 'idFrontUrl', 'idBackUrl']
 
 // Letters (incl. accented), spaces, hyphens, and apostrophes only -- catches
 // stray digits/symbols without rejecting real names like "Mary-Jane O'Neil".
@@ -631,6 +632,7 @@ function continueToReview() {
     next.idNumber = 'Enter a valid ID number (4-30 letters/numbers).'
   }
   if (!form.value.idFrontUrl) next.idFrontUrl = 'Please upload the front of your ID.'
+  if (!form.value.idBackUrl) next.idBackUrl = 'Please upload the back of your ID.'
 
   errors.value = next
   const firstInvalid = FIELD_ORDER.find(key => next[key])

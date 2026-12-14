@@ -255,7 +255,10 @@ const kycSubmissionSchema = new mongoose.Schema({
   idType: { type: String, enum: ['passport', 'national_id', 'drivers_license'], required: true },
   idNumber: { type: String, required: true },
   idFrontUrl: { type: String, required: true },
-  idBackUrl: { type: String },
+  // Required going forward (see routes/kyc.js's /submit validation) --
+  // existing older submissions made before this was mandatory can still
+  // have none; this only enforces it on new document creation/saves.
+  idBackUrl: { type: String, required: true },
   status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
   rejectionReason: { type: String },
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
