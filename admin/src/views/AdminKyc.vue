@@ -195,7 +195,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { io } from 'socket.io-client'
+import { connectAdminSocket, getAdminSocket } from '@/composables/useAdminSocket'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -209,7 +209,6 @@ const filter = ref('Pending')
 const rejectionReason = ref('')
 const processing = ref(false)
 const loadingDetail = ref(false)
-let socket = null
 
 const hasApprovedDuplicate = computed(() => selectedSubmission.value?.duplicates?.some(d => d.status === 'approved'))
 
@@ -274,35 +273,28 @@ onMounted(() => {
 
 onUnmounted(disconnectSocket)
 
+// A player just submitted (or resubmitted after a rejection) -- refresh
+// the list live instead of leaving this page showing stale data until a
+// manual reload.
+function handleKycSubmitted(submission) {
+  ui.info(`New KYC submission from ${submission.userId?.name || 'a player'}`)
+  refreshSubmissions().catch(() => ui.error('Failed to refresh KYC submissions'))
+}
+
+// This page used to open its own socket.io connection; it now attaches its
+// own listener to the single shared connection every admin page uses (see
+// useAdminSocket.js) and detaches just that listener on unmount, leaving
+// the connection itself open for the rest of the panel.
 function connectSocket() {
-  disconnectSocket()
-  const token = localStorage.getItem('us_token')
-  if (!token) return
-
-  const socketUrl = import.meta.env.VITE_API_URL
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
-    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin)
-
-  socket = io(socketUrl, { auth: { token } })
-
-  socket.on('connect', () => {
-    socket.emit('join_admin_lobby')
-  })
-
-  // A player just submitted (or resubmitted after a rejection) -- refresh
-  // the list live instead of leaving this page showing stale data until a
-  // manual reload.
-  socket.on('kyc_submitted', (submission) => {
-    ui.info(`New KYC submission from ${submission.userId?.name || 'a player'}`)
-    refreshSubmissions().catch(() => ui.error('Failed to refresh KYC submissions'))
-  })
+  const socket = connectAdminSocket()
+  if (!socket) return
+  socket.on('kyc_submitted', handleKycSubmitted)
 }
 
 function disconnectSocket() {
-  if (socket) {
-    socket.disconnect()
-    socket = null
-  }
+  const socket = getAdminSocket()
+  if (!socket) return
+  socket.off('kyc_submitted', handleKycSubmitted)
 }
 
 async function selectSubmission(s) {

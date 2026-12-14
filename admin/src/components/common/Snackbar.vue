@@ -14,7 +14,16 @@
         <div class="snackbar-accent" :class="`accent--${notification.type}`"></div>
         <div class="snackbar-body">
           <span class="snackbar-icon">{{ iconMap[notification.type] }}</span>
-          <p class="snackbar-message">{{ notification.message }}</p>
+          <div class="snackbar-content">
+            <p class="snackbar-message">{{ notification.message }}</p>
+            <button
+              v-if="notification.action"
+              class="snackbar-action"
+              @click="handleAction(notification)"
+            >
+              {{ notification.action.label }}
+            </button>
+          </div>
           <button
             class="snackbar-close"
             @click="ui.removeNotification(notification.id)"
@@ -30,9 +39,11 @@
 
 <script setup>
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useUiStore } from '@/store/ui'
 
 const ui = useUiStore()
+const router = useRouter()
 const notifications = computed(() => ui.notifications)
 
 const iconMap = {
@@ -40,6 +51,11 @@ const iconMap = {
   error: '❌',
   warning: '⚠️',
   info: 'ℹ️'
+}
+
+function handleAction(notification) {
+  ui.removeNotification(notification.id)
+  router.push(notification.action.to)
 }
 </script>
 
@@ -110,14 +126,38 @@ const iconMap = {
   line-height: 1;
 }
 
-.snackbar-message {
+.snackbar-content {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.snackbar-message {
   font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
   color: rgba(255, 255, 255, 0.92);
   margin: 0;
   word-break: break-word;
+}
+
+.snackbar-action {
+  align-self: flex-start;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  background: rgba(212, 175, 55, 0.12);
+  color: #d4af37;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.snackbar-action:hover {
+  background: rgba(212, 175, 55, 0.22);
 }
 
 .snackbar--success .snackbar-message {

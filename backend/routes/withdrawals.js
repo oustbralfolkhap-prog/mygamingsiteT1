@@ -140,7 +140,7 @@ router.post('/request', protect, financialLimiter, async (req, res) => {
     // Live push to any admin currently on the Withdrawals queue -- see
     // WithdrawalQueue.vue's socket listener.
     try {
-      getIO().to('admin_lobby').emit('withdrawal_submitted', {
+      getIO().to('room:withdrawals').emit('withdrawal_submitted', {
         ...request.toObject(),
         userId: { _id: req.user._id, name: req.user.name, username: req.user.username, vipTier: req.user.vipTier }
       });
@@ -423,6 +423,14 @@ router.patch('/admin/requests/:id', async (req, res) => {
     );
     if (!request) {
       return res.status(400).json({ success: false, message: 'Request has already been processed.' });
+    }
+
+    // Live push so the pending-count nav badge (SideNav.vue) decrements
+    // instantly instead of only on next refresh.
+    try {
+      getIO().to('room:withdrawals').emit('withdrawal_resolved', { _id: request._id, status });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
     }
 
     if (status === 'approved') {

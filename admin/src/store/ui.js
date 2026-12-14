@@ -30,9 +30,11 @@ export const useUiStore = defineStore('ui', () => {
     loadingMessage.value = ''
   }
 
-  function showSnackbar(message, type = 'info', duration = 4000) {
+  // `action` is an optional { label, to } -- renders a button in Snackbar.vue
+  // that navigates to `to` (a vue-router path) then dismisses the toast.
+  function showSnackbar(message, type = 'info', duration = 4000, action = null) {
     const id = _nextId++
-    notifications.value.push({ id, message, type, duration })
+    notifications.value.push({ id, message, type, duration, action })
 
     if (duration > 0) {
       setTimeout(() => {
@@ -49,21 +51,21 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   // Shorthand helpers
-  function success(msg, duration = 4000) {
-    return showSnackbar(msg, 'success', duration)
+  function success(msg, duration = 4000, action = null) {
+    return showSnackbar(msg, 'success', duration, action)
   }
 
   // Shorthand helpers
-  function error(msg, duration = 5000) {
-    return showSnackbar(msg, 'error', duration)
+  function error(msg, duration = 5000, action = null) {
+    return showSnackbar(msg, 'error', duration, action)
   }
 
-  function warning(msg, duration = 4500) {
-    return showSnackbar(msg, 'warning', duration)
+  function warning(msg, duration = 4500, action = null) {
+    return showSnackbar(msg, 'warning', duration, action)
   }
 
-  function info(msg, duration = 4000) {
-    return showSnackbar(msg, 'info', duration)
+  function info(msg, duration = 4000, action = null) {
+    return showSnackbar(msg, 'info', duration, action)
   }
 
   return {

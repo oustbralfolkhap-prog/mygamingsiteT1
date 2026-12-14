@@ -334,7 +334,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
-import { io } from 'socket.io-client'
+import { connectAdminSocket, getAdminSocket } from '@/composables/useAdminSocket'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
@@ -368,7 +368,6 @@ const gatewayForm = ref({
 
 const pollingInterval = ref(null)
 let isPolling = false
-let socket = null
 
 // Self-hosted (public/sounds/) -- the previous CDN URL here started 403ing,
 // so this chime silently never played for anyone either.
@@ -421,38 +420,31 @@ const handleVisibility = () => {
   else startPolling()
 }
 
+// A player just submitted a new deposit confirmation -- show it instantly
+// instead of waiting for the next poll tick.
+function handlePaymentSubmitted(payment) {
+  const mapped = mapPayment(payment)
+  if (payments.value.some(p => p.id === mapped.id)) return
+  payments.value.unshift(mapped)
+  notificationSound.currentTime = 0
+  notificationSound.play().catch(() => {})
+  ui.success(`New payment received from ${mapped.user} — $${mapped.amount}`)
+}
+
+// This page used to open its own socket.io connection; it now attaches its
+// own listener to the single shared connection every admin page uses (see
+// useAdminSocket.js) and detaches just that listener on unmount, leaving
+// the connection itself open for the rest of the panel.
 function connectSocket() {
-  disconnectSocket()
-  const token = localStorage.getItem('us_token')
-  if (!token) return
-
-  const socketUrl = import.meta.env.VITE_API_URL
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
-    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin)
-
-  socket = io(socketUrl, { auth: { token } })
-
-  socket.on('connect', () => {
-    socket.emit('join_admin_lobby')
-  })
-
-  // A player just submitted a new deposit confirmation -- show it instantly
-  // instead of waiting for the next poll tick.
-  socket.on('payment_submitted', (payment) => {
-    const mapped = mapPayment(payment)
-    if (payments.value.some(p => p.id === mapped.id)) return
-    payments.value.unshift(mapped)
-    notificationSound.currentTime = 0
-    notificationSound.play().catch(() => {})
-    ui.success(`New payment received from ${mapped.user} — $${mapped.amount}`)
-  })
+  const socket = connectAdminSocket()
+  if (!socket) return
+  socket.on('payment_submitted', handlePaymentSubmitted)
 }
 
 function disconnectSocket() {
-  if (socket) {
-    socket.disconnect()
-    socket = null
-  }
+  const socket = getAdminSocket()
+  if (!socket) return
+  socket.off('payment_submitted', handlePaymentSubmitted)
 }
 
 onMounted(async () => {

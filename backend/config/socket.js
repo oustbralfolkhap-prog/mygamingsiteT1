@@ -7,6 +7,16 @@ const { ChatThread } = require('../models/index');
 
 let ioInstance = null;
 
+// One room per admin-notification category, each gated by the matching
+// permission key -- see the auto-join logic in the connection handler below.
+const ADMIN_NOTIFICATION_ROOMS = ['room:payments', 'room:withdrawals', 'room:kyc', 'room:chat'];
+const ADMIN_ROOM_PERMISSION = {
+  'room:payments': 'payments',
+  'room:withdrawals': 'withdrawals',
+  'room:kyc': 'kyc',
+  'room:chat': 'chat'
+};
+
 // Without this, io.emit()/io.to(room).emit() only reaches sockets connected
 // to the same Node process -- fine at 1 Railway replica, but the moment
 // replicas are scaled up, balance/notification/chat/admin-alert events would
@@ -110,6 +120,24 @@ function initSocket(server) {
     // without the client having to explicitly subscribe to anything.
     socket.join(socket.user._id.toString());
 
+    // Auto-join one room per admin-notification category the user actually
+    // holds the matching permission for -- superadmin gets all four,
+    // unconditionally. Server-authoritative (no client request needed) so
+    // rooms are joined before any admin page's own code runs, and so a
+    // client can't ask to join a category it doesn't hold. Each category is
+    // its own room (not one shared "admin_lobby") specifically so a staff
+    // member who only holds e.g. `chat` never receives payment/withdrawal/
+    // KYC payloads just by being connected -- broadcasting everything into
+    // one shared room would leak those categories to anyone in it.
+    if (socket.user.role === 'superadmin') {
+      ADMIN_NOTIFICATION_ROOMS.forEach(room => socket.join(room));
+    } else if (socket.user.role === 'staff') {
+      const perms = socket.user.permissions || [];
+      ADMIN_NOTIFICATION_ROOMS.forEach(room => {
+        if (perms.includes(ADMIN_ROOM_PERMISSION[room])) socket.join(room);
+      });
+    }
+
     // Handle joining a support thread room — verify the socket's user actually
     // owns this thread (or is staff) before letting them listen in, otherwise
     // any logged-in user could eavesdrop on any other user's private chat by
@@ -137,17 +165,6 @@ function initSocket(server) {
       if (!threadId) return;
       socket.leave(threadId.toString());
       debugLog(`[SOCKET ROOM] Socket ${socket.id} left thread room: ${threadId}`);
-    });
-
-    // Handle joining the admin dashboard global lobby
-    socket.on('join_admin_lobby', () => {
-      const isStaff = socket.user.role === 'superadmin' || (socket.user.role === 'staff' && (socket.user.permissions || []).includes('chat'));
-      if (isStaff) {
-        socket.join('admin_lobby');
-        debugLog(`[SOCKET ROOM] Staff ${socket.user.email} joined admin_lobby`);
-      } else {
-        console.warn(`[SOCKET WARN] Non-staff user ${socket.user.email} tried to join admin_lobby`);
-      }
     });
 
     // Handle disconnecting

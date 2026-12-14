@@ -61,7 +61,7 @@ router.post('/submit', protect, financialLimiter, async (req, res) => {
     // name/username/vipTier fields the queue UI needs, so no extra populate
     // round trip is needed just to shape this payload.
     try {
-      getIO().to('admin_lobby').emit('payment_submitted', {
+      getIO().to('room:payments').emit('payment_submitted', {
         ...confirmation.toObject(),
         userId: { _id: req.user._id, name: req.user.name, username: req.user.username, vipTier: req.user.vipTier }
       });

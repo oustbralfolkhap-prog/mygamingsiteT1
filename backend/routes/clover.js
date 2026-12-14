@@ -102,7 +102,7 @@ router.post('/checkout-session', protect, financialLimiter, async (req, res) => 
     // LinkPayments.vue's socket listener. Mirrors routes/payments.js's
     // 'payment_submitted' emit for the manual-review queue.
     try {
-      getIO().to('admin_lobby').emit('link_payment_submitted', {
+      getIO().to('room:payments').emit('link_payment_submitted', {
         ...confirmation.toObject(),
         userId: { _id: req.user._id, name: req.user.name, username: req.user.username, vipTier: req.user.vipTier, email: req.user.email }
       });
@@ -228,7 +228,7 @@ router.post('/webhook', async (req, res) => {
     // pending->approved/rejected flip instantly instead of only on refresh --
     // just the id/status, since the row already exists client-side.
     try {
-      getIO().to('admin_lobby').emit('link_payment_updated', { _id: payment._id, status: resolvedStatus });
+      getIO().to('room:payments').emit('link_payment_updated', { _id: payment._id, status: resolvedStatus });
     } catch (socketErr) {
       console.error('[SOCKET EMIT ERROR]', socketErr.message);
     }

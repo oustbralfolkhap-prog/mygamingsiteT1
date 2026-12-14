@@ -268,7 +268,7 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
     try {
       const io = getIO();
       io.to(thread._id.toString()).emit('new_message', populated);
-      io.to('admin_lobby').emit('thread_activity', {
+      io.to('room:chat').emit('thread_activity', {
         threadId: thread._id,
         message: populated,
         unreadCount: thread.unreadCount,
@@ -304,6 +304,14 @@ router.patch('/threads/:id/assign', protect, requirePermission('chat'), async (r
       { new: true }
     ).populate('userId', 'name username isGuest');
 
+    // Live push so the pending-count nav badge (SideNav.vue) and any open
+    // support queue list stay in sync instead of only on next refresh.
+    try {
+      getIO().to('room:chat').emit('thread_activity', { threadId: thread._id, status: thread.status });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
+
     res.json({ success: true, data: thread });
   } catch (error) {
     console.error(error);
@@ -320,6 +328,12 @@ router.patch('/threads/:id/close', protect, requirePermission('chat'), async (re
       { new: true }
     );
 
+    try {
+      getIO().to('room:chat').emit('thread_activity', { threadId: thread._id, status: thread.status });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
+
     res.json({ success: true, data: thread });
   } catch (error) {
     console.error(error);
@@ -335,6 +349,12 @@ router.patch('/threads/:id/open', protect, requirePermission('chat'), async (req
       { status: 'open' },
       { new: true }
     );
+
+    try {
+      getIO().to('room:chat').emit('thread_activity', { threadId: thread._id, status: thread.status });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
 
     res.json({ success: true, data: thread });
   } catch (error) {

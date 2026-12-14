@@ -284,7 +284,7 @@ import { useAuthStore } from '@/store/auth'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import { io } from 'socket.io-client'
+import { connectAdminSocket, getAdminSocket } from '@/composables/useAdminSocket'
 import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
@@ -322,72 +322,85 @@ let socket = null
 const notificationSound = new Audio('/sounds/chat.mp3')
 notificationSound.volume = 0.5
 
-const connectSocket = () => {
-  disconnectSocket();
-  const socketUrl = import.meta.env.VITE_API_URL 
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
-    : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin);
-    
-  const token = localStorage.getItem('us_token');
-  
-  socket = io(socketUrl, {
-    auth: { token }
-  });
-  
-  socket.on('connect', () => {
-    socket.emit('join_admin_lobby');
-    if (selectedThread.value) {
-      socket.emit('join_thread', selectedThread.value._id || selectedThread.value.id);
-    }
-  });
-  
-  socket.on('thread_activity', async (activity) => {
-    const tIdx = threads.value.findIndex(t => (t._id || t.id) === activity.threadId.toString());
-    
-    if (tIdx !== -1) {
-      const thread = threads.value[tIdx];
-      thread.lastMessage = activity.lastMessage;
-      thread.lastMessageSenderRole = activity.lastMessageSenderRole;
-      thread.lastMessageAt = activity.lastMessageAt;
-      thread.status = activity.status;
-      
-      const isCurrent = selectedThread.value && (selectedThread.value._id || selectedThread.value.id) === activity.threadId.toString();
-      if (!isCurrent) {
-        thread.unreadCount = activity.unreadCount;
-        if (activity.message.senderRole === 'user') {
-          playChime();
-          notifyNewMessage(activity.message);
-        }
-      }
+// Re-joins the currently open thread's room on (re)connect -- e.g. a
+// network blip reconnect, since room membership doesn't survive that.
+const handleConnect = () => {
+  if (selectedThread.value) {
+    socket.emit('join_thread', selectedThread.value._id || selectedThread.value.id);
+  }
+}
 
-      threads.value.sort((a, b) => new Date(b.lastMessageAt || b.createdAt) - new Date(a.lastMessageAt || a.createdAt));
-    } else {
-      await fetchThreads();
+const handleThreadActivity = async (activity) => {
+  const tIdx = threads.value.findIndex(t => (t._id || t.id) === activity.threadId.toString());
+
+  // assign/close/open emit a minimal { threadId, status } payload (no
+  // `message`/`lastMessage*` fields) -- only the richer new-message shape
+  // carries those, so guard every access below the status-only fields.
+  if (tIdx !== -1) {
+    const thread = threads.value[tIdx];
+    if ('lastMessage' in activity) thread.lastMessage = activity.lastMessage;
+    if ('lastMessageSenderRole' in activity) thread.lastMessageSenderRole = activity.lastMessageSenderRole;
+    if ('lastMessageAt' in activity) thread.lastMessageAt = activity.lastMessageAt;
+    thread.status = activity.status;
+
+    const isCurrent = selectedThread.value && (selectedThread.value._id || selectedThread.value.id) === activity.threadId.toString();
+    if (!isCurrent && activity.message) {
+      thread.unreadCount = activity.unreadCount;
       if (activity.message.senderRole === 'user') {
         playChime();
         notifyNewMessage(activity.message);
       }
     }
-  });
 
-  socket.on('new_message', (msg) => {
-    const exists = currentMessages.value.some(m => (m._id || m.id) === (msg._id || msg.id));
-    if (!exists) {
-      currentMessages.value.push(msg);
-      if (msg.senderRole === 'user') {
-        playChime();
-        notifyNewMessage(msg);
-      }
-      nextTick(() => {
-        if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
-      });
+    threads.value.sort((a, b) => new Date(b.lastMessageAt || b.createdAt) - new Date(a.lastMessageAt || a.createdAt));
+  } else if (activity.message) {
+    await fetchThreads();
+    if (activity.message.senderRole === 'user') {
+      playChime();
+      notifyNewMessage(activity.message);
     }
-  });
+  }
+}
+
+const handleNewMessage = (msg) => {
+  const exists = currentMessages.value.some(m => (m._id || m.id) === (msg._id || msg.id));
+  if (!exists) {
+    currentMessages.value.push(msg);
+    if (msg.senderRole === 'user') {
+      playChime();
+      notifyNewMessage(msg);
+    }
+    nextTick(() => {
+      if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
+    });
+  }
+}
+
+// This page used to open its own socket.io connection; it now attaches its
+// own listeners to the single shared connection every admin page uses (see
+// useAdminSocket.js) and detaches just those listeners on unmount, leaving
+// the connection itself open for the rest of the panel.
+const connectSocket = () => {
+  socket = connectAdminSocket();
+  if (!socket) return;
+
+  socket.on('connect', handleConnect);
+  socket.on('thread_activity', handleThreadActivity);
+  socket.on('new_message', handleNewMessage);
+
+  // The shared socket may already be connected (carried over from a
+  // previous page) -- the 'connect' event above won't fire again in that
+  // case, so join the current thread's room directly too.
+  if (socket.connected && selectedThread.value) {
+    socket.emit('join_thread', selectedThread.value._id || selectedThread.value.id);
+  }
 }
 
 const disconnectSocket = () => {
   if (socket) {
-    socket.disconnect();
+    socket.off('connect', handleConnect);
+    socket.off('thread_activity', handleThreadActivity);
+    socket.off('new_message', handleNewMessage);
     socket = null;
   }
 }

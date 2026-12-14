@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/composables/useApi'
+import { disconnectAdminSocket } from '@/composables/useAdminSocket'
 
 export const useAuthStore = defineStore('auth', () => {
   const user    = ref(null)
@@ -68,6 +69,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function logout() {
     try { await api.post('/auth/logout') } catch {}
+    disconnectAdminSocket()
     token.value = null
     user.value  = null
     localStorage.removeItem('us_token')

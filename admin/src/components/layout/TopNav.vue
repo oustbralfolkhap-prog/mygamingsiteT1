@@ -26,6 +26,8 @@
         </div>
 
         <template v-if="auth.isLoggedIn">
+          <NotificationBell />
+
           <!-- Administrator Role Badge -->
           <span class="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/20 font-bold uppercase">
             {{ auth.user?.role }}
@@ -50,6 +52,7 @@
 <script setup>
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import NotificationBell from './NotificationBell.vue'
 
 const auth = useAuthStore()
 const ui   = useUiStore()

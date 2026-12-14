@@ -117,7 +117,7 @@ router.post('/submit', protect, async (req, res) => {
     // already-open admin page has no way of knowing about, leaving it
     // showing the superseded (rejected) one until a manual refresh.
     try {
-      getIO().to('admin_lobby').emit('kyc_submitted', {
+      getIO().to('room:kyc').emit('kyc_submitted', {
         ...submission.toObject(),
         userId: { _id: req.user._id, name: req.user.name, username: req.user.username, vipTier: req.user.vipTier }
       });
@@ -242,6 +242,14 @@ router.patch('/admin/submissions/:id', protect, requirePermission('kyc'), async 
     }
 
     await User.findByIdAndUpdate(submission.userId, { kycStatus: status });
+
+    // Live push so the pending-count nav badge (SideNav.vue) decrements
+    // instantly instead of only on next refresh.
+    try {
+      getIO().to('room:kyc').emit('kyc_resolved', { _id: submission._id, status });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
+    }
 
     await AuditLog.create({
       actorId: req.user._id,

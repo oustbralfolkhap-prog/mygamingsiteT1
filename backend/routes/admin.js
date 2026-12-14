@@ -2,7 +2,7 @@ const express = require('express');
 const { protect, requirePermission } = require('../middleware/auth');
 const { PERMISSION_KEYS } = require('../config/permissions');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings, SpinReward } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings, SpinReward, KycSubmission } = require('../models/index');
 const { encrypt } = require('../config/encryption');
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
@@ -92,6 +92,34 @@ router.get('/dashboard', requirePermission('dashboard'), async (req, res) => {
         recentActivity: recentLogs
       }
     });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Pending-action nav badge counts ──────────────────────────────────────────
+// Snapshot for SideNav.vue's per-item badges. Sockets only deliver events
+// going forward from connection time, so this REST endpoint is what seeds
+// (and, on any live event, refreshes) the initial counts. Every key is
+// permission-gated individually -- no router-level requirePermission -- so
+// a staff member only holding e.g. `kyc` gets `{ kyc: n }` back, not the
+// other 3 categories' counts just because they're authenticated.
+router.get('/notifications/counts', async (req, res) => {
+  try {
+    const isSuperadmin = req.user.role === 'superadmin';
+    const held = req.user.permissions || [];
+    const has = (key) => isSuperadmin || held.includes(key);
+
+    const data = {};
+    const jobs = [];
+    if (has('payments')) jobs.push(PaymentConfirmation.countDocuments({ status: 'pending' }).then(n => { data.payments = n; }));
+    if (has('withdrawals')) jobs.push(WithdrawalRequest.countDocuments({ status: 'pending' }).then(n => { data.withdrawals = n; }));
+    if (has('kyc')) jobs.push(KycSubmission.countDocuments({ status: 'pending' }).then(n => { data.kyc = n; }));
+    if (has('chat')) jobs.push(ChatThread.countDocuments({ status: { $in: ['open', 'assigned'] } }).then(n => { data.chat = n; }));
+
+    await Promise.all(jobs);
+    res.json({ success: true, data });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
@@ -847,6 +875,14 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
       const existing = await PaymentConfirmation.findById(req.params.id).select('status').lean();
       if (!existing) return res.status(404).json({ success: false, message: 'Payment not found' });
       return res.status(400).json({ success: false, message: 'This payment has already been processed.' });
+    }
+
+    // Live push so the pending-count nav badge (SideNav.vue) decrements
+    // instantly instead of only on next refresh.
+    try {
+      getIO().to('room:payments').emit('payment_resolved', { _id: payment._id, status });
+    } catch (socketErr) {
+      console.error('[SOCKET EMIT ERROR]', socketErr.message);
     }
 
     const populated = await payment.populate([

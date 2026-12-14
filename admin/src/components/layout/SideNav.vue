@@ -32,7 +32,13 @@
         @click="ui.closeSidebar()"
         :class="isActive(item.to) ? 'sidebar-item-active' : 'sidebar-item'">
         <span class="material-symbols-outlined text-lg">{{ item.icon }}</span>
-        <span class="uppercase tracking-wider text-[10.5px] font-bold">{{ item.label }}</span>
+        <span class="uppercase tracking-wider text-[10.5px] font-bold flex-1">{{ item.label }}</span>
+        <span
+          v-if="item.badgeKey && pendingCount(item.badgeKey) > 0"
+          class="min-w-[18px] h-[18px] px-1 rounded-full bg-error text-white text-[10px] font-bold flex items-center justify-center leading-none"
+        >
+          {{ pendingCount(item.badgeKey) > 99 ? '99+' : pendingCount(item.badgeKey) }}
+        </span>
       </router-link>
     </nav>
 
@@ -49,6 +55,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { useNotificationsStore } from '@/store/notifications'
 
 defineProps({
   showSide: {
@@ -61,6 +68,7 @@ const route  = useRoute()
 const router = useRouter()
 const auth   = useAuthStore()
 const ui     = useUiStore()
+const notifications = useNotificationsStore()
 
 const adminItems = [
   { to: '/',             icon: 'admin_panel_settings', label: 'Dashboard',   permission: 'dashboard' },
@@ -68,19 +76,23 @@ const adminItems = [
   { to: '/players',     icon: 'group',                label: 'Users',       permission: 'players' },
   { to: '/credentials', icon: 'key',                  label: 'Credentials', permission: 'gameCredentials' },
   { to: '/panels',      icon: 'dashboard_customize',  label: 'Panels',      permission: 'panels' },
-  { to: '/payments',    icon: 'payments',             label: 'Payments',    permission: 'payments' },
+  { to: '/payments',    icon: 'payments',             label: 'Payments',    permission: 'payments', badgeKey: 'payments' },
   { to: '/link-payments', icon: 'link',               label: 'Link Payments', permission: 'payments' },
-  { to: '/withdrawals', icon: 'account_balance_wallet', label: 'Withdrawals', permission: 'withdrawals' },
-  { to: '/kyc',         icon: 'badge',                 label: 'KYC',         permission: 'kyc' },
+  { to: '/withdrawals', icon: 'account_balance_wallet', label: 'Withdrawals', permission: 'withdrawals', badgeKey: 'withdrawals' },
+  { to: '/kyc',         icon: 'badge',                 label: 'KYC',         permission: 'kyc', badgeKey: 'kyc' },
   { to: '/bonuses',     icon: 'redeem',                label: 'Bonuses',     permission: 'bonuses' },
   { to: '/spin-wheel',  icon: 'casino',                label: 'Spin Wheel',  permission: 'spinWheel' },
   { to: '/email-templates', icon: 'mail',             label: 'Email Marketing', permission: 'emailTemplates' },
-  { to: '/support',     icon: 'headset_mic',          label: 'Live Chat',   permission: 'chat' },
+  { to: '/support',     icon: 'headset_mic',          label: 'Live Chat',   permission: 'chat', badgeKey: 'chat' },
   { to: '/roles',       icon: 'manage_accounts',      label: 'Staff',       permission: 'staffManagement' },
   { to: '/audit-log',   icon: 'fact_check',           label: 'Audit Log',   permission: 'auditLogs' },
 ]
 
 const visibleAdminItems = computed(() => adminItems.filter(item => auth.hasPermission(item.permission)))
+
+function pendingCount(badgeKey) {
+  return notifications.pendingCounts[badgeKey] || 0
+}
 
 async function handleLogout() {
   ui.closeSidebar()
