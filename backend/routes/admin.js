@@ -1841,8 +1841,16 @@ router.post('/players/:id/game-accounts/:accountId/withdraw-score', requirePermi
     const tierConfig = getTierConfig(player.vipTier);
     const walletSource = account.activeWalletSource;
     const isBonusSourced = walletSource === 'bonus' || walletSource === 'freeplay';
+    // Anything not explicitly bonus-sourced (including null/unset) is
+    // treated as deposit-sourced -- see the matching comment in
+    // routes/games.js's /accounts/:id/withdraw for why: activeWalletSource
+    // can end up null with a positive balance via the PATCH
+    // /players/:id/game-accounts/:accountId balance-correction route above,
+    // and matching only the literal 'deposit' string let that state redeem
+    // 100%, fee-free, uncapped.
+    const isDepositSourced = !isBonusSourced;
 
-    if (walletSource === 'deposit') {
+    if (isDepositSourced) {
       amount = account.balance;
     }
 
@@ -1855,7 +1863,7 @@ router.post('/players/:id/game-accounts/:accountId/withdraw-score', requirePermi
     }
 
     let minRequired = 0;
-    if (walletSource === 'deposit') {
+    if (isDepositSourced) {
       minRequired = tierConfig.minRedeemMultiplier * account.lastChargedAmount;
       if (account.balance < minRequired) {
         return res.status(400).json({
@@ -1875,7 +1883,7 @@ router.post('/players/:id/game-accounts/:accountId/withdraw-score', requirePermi
 
     let cappedAmount = amount;
     let voidedAmount = 0;
-    if (walletSource === 'deposit') {
+    if (isDepositSourced) {
       const effectiveCap = Math.max(minRequired, tierConfig.withdrawLimit);
       cappedAmount = Math.min(amount, effectiveCap);
       voidedAmount = Number((amount - cappedAmount).toFixed(2));
@@ -1898,7 +1906,7 @@ router.post('/players/:id/game-accounts/:accountId/withdraw-score', requirePermi
     if (isBonusSourced) {
       creditAmount = Math.min(cappedAmount, tierConfig.maxRedeemCap);
       voidedAmount = Number((cappedAmount - creditAmount).toFixed(2));
-    } else if (walletSource === 'deposit') {
+    } else if (isDepositSourced) {
       feeAmount = Number((cappedAmount * tierConfig.withdrawalFeePercent / 100).toFixed(2));
       creditAmount = Number((cappedAmount - feeAmount).toFixed(2));
     }
@@ -2026,7 +2034,19 @@ router.patch('/players/:id/game-accounts/:accountId', requirePermission('players
 
     if (username !== undefined) account.username = username;
     if (password !== undefined) account.password = password;
-    if (balance !== undefined) account.balance = Number(balance);
+    if (balance !== undefined) {
+      account.balance = Number(balance);
+      // A manual balance correction (e.g. fixing a vendor-sync mismatch) can
+      // land on an account whose activeWalletSource is null -- normal after
+      // a full redeem, or on a never-funded account -- leaving a positive
+      // balance with no wallet source on record. The withdraw routes now
+      // treat null as deposit-sourced defensively either way, but set it
+      // explicitly here too so the account's data accurately reflects that
+      // this money is being gated at the strictest (fee + tier cap) path.
+      if (account.balance > 0 && !account.activeWalletSource) {
+        account.activeWalletSource = 'deposit';
+      }
+    }
     if (status !== undefined) account.status = status;
     if (notes !== undefined) account.notes = notes;
 

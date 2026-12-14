@@ -589,11 +589,21 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
     // models/GameAccount.js) for any pre-rename doc the migration somehow
     // missed -- treat it identically to 'bonus' everywhere below.
     const isBonusSourced = walletSource === 'bonus' || walletSource === 'freeplay';
+    // Anything that isn't explicitly bonus-sourced is treated as
+    // deposit-sourced (the strictest path: min-redeem gate, tier cap, fee) --
+    // deliberately including `null`/unset, not just the literal 'deposit'
+    // string. `activeWalletSource` can end up null with a positive balance
+    // through a path that never touches it (e.g. an admin correcting
+    // GameAccount.balance after a vendor sync issue via
+    // PATCH /admin/players/:id/game-accounts/:accountId) -- matching only
+    // the exact string 'deposit' let that state redeem 100%, fee-free,
+    // uncapped, with no min-redeem gate at all.
+    const isDepositSourced = !isBonusSourced;
 
     // Deposit-sourced always redeems the entire current balance -- the client
     // no longer sends (or controls) a partial amount; bonus keeps the
     // existing client-supplied `amount` behavior untouched.
-    if (walletSource === 'deposit') {
+    if (isDepositSourced) {
       amount = account.balance;
     }
 
@@ -613,7 +623,7 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
 
     // Check withdrawal / redeem rules based on activeWalletSource
     let minRequired = 0;
-    if (walletSource === 'deposit') {
+    if (isDepositSourced) {
       minRequired = tierConfig.minRedeemMultiplier * account.lastChargedAmount;
       if (account.balance < minRequired) {
         return res.status(400).json({
@@ -641,7 +651,7 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
     // `voidedAmount` set there too if that cap bites.
     let cappedAmount = amount;
     let voidedAmount = 0;
-    if (walletSource === 'deposit') {
+    if (isDepositSourced) {
       const effectiveCap = Math.max(minRequired, tierConfig.withdrawLimit);
       cappedAmount = Math.min(amount, effectiveCap);
       voidedAmount = Number((amount - cappedAmount).toFixed(2));
@@ -684,7 +694,7 @@ router.post('/accounts/:id/withdraw', protect, financialLimiter, async (req, res
       // deposit-sourced redeems get via withdrawLimit.
       creditAmount = Math.min(cappedAmount, tierConfig.maxRedeemCap);
       voidedAmount = Number((cappedAmount - creditAmount).toFixed(2));
-    } else if (walletSource === 'deposit') {
+    } else if (isDepositSourced) {
       feeAmount = Number((cappedAmount * tierConfig.withdrawalFeePercent / 100).toFixed(2));
       creditAmount = Number((cappedAmount - feeAmount).toFixed(2));
     }
