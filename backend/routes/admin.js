@@ -113,10 +113,18 @@ router.get('/notifications/counts', async (req, res) => {
 
     const data = {};
     const jobs = [];
-    if (has('payments')) jobs.push(PaymentConfirmation.countDocuments({ status: 'pending' }).then(n => { data.payments = n; }));
+    // Excludes card/Google Pay/Apple Pay/Clover methods -- those are a
+    // pending count for the separate Link Payments queue (see
+    // LINK_PAYMENT_METHODS below), not this manual-review Payments queue.
+    if (has('payments')) jobs.push(PaymentConfirmation.countDocuments({ status: 'pending', method: { $nin: LINK_PAYMENT_METHODS } }).then(n => { data.payments = n; }));
     if (has('withdrawals')) jobs.push(WithdrawalRequest.countDocuments({ status: 'pending' }).then(n => { data.withdrawals = n; }));
     if (has('kyc')) jobs.push(KycSubmission.countDocuments({ status: 'pending' }).then(n => { data.kyc = n; }));
-    if (has('chat')) jobs.push(ChatThread.countDocuments({ status: { $in: ['open', 'assigned'] } }).then(n => { data.chat = n; }));
+    // userHasMessaged matches the same filter AdminSupport.vue's queue uses
+    // (GET /support/threads) -- without it, this would count every thread
+    // GET /support/active auto-creates the first time any user ever opens
+    // the chat widget (even if they never send a real message), which
+    // stays status 'open' forever unless staff explicitly closes it.
+    if (has('chat')) jobs.push(ChatThread.countDocuments({ status: { $in: ['open', 'assigned'] }, userHasMessaged: true }).then(n => { data.chat = n; }));
 
     await Promise.all(jobs);
     res.json({ success: true, data });
