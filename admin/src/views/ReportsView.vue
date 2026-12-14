@@ -73,7 +73,7 @@
             <h4 class="font-display font-semibold text-sm text-on-surface flex items-center gap-xs">
               <span class="material-symbols-outlined text-base text-primary">{{ breakdownMeta.icon }}</span> {{ breakdownMeta.title }}
             </h4>
-            <div class="flex gap-xs no-print">
+            <div class="flex flex-wrap gap-xs no-print">
               <button v-for="opt in breakdownOptions" :key="opt.value" @click="breakdownView = opt.value"
                 class="px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide border transition-all cursor-pointer"
                 :class="breakdownView === opt.value ? 'bg-primary/15 text-primary border-primary/40' : 'bg-surface-container border-outline-variant text-on-surface-variant hover:border-primary/30'">
@@ -81,10 +81,11 @@
               </button>
             </div>
           </div>
+          <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead>
               <tr class="bg-surface-container-high text-on-surface-variant uppercase tracking-wider">
-                <th v-for="col in breakdownMeta.columns" :key="col" class="p-3 font-bold">{{ col }}</th>
+                <th v-for="col in breakdownMeta.columns" :key="col" class="p-3 font-bold whitespace-nowrap">{{ col }}</th>
               </tr>
             </thead>
             <tbody>
@@ -101,6 +102,7 @@
               </tr>
             </tfoot>
           </table>
+          </div>
         </div>
 
         <!-- Trend Charts -->
@@ -209,12 +211,12 @@ const BreakdownTable = {
       ]),
       props.rows.length === 0
         ? h('p', { class: 'text-on-surface-variant text-xs text-center py-lg' }, 'No data for this period.')
-        : h('table', { class: 'w-full text-left text-xs' }, [
+        : h('div', { class: 'overflow-x-auto' }, h('table', { class: 'w-full text-left text-xs' }, [
             h('thead', {}, h('tr', { class: 'bg-surface-container-high text-on-surface-variant uppercase tracking-wider' },
-              props.columns.map(c => h('th', { class: 'p-3 font-bold' }, c)))),
+              props.columns.map(c => h('th', { class: 'p-3 font-bold whitespace-nowrap' }, c)))),
             h('tbody', {}, props.rows.map((row, i) => h('tr', { key: i, class: 'border-t border-outline-variant/20' },
-              row.map((cell, j) => h('td', { class: j === 0 ? 'p-3 text-on-surface font-semibold' : 'p-3 text-on-surface-variant' }, String(cell))))))
-          ])
+              row.map((cell, j) => h('td', { class: (j === 0 ? 'p-3 text-on-surface font-semibold' : 'p-3 text-on-surface-variant') + ' whitespace-nowrap' }, String(cell))))))
+          ]))
     ])
   }
 }
