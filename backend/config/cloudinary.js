@@ -33,7 +33,23 @@ async function uploadImage(fileStr, folder = 'fortune-palace', sensitive = false
     return fileStr;
   }
 
-  if (!fileStr || !fileStr.startsWith('data:image')) {
+  if (!fileStr) {
+    return fileStr;
+  }
+
+  // Pass through anything that isn't a fresh data: URI unchanged (an
+  // already-hosted https://... URL from a prior save that the caller didn't
+  // touch this time). But a data: URI that ISN'T data:image/... is a client
+  // claiming to upload a "photo" that's actually something else -- every
+  // caller of this function (KYC docs, payment proofs, avatars, QR codes,
+  // support/chat attachments) only ever wants an image here, and the
+  // client-side `accept="image/*"` guard this backs up is trivially
+  // bypassed (drag-and-drop, or a direct API call). Reject outright rather
+  // than silently storing it as-is.
+  if (fileStr.startsWith('data:') && !fileStr.startsWith('data:image/')) {
+    throw new Error('Only image files are allowed for this upload.');
+  }
+  if (!fileStr.startsWith('data:image')) {
     return fileStr;
   }
 

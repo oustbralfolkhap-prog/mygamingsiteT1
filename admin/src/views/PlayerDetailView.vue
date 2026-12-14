@@ -527,7 +527,7 @@
                   <span v-if="savingProfile" class="w-4 h-4 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
                   <span>{{ savingProfile ? 'Saving Changes...' : 'Save Profile Details' }}</span>
                 </button>
-                <button v-if="auth.isSuperAdmin" type="button" @click="handleDeletePlayer" :disabled="deletingPlayer" class="px-6 bg-error hover:bg-error-container hover:text-on-error-container text-white py-3 rounded-xl font-bold uppercase transition-all flex items-center justify-center gap-1 cursor-pointer">
+                <button v-if="auth.hasPermission('deleteUsers')" type="button" @click="handleDeletePlayer" :disabled="deletingPlayer" class="px-6 bg-error hover:bg-error-container hover:text-on-error-container text-white py-3 rounded-xl font-bold uppercase transition-all flex items-center justify-center gap-1 cursor-pointer">
                   <span v-if="deletingPlayer" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
                   <span class="material-symbols-outlined text-sm">delete</span>
                   <span>Delete Player Account</span>

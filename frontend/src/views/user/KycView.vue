@@ -500,6 +500,13 @@ function triggerFileInput(which) {
 }
 
 function processFile(file, field) {
+  // The file picker's accept="image/*" only constrains what the OS dialog
+  // shows -- drag-and-drop bypasses it entirely, so this is the one place
+  // that actually guards against a non-image file reaching either path.
+  if (!file.type.startsWith('image/')) {
+    ui.error('Please upload an image file (JPG, PNG, etc.)')
+    return
+  }
   if (file.size > 10 * 1024 * 1024) {
     ui.error('Image must be less than 10MB')
     return
