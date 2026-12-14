@@ -150,9 +150,9 @@ router.post('/accounts', protect, async (req, res) => {
     let finalExternalId = null;
 
     if (autoGenerate) {
-      // Auto-generated password format for every game: "zxcv" + 3 random digits (e.g. zxcv321)
+      // Auto-generated password format for every game: "zxcv" + 3 random digits + "@" (e.g. zxcv321@)
       const randomDigits = `${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}`;
-      finalPassword = `zxcv${randomDigits}`;
+      finalPassword = `zxcv${randomDigits}@`;
 
       // 2. Retry loop for unique username generation
       let success = false;
