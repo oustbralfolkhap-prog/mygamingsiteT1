@@ -277,7 +277,15 @@ router.patch('/admin/submissions/:id', protect, requirePermission('kyc'), async 
       });
     }
 
-    await submission.populate('reviewedBy', 'name');
+    // Populate userId too, not just reviewedBy -- the frontend merges this
+    // response straight into its already-populated selectedSubmission/list
+    // row (AdminKyc.vue's reviewSubmission()), so leaving userId as a bare
+    // ObjectId here overwrites the player's name/username with it, showing
+    // "Unknown" in the UI until the next full list refresh.
+    await submission.populate([
+      { path: 'userId', select: 'name username vipTier' },
+      { path: 'reviewedBy', select: 'name' }
+    ]);
     res.json({ success: true, data: submission });
   } catch (error) {
     console.error(error);
