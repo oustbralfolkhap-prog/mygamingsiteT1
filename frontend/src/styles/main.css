@@ -44,6 +44,19 @@
       font-size: 16px !important;
     }
   }
+
+  /* The browser renders type="date" controls (placeholder segments and the
+     calendar icon) using its light-mode palette by default -- color-scheme
+     tells it to use dark-mode colors instead, so they're actually visible
+     against this app's dark background rather than near-invisible dark text
+     on a dark field. iOS Safari in particular also renders this control
+     taller than a plain text input given the same padding, hence the
+     explicit height to match its sibling .input-field text inputs (58px =
+     2 * 16px padding + 24px line-height + 2px border, box-sizing: border-box). */
+  input[type="date"] {
+    color-scheme: dark;
+    height: 58px;
+  }
 }
 
 @layer components {
