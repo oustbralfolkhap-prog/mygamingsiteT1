@@ -2313,8 +2313,7 @@ class GameOrchestrator {
 
       if (ORION_COMPATIBLE_GAMES.includes(gameName)) {
         let attempts = 0;
-        const maxAttempts = 3;
-        while (attempts < maxAttempts) {
+        while (attempts < 2) {
           attempts++;
           try {
             let userId = cachedAccount?.orionInternalId;
@@ -2351,28 +2350,17 @@ class GameOrchestrator {
 
             let balanceVal = 0;
             if (scoreRes.data && (scoreRes.data.includes('<!DOCTYPE') || scoreRes.data.includes('<html') || scoreRes.data.includes('<body'))) {
-              // Parse balance from HTML response table. `<td[^>]*>` (not a bare
-              // `<td>`) on every cell -- Orion's generated markup can carry
-              // attributes (alignment/class) on any of them, and the old
-              // zero-tolerance version silently fell through to the plain-text
-              // AJAX parser below on ANY mismatch, which reads a full HTML page
-              // as if it were a short "balance@..." string and almost always
-              // resolves to 0 -- exactly the "score disappeared after refresh"
-              // failure mode, even though the real balance was never actually 0.
+              // Parse balance from HTML response table
               const escapedUsername = username.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-              const regex = new RegExp(`<td[^>]*>\\s*${escapedUsername}\\s*<\/td>\\s*<td[^>]*>\\s*[^<]*<\/td>\\s*<td[^>]*>\\s*([0-9.-]+)\\s*<\/td>`, 'i');
+              const regex = new RegExp(`<td>\\s*${escapedUsername}\\s*<\/td>\\s*<td>\\s*[^<]*<\/td>\\s*<td[^>]*>\\s*([0-9.-]+)\\s*<\/td>`, 'i');
               const match = scoreRes.data.match(regex);
-              if (!match) {
-                // Don't guess -- a wrong balance (almost always 0) saved over the
-                // real one is worse than a sync that visibly fails and leaves the
-                // last known-good balance in place. Callers already treat a thrown
-                // error here as "sync failed, don't touch the stored balance".
-                // Tagged retryable: a brand new/just-recharged account can take a
-                // moment to show up in this listing (same class of vendor-side
-                // propagation delay already seen and worked around for Blue Dragon).
-                throw Object.assign(new Error(`Could not find ${username}'s balance row in the Orion Stars accounts page -- page layout may have changed.`), { retryable: true });
+              if (match) {
+                balanceVal = parseFloat(match[1]) || 0;
+              } else {
+                console.warn(`[GameOrchestrator] HTML balance table row not found for ${username}. Falling back to default parser.`);
+                const parts = scoreRes.data.split('|')[0].split('@');
+                balanceVal = parseFloat(parts[0]) || 0;
               }
-              balanceVal = parseFloat(match[1]) || 0;
             } else {
               const parts = scoreRes.data.split('|')[0].split('@');
               balanceVal = parseFloat(parts[0]) || 0;
@@ -2385,16 +2373,11 @@ class GameOrchestrator {
               raw: { userId, gameId, balance: balanceVal }
             };
           } catch (error) {
-            if (error.message.includes("session has expired") && attempts < maxAttempts) {
+            if (error.message.includes("session has expired") && attempts < 2) {
               console.warn("[GameOrchestrator] Orion Stars session expired during user details fetch. Clearing token and retrying...");
               credential.token = null;
               credential.tokenExpiresAt = null;
               await credential.save();
-              continue;
-            }
-            if (error.retryable && attempts < maxAttempts) {
-              console.warn(`[GameOrchestrator] Orion Stars balance row not found yet for ${username}, retrying in 2s... (Attempt ${attempts}/${maxAttempts})`);
-              await new Promise(resolve => setTimeout(resolve, 2000));
               continue;
             }
             console.error(`[GameOrchestrator] Orion Stars user details fetch failed:`, error.message);
