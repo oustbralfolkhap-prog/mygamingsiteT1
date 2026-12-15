@@ -58,6 +58,20 @@ export const useUiStore = defineStore('ui', () => {
     isChatOpen.value = !isChatOpen.value
   }
 
+  // True while a text input/textarea is focused anywhere in the app, i.e.
+  // the on-screen keyboard is (almost certainly) open. Tracked globally in
+  // App.vue via document-level focusin/focusout, not per-page, since the
+  // underlying bug -- iOS Safari positions `fixed` elements against the
+  // layout viewport, which doesn't shrink for the keyboard, so a fixed
+  // bottom bar ends up floating above the keyboard instead of hidden behind
+  // it -- affects every page with a text field, not just chat.
+  // MobileBottomNav hides itself while this is true.
+  const isKeyboardOpen = ref(false)
+
+  function setKeyboardOpen(value) {
+    isKeyboardOpen.value = value
+  }
+
   function info(msg, duration = 4000)    { return showSnackbar(msg, 'info', duration) }
 
   return {
@@ -78,5 +92,7 @@ export const useUiStore = defineStore('ui', () => {
     isChatOpen,
     hasUnreadChat,
     toggleChat,
+    isKeyboardOpen,
+    setKeyboardOpen,
   }
 })

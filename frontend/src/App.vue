@@ -22,7 +22,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
@@ -54,6 +54,36 @@ const hasNavbar = computed(() => !NO_NAVBAR_PATHS.includes(route.path))
 const AUTH_PATHS = ['/login', '/register']
 
 // auth.fetchMe() is handled by the router guard in router/index.js
+
+// Tracked app-wide (not per-page) so MobileBottomNav can hide itself any
+// time a text field is focused, anywhere -- see ui.isKeyboardOpen for why.
+const FIELD_TAGS = ['INPUT', 'TEXTAREA']
+
+function handleFocusIn(e) {
+  if (FIELD_TAGS.includes(e.target.tagName)) ui.setKeyboardOpen(true)
+}
+
+function handleFocusOut(e) {
+  if (!FIELD_TAGS.includes(e.target.tagName)) return
+  // Deferred: when focus moves straight from one field to another, focusout
+  // on the old one fires before focusin on the new one, so checking
+  // document.activeElement synchronously here would see neither and flash
+  // the nav back in between two fields on the same form.
+  setTimeout(() => {
+    const active = document.activeElement
+    if (!active || !FIELD_TAGS.includes(active.tagName)) ui.setKeyboardOpen(false)
+  }, 0)
+}
+
+onMounted(() => {
+  document.addEventListener('focusin', handleFocusIn)
+  document.addEventListener('focusout', handleFocusOut)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('focusin', handleFocusIn)
+  document.removeEventListener('focusout', handleFocusOut)
+})
 </script>
 
 <style>

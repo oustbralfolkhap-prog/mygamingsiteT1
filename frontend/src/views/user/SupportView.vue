@@ -11,15 +11,13 @@
   <div class="h-[100dvh] bg-background overflow-hidden">
     <TopNav />
     <SideNav />
-    <!-- Hidden while the message input is focused: this bar and the main
-         column's padding reserved for it (below) are both sized off the
-         layout viewport, which doesn't shrink when the on-screen keyboard
-         opens -- left alone, that reserved space shows up as a dead gap
-         between the input and the keyboard instead of actually clearing
-         anything. Hiding both while typing (like most chat apps) avoids it. -->
-    <MobileBottomNav v-if="!isInputFocused" />
+    <!-- MobileBottomNav hides itself while any field is focused (see
+         ui.isKeyboardOpen) -- the padding reserved for it below must follow
+         the same flag, or that reserved space just shows up as a dead gap
+         above the keyboard once the bar it was clearing is gone. -->
+    <MobileBottomNav />
     <main class="md:ml-64 h-full flex flex-col pt-[calc(5rem+var(--install-banner-h))]"
-      :class="auth.isLoggedIn && !isInputFocused ? 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0' : 'pb-0'">
+      :class="auth.isLoggedIn && !ui.isKeyboardOpen ? 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0' : 'pb-0'">
       <!-- No padding/rounding/border around this -- a dedicated chat page
            should fill the space edge to edge like a real chat app, not sit
            inside a card. -->
@@ -106,7 +104,6 @@
             <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
 
             <textarea v-model="reply" @keydown.enter.exact.prevent="sendReply"
-              @focus="isInputFocused = true" @blur="isInputFocused = false"
               placeholder="Message support..."
               class="flex-grow bg-transparent border-none outline-none focus:ring-0 text-sm text-on-surface resize-none max-h-32 min-h-[2.5rem] py-2.5 placeholder:text-on-surface-variant leading-relaxed"
               rows="1"></textarea>
@@ -156,7 +153,6 @@ const reply            = ref('')
 const chatEl           = ref(null)
 const selectedMessages = ref([])
 const sendingReply     = ref(false)
-const isInputFocused   = ref(false)
 
 const fileInput         = ref(null)
 const attachmentPreview = ref(null)
@@ -164,11 +160,17 @@ const lightboxImage     = ref(null)
 
 let socket = null
 
-// Pre-create notification sound for reuse (avoids re-fetching/decoding it on every message)
-const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav')
+// Pre-create notification sound for reuse. Self-hosted (public/sounds/) --
+// a previous version pointed at a third-party CDN URL that silently started
+// returning 403s, so the chime never actually played for anyone.
+const notificationSound = new Audio('/sounds/chat.mp3')
 notificationSound.volume = 0.5
 
 onMounted(async () => {
+  // Opening this page is reading the conversation -- MobileBottomNav's Chat
+  // icon shouldn't keep showing an unread dot for messages the player is
+  // now looking at.
+  ui.hasUnreadChat = false
   ui.startLoading('Connecting to Support Lounge...')
   try {
     // A logged-out visitor can still use this page: mint (or reuse) the same

@@ -4,7 +4,12 @@
        destinations live here. Deposit needs an account, so the whole bar
        (including its center action) only shows once logged in, matching
        TopNav's own balance/deposit cluster which is gated the same way. -->
-  <nav v-if="auth.isLoggedIn"
+  <!-- Hidden while a text field is focused anywhere (ui.isKeyboardOpen) --
+       `fixed bottom-0` positions against the layout viewport, which iOS
+       Safari doesn't shrink for the on-screen keyboard, so left visible this
+       bar ends up floating above the keyboard mid-screen instead of staying
+       put at the real bottom. -->
+  <nav v-if="auth.isLoggedIn && !ui.isKeyboardOpen"
     class="md:hidden fixed bottom-0 inset-x-0 z-50 bg-surface-container border-t border-outline-variant"
     style="padding-bottom: env(safe-area-inset-bottom)">
     <div class="grid grid-cols-5 items-center h-16">
