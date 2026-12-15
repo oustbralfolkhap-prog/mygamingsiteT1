@@ -150,9 +150,20 @@ router.post('/accounts', protect, async (req, res) => {
     let finalExternalId = null;
 
     if (autoGenerate) {
-      // Auto-generated password format for every game: "zxcv" + 3 random digits + "@" (e.g. zxcv321@)
+      // Auto-generated password format for every game: "Zxcv" + 3 random digits
+      // (e.g. Zxcv321). Verified live against every integrated vendor --
+      // Orion Stars/Milky Way/Fire Kirin/Panda Masters and the whole Game
+      // Room family reject special characters outright ("pass word should
+      // be compose with letters letters, underscore & numbers." /
+      // "Password can only be letters and numbers"), so the previous
+      // trailing "@" made account creation fail on 10 of the 23 games every
+      // single time autoGenerate was used. Blue Dragon separately requires
+      // at least one uppercase letter ("Please reset your password." if the
+      // password is all-lowercase) -- the leading capital covers that too.
+      // GameVault/Egame/Dcat families tolerate this format fine (confirmed
+      // live), same as they did the old one.
       const randomDigits = `${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}`;
-      finalPassword = `zxcv${randomDigits}@`;
+      finalPassword = `Zxcv${randomDigits}`;
 
       // 2. Retry loop for unique username generation
       let success = false;
