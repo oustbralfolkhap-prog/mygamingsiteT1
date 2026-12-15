@@ -638,7 +638,7 @@
                     <span class="material-symbols-outlined text-sm">{{ resetPasswordVisible ? 'visibility_off' : 'visibility' }}</span>
                   </button>
                 </div>
-                <p class="text-xs text-on-surface-variant pl-1">Must be at least 7 characters and include a letter, a number, and a special character.</p>
+                <p class="text-xs text-on-surface-variant pl-1">Must be at least 7 characters, letters and numbers only (no special characters).</p>
               </div>
 
               <div class="space-y-xs">
@@ -1224,9 +1224,9 @@ const resetPasswordError = computed(() => {
   const pwd = resetPasswordForm.value.newPassword
   const hasLetter = /[a-zA-Z]/.test(pwd)
   const hasNumber = /[0-9]/.test(pwd)
-  const hasSpecial = /[^A-Za-z0-9]/.test(pwd)
-  if (pwd.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
-    return 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+  const isAlphanumeric = /^[A-Za-z0-9]+$/.test(pwd)
+  if (pwd.length < 7 || !hasLetter || !hasNumber || !isAlphanumeric) {
+    return 'Password must be at least 7 characters and contain only letters and numbers.'
   }
   if (resetPasswordForm.value.newPassword !== resetPasswordForm.value.confirmPassword) {
     return 'Passwords do not match.'

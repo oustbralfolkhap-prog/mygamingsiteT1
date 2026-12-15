@@ -252,13 +252,17 @@ router.post('/accounts', protect, async (req, res) => {
         return res.status(400).json({ success: false, message: 'Username and password are required for manual setup.' });
       }
 
+      // Alphanumeric only, no special characters -- several vendors (Orion
+      // Stars family, the whole Game Room family) reject them outright on
+      // their own account-creation API, so a password that passes this
+      // check but contains one would still fail externally.
       const hasLetter = /[a-zA-Z]/.test(password);
       const hasNumber = /[0-9]/.test(password);
-      const hasSpecial = /[^A-Za-z0-9]/.test(password);
-      if (password.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+      const isAlphanumeric = /^[A-Za-z0-9]+$/.test(password);
+      if (password.length < 7 || !hasLetter || !hasNumber || !isAlphanumeric) {
         return res.status(400).json({
           success: false,
-          message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+          message: 'Password must be at least 7 characters and contain only letters and numbers.'
         });
       }
 
@@ -344,13 +348,16 @@ router.get('/accounts/:id', protect, async (req, res) => {
 router.post('/accounts/:id/reset-password', protect, async (req, res) => {
   try {
     const { newPassword } = req.body;
+    // Alphanumeric only -- see the matching comment on the manual-entry
+    // validation above; a password with a special character would pass this
+    // check but still get rejected by Orion Stars/Game Room-family vendors.
     const hasLetter = /[a-zA-Z]/.test(newPassword || '');
     const hasNumber = /[0-9]/.test(newPassword || '');
-    const hasSpecial = /[^A-Za-z0-9]/.test(newPassword || '');
-    if (!newPassword || newPassword.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+    const isAlphanumeric = /^[A-Za-z0-9]+$/.test(newPassword || '');
+    if (!newPassword || newPassword.length < 7 || !hasLetter || !hasNumber || !isAlphanumeric) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+        message: 'Password must be at least 7 characters and contain only letters and numbers.'
       });
     }
 
