@@ -78,7 +78,15 @@ const chatThreadSchema = new mongoose.Schema({
   // "You: ..." when staff sent it, same as every real chat app's thread list.
   lastMessage: { type: String, default: '' },
   lastMessageSenderRole: { type: String, enum: ['user', 'staff', 'superadmin', 'system'] },
+  // Unread count for STAFF (incremented on a player message, cleared when
+  // staff reads the thread) -- see userUnreadCount below for the mirror of
+  // this on the player's side.
   unreadCount: { type: Number, default: 0 },
+  // Unread count for the PLAYER (incremented on a staff reply, cleared when
+  // the player reads the thread) -- drives the unread dot on the mobile bottom
+  // nav's Chat icon, including on page load/reconnect, not just a live socket
+  // push the player's device happened to be connected for when it was sent.
+  userUnreadCount: { type: Number, default: 0 },
   userHasMessaged: { type: Boolean, default: false }
 }, { timestamps: true });
 

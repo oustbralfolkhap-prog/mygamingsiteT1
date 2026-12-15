@@ -280,6 +280,7 @@ watch(() => ui.isChatOpen, async (newVal) => {
         loading.value = false
       }
     }
+    markThreadRead()
     // Messages are already loaded once by initWidget() and kept live via the
     // socket's new_message handler — only re-fetch if we somehow have none yet
     // (e.g. the thread was just resolved above), not on every single open.
@@ -337,6 +338,8 @@ function connectSocket() {
         playChime();
         if (!ui.isChatOpen) {
           ui.hasUnreadChat = true;
+        } else {
+          markThreadRead();
         }
       }
       nextTick(() => {
@@ -386,7 +389,11 @@ async function fetchActiveThread() {
     // (not delivered over the socket like a live reply, so it never hits the
     // new_message handler below) -- flag it unread so a first-time visitor
     // actually notices there's a message waiting, same as any other reply.
-    if (data.data.isNew && !ui.isChatOpen) {
+    // Likewise, a staff reply that arrived while this device was offline/
+    // backgrounded (so it never hit the live socket handler either) is still
+    // reflected in userUnreadCount server-side -- check it here so reopening
+    // the app still shows the unread dot instead of only ever catching it live.
+    if ((data.data.isNew || data.data.userUnreadCount > 0) && !ui.isChatOpen) {
       ui.hasUnreadChat = true
     }
   } catch (e) {
@@ -397,6 +404,16 @@ async function fetchActiveThread() {
 function playChime() {
   notificationSound.currentTime = 0
   notificationSound.play().catch(e => console.log('Audio autoplay blocked or failed', e))
+}
+
+// Fire-and-forget: only called when the floating panel is actually open, so
+// the server's unread count doesn't get cleared by the silent background
+// prefetch in initWidget()/loadMessages(). See routes/support.js's
+// POST .../read for why this is a separate call from loading messages.
+function markThreadRead() {
+  if (!activeThread.value) return
+  const id = activeThread.value._id || activeThread.value.id
+  api.post(`/support/threads/${id}/read`).catch(() => {})
 }
 
 async function loadMessages() {

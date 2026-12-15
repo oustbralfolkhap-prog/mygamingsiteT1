@@ -182,6 +182,7 @@ onMounted(async () => {
     await ensureGuestSession(auth.isLoggedIn)
     await fetchActiveThread()
     await loadMessages()
+    markThreadRead()
 
     // Connect to WebSocket Server
     const socketUrl = import.meta.env.VITE_API_URL
@@ -206,6 +207,7 @@ onMounted(async () => {
         selectedMessages.value.push(msg);
         if (!isMessageFromMe(msg) && msg.senderRole !== 'system') {
           playChime();
+          markThreadRead();
         }
         nextTick(() => {
           if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight;
@@ -239,6 +241,16 @@ async function fetchActiveThread() {
 function playChime() {
   notificationSound.currentTime = 0
   notificationSound.play().catch(e => console.log('Audio autoplay blocked or failed', e))
+}
+
+// Fire-and-forget: this page being open is the player genuinely reading the
+// conversation, so tell the server to clear userUnreadCount too -- not just
+// the local ui.hasUnreadChat flag -- so a later reload doesn't resurrect the
+// dot for a message already read. See routes/support.js's POST .../read.
+function markThreadRead() {
+  if (!activeThread.value) return
+  const id = activeThread.value._id || activeThread.value.id
+  api.post(`/support/threads/${id}/read`).catch(() => {})
 }
 
 async function loadMessages() {

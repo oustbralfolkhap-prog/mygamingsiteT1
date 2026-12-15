@@ -207,8 +207,35 @@ router.get('/threads/:id/messages', protect, async (req, res) => {
       thread.unreadCount = 0;
       await thread.save();
     }
+    // Deliberately NOT clearing the player's own userUnreadCount here --
+    // ChatWidget prefetches this same endpoint on every page's mount
+    // regardless of whether its floating panel is actually open, so clearing
+    // on fetch would mark a reply "read" before the player ever saw it. See
+    // POST /threads/:id/read, called only when the chat UI is genuinely opened.
 
     res.json({ success: true, data: { thread, messages } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Mark Thread Read (player) ─────────────────────────────────────────────────
+// Separate from GET /threads/:id/messages on purpose -- see the comment on
+// that route. Call this only when the chat UI is actually opened/visible to
+// the player, not from a background prefetch.
+router.post('/threads/:id/read', protect, async (req, res) => {
+  try {
+    const thread = await ChatThread.findById(req.params.id).select('userId userUnreadCount');
+    if (!thread) return res.status(404).json({ success: false, message: 'Thread not found' });
+    if (thread.userId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+    if (thread.userUnreadCount > 0) {
+      thread.userUnreadCount = 0;
+      await thread.save();
+    }
+    res.json({ success: true });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
@@ -256,6 +283,8 @@ router.post('/threads/:id/messages', protect, async (req, res) => {
         thread.status = 'open';
       }
       thread.unreadCount = (thread.unreadCount || 0) + 1;
+    } else {
+      thread.userUnreadCount = (thread.userUnreadCount || 0) + 1;
     }
     thread.lastMessage = previewFor(message, uploadedAttachments);
     thread.lastMessageSenderRole = msg.senderRole;
