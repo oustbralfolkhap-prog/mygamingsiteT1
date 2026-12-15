@@ -11,9 +11,15 @@
   <div class="h-[100dvh] bg-background overflow-hidden">
     <TopNav />
     <SideNav />
-    <MobileBottomNav />
+    <!-- Hidden while the message input is focused: this bar and the main
+         column's padding reserved for it (below) are both sized off the
+         layout viewport, which doesn't shrink when the on-screen keyboard
+         opens -- left alone, that reserved space shows up as a dead gap
+         between the input and the keyboard instead of actually clearing
+         anything. Hiding both while typing (like most chat apps) avoids it. -->
+    <MobileBottomNav v-if="!isInputFocused" />
     <main class="md:ml-64 h-full flex flex-col pt-[calc(5rem+var(--install-banner-h))]"
-      :class="auth.isLoggedIn ? 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0' : 'pb-0'">
+      :class="auth.isLoggedIn && !isInputFocused ? 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0' : 'pb-0'">
       <!-- No padding/rounding/border around this -- a dedicated chat page
            should fill the space edge to edge like a real chat app, not sit
            inside a card. -->
@@ -100,6 +106,7 @@
             <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="onFileSelected" />
 
             <textarea v-model="reply" @keydown.enter.exact.prevent="sendReply"
+              @focus="isInputFocused = true" @blur="isInputFocused = false"
               placeholder="Message support..."
               class="flex-grow bg-transparent border-none outline-none focus:ring-0 text-sm text-on-surface resize-none max-h-32 min-h-[2.5rem] py-2.5 placeholder:text-on-surface-variant leading-relaxed"
               rows="1"></textarea>
@@ -149,6 +156,7 @@ const reply            = ref('')
 const chatEl           = ref(null)
 const selectedMessages = ref([])
 const sendingReply     = ref(false)
+const isInputFocused   = ref(false)
 
 const fileInput         = ref(null)
 const attachmentPreview = ref(null)

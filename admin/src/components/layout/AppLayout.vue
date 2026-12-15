@@ -91,15 +91,15 @@ function onKycResolved() {
   notifications.scheduleRefetchPendingCounts()
 }
 
-// Fires on every message AND on assign/close/open -- only toast/chime on
-// the first unread inbound player message (unreadCount crossing 0->1), not
-// every message in an ongoing back-and-forth, so an active conversation
-// doesn't flood the bell/toast the moment staff isn't actively on the page.
+// Fires on every message AND on assign/close/open -- only assign/close/open
+// updates lack lastMessageSenderRole, so this still only toasts/chimes for
+// an actual inbound player message, but now on every one of them (not just
+// the first), so staff doesn't miss a message in an ongoing conversation.
 // The badge count itself is still re-synced on every one of these events.
 function onThreadActivity(payload) {
   if (!auth.hasPermission('chat')) return
   notifications.scheduleRefetchPendingCounts()
-  if (payload.unreadCount === 1 && payload.lastMessageSenderRole === 'user') {
+  if (payload.lastMessageSenderRole === 'user') {
     notifications.pushItem('chat', payload.lastMessage || 'New support message')
     playSound(chatSound)
     ui.info('New support chat message', 6000, { label: 'View', to: '/support' })
