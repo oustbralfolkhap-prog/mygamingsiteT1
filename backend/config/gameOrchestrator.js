@@ -377,7 +377,19 @@ class GameOrchestrator {
         }
 
         const [userId, gameId] = updateSelectMatch[1].split(',');
-        return { userId, gameId };
+
+        // This same search response already contains the row's live balance
+        // (Account/NickName/Balance columns) -- parse it here instead of the
+        // separate getscoreuserid AJAX postback, which returns an empty grid
+        // (no rows at all) when posted without this search's context, and
+        // silently reads back as a balance of 0 even when the real balance is
+        // nonzero.
+        const escapedUsername = username.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+        const balanceRegex = new RegExp(`<td>\\s*${escapedUsername}\\s*<\\/td>\\s*<td>\\s*[^<]*<\\/td>\\s*<td[^>]*>\\s*([0-9.,-]+)\\s*<\\/td>`, 'i');
+        const balanceMatch = searchRes.data.match(balanceRegex);
+        const balance = balanceMatch ? (parseFloat(balanceMatch[1].replace(/,/g, '')) || 0) : null;
+
+        return { userId, gameId, balance };
       } catch (err) {
         if (err.message.includes("session has expired") && attempts < 2) {
           console.warn("[GameOrchestrator] Orion Stars session expired during player resolve. Clearing token and retrying...");
@@ -2316,61 +2328,31 @@ class GameOrchestrator {
         while (attempts < 2) {
           attempts++;
           try {
-            let userId = cachedAccount?.orionInternalId;
-            let gameId = cachedAccount?.externalId;
+            // Balance must always be fetched live (it changes constantly), so this
+            // always re-searches rather than trusting a cached userId/gameId -- the
+            // search response is also the only reliable source of the balance itself
+            // (see resolveOrionPlayerIds), unlike the old separate getscoreuserid
+            // postback, which returned an empty grid when posted without this
+            // search's context and silently read back as a balance of 0.
+            console.log(`[GameOrchestrator] Resolving Orion Stars balance for ${username}... (Attempt ${attempts}/2)`);
+            const { userId, gameId, balance } = await this.resolveOrionPlayerIds(credential, username);
 
-            if (!userId || !gameId) {
-              console.log(`[GameOrchestrator] Resolving Orion Stars IDs for ${username}... (Attempt ${attempts}/2)`);
-              const resolved = await this.resolveOrionPlayerIds(credential, username);
-              userId = resolved.userId;
-              gameId = resolved.gameId;
-
-              if (cachedAccount) {
-                cachedAccount.orionInternalId = userId;
-                cachedAccount.externalId = gameId;
-                await cachedAccount.save();
-              }
-            }
-            
-            const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
-            const config = await this.getOrionRequestConfig(credential);
-            const querystring = require('querystring');
-
-            const scorePayload = {
-              getscoreuserid: userId
-            };
-
-            console.log(`[GameOrchestrator] Querying balance for ${username} via Orion Stars AJAX postback...`);
-            const scoreRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx`, querystring.stringify(scorePayload), config);
-            this.checkOrionResponseSession(scoreRes);
-            
-            if (!scoreRes.data) {
-              throw new Error("Empty balance response from Orion Stars server.");
+            if (cachedAccount) {
+              cachedAccount.orionInternalId = userId;
+              cachedAccount.externalId = gameId;
+              await cachedAccount.save();
             }
 
-            let balanceVal = 0;
-            if (scoreRes.data && (scoreRes.data.includes('<!DOCTYPE') || scoreRes.data.includes('<html') || scoreRes.data.includes('<body'))) {
-              // Parse balance from HTML response table
-              const escapedUsername = username.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-              const regex = new RegExp(`<td>\\s*${escapedUsername}\\s*<\/td>\\s*<td>\\s*[^<]*<\/td>\\s*<td[^>]*>\\s*([0-9.-]+)\\s*<\/td>`, 'i');
-              const match = scoreRes.data.match(regex);
-              if (match) {
-                balanceVal = parseFloat(match[1]) || 0;
-              } else {
-                console.warn(`[GameOrchestrator] HTML balance table row not found for ${username}. Falling back to default parser.`);
-                const parts = scoreRes.data.split('|')[0].split('@');
-                balanceVal = parseFloat(parts[0]) || 0;
-              }
-            } else {
-              const parts = scoreRes.data.split('|')[0].split('@');
-              balanceVal = parseFloat(parts[0]) || 0;
+            if (balance === null) {
+              throw new Error(`Could not locate ${username}'s balance row in Orion Stars search response.`);
             }
-            console.log(`[GameOrchestrator] Orion Stars balance resolved for ${username}: ${balanceVal}`);
+
+            console.log(`[GameOrchestrator] Orion Stars balance resolved for ${username}: ${balance}`);
 
             return {
               user_id: gameId, // gameId is the external ID (e.g. 21695038)
-              balance: balanceVal,
-              raw: { userId, gameId, balance: balanceVal }
+              balance,
+              raw: { userId, gameId, balance }
             };
           } catch (error) {
             if (error.message.includes("session has expired") && attempts < 2) {
