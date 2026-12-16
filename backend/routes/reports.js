@@ -136,8 +136,27 @@ router.get('/', requirePermission('reports'), async (req, res) => {
 
     // Merge the three daily trends (deposits/withdrawals/new players) into
     // one array keyed by date so the frontend can plot them on one chart.
+    //
+    // $dateTrunc with a timezone returns the bucket's start instant as a UTC
+    // timestamp (Karachi midnight expressed as the previous UTC day's
+    // 19:00) -- shifting it back onto the Karachi calendar day it actually
+    // represents before reading the date out of it; slicing the raw UTC ISO
+    // string directly (as this was originally written) mislabeled every
+    // bucket as the day before the one it's actually for.
+    const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
+    const toDateKey = (d) => new Date(new Date(d).getTime() + KARACHI_OFFSET_MS).toISOString().slice(0, 10);
+
     const trendMap = {};
-    const toDateKey = (d) => new Date(d).toISOString().slice(0, 10);
+    // Every day in the range gets an entry up front, defaulted to 0 -- a day
+    // with no deposits/withdrawals/signups is a real zero data point, not an
+    // absent one, so the chart plots a continuous line across the whole
+    // period instead of silently skipping straight from one active day to
+    // the next (start is always exactly a Karachi day boundary, and Karachi
+    // has no DST, so stepping by a flat 24h always lands on the next one).
+    for (let cur = new Date(start); cur < end; cur = new Date(cur.getTime() + 24 * 60 * 60 * 1000)) {
+      const key = toDateKey(cur);
+      trendMap[key] = { date: key, deposits: 0, withdrawals: 0, newPlayers: 0 };
+    }
     for (const row of depositsDailyTrend) {
       const key = toDateKey(row._id);
       trendMap[key] = trendMap[key] || { date: key, deposits: 0, withdrawals: 0, newPlayers: 0 };
