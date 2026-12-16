@@ -17,7 +17,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Fortune Palace" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- interactive-widget=resizes-content tells the browser to actually
+       shrink the layout viewport (so 100dvh tracks it) when the on-screen
+       keyboard opens, instead of overlaying the keyboard on top of an
+       unchanged viewport -- without it, a fixed header + 100dvh page like
+       SupportView ends up with its header and bottom padding measured
+       against the wrong (pre-keyboard) height, leaving blank gaps. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
   
   <!-- Primary Meta Tags -->
   <title>Fortune Palace - Gaming & Sweepstakes</title>
