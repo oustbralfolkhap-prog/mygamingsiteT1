@@ -144,6 +144,7 @@ import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api, { getGuestToken, ensureGuestSession } from '@/composables/useApi'
 import { useUnlockAudio } from '@/composables/useUnlockAudio'
+import { isMobilePhone } from '@/composables/useIsMobilePhone'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { io } from 'socket.io-client'
 
@@ -173,7 +174,9 @@ onMounted(async () => {
   // icon shouldn't keep showing an unread dot for messages the player is
   // now looking at.
   ui.hasUnreadChat = false
-  unlockAudio = useUnlockAudio(notificationSound)
+  // No point unlocking a chime that playChime() will never actually play on
+  // a phone.
+  if (!isMobilePhone()) unlockAudio = useUnlockAudio(notificationSound)
   ui.startLoading('Connecting to Support Lounge...')
   try {
     // A logged-out visitor can still use this page: mint (or reuse) the same
@@ -243,6 +246,8 @@ async function fetchActiveThread() {
 }
 
 function playChime() {
+  // A phone only gets the snackbar + unread badge, never the sound.
+  if (isMobilePhone()) return
   notificationSound.currentTime = 0
   notificationSound.play().catch(e => console.log('Audio autoplay blocked or failed', e))
 }

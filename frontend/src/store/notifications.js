@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
+import { isMobilePhone } from '@/composables/useIsMobilePhone'
 
 // One classic bell "ding" for every non-chat notification (success, error,
 // and info tones alike) -- chat has its own distinct sound (see
@@ -64,18 +65,13 @@ export const useNotificationsStore = defineStore('notifications', () => {
     }
   }
 
-  // Called when a 'notification' socket event arrives (see
-  // components/ui/ChatWidget.vue, which owns the one shared socket
-  // connection) -- adds it to the list and bumps the unread count always;
-  // the banner + sound are skipped for chat_reply specifically, since the
-  // chat widget already shows that live in the open conversation with its
-  // own badge/chime -- a second popup for the same message would just be
-  // noise rather than useful.
-  function handleIncoming(notification) {
-    items.value.unshift(notification)
-    unreadCount.value += 1
-    total.value += 1
-
+  // Banner + sound for a single notification -- skipped for chat_reply
+  // specifically, since the chat widget already shows that live in the open
+  // conversation with its own badge/chime, so a second popup for the same
+  // message would just be noise rather than useful. Shared by the live
+  // socket path (handleIncoming) and the reconnect catch-up path
+  // (resyncMissed) below, so a notification looks the same either way.
+  function presentNotification(notification) {
     if (notification.type === 'chat_reply') return
 
     const ui = useUiStore()
@@ -86,10 +82,50 @@ export const useNotificationsStore = defineStore('notifications', () => {
     } else {
       ui.info(notification.message, 6000)
     }
-    bellSound.currentTime = 0
-    bellSound.play().catch(() => {})
+    // A phone only ever gets the snackbar + bell badge, never the sound --
+    // see ChatWidget.vue/SupportView.vue's playChime() for the same rule
+    // applied to the chat chime.
+    if (!isMobilePhone()) {
+      bellSound.currentTime = 0
+      bellSound.play().catch(() => {})
+    }
+  }
+
+  // Called when a 'notification' socket event arrives (see
+  // components/ui/ChatWidget.vue, which owns the one shared socket
+  // connection) -- adds it to the list and bumps the unread count always.
+  function handleIncoming(notification) {
+    items.value.unshift(notification)
+    unreadCount.value += 1
+    total.value += 1
+    presentNotification(notification)
+  }
+
+  // A deposit/withdrawal approved/rejected while the phone's socket was
+  // disconnected (locked/backgrounded -- the ordinary way this happens on
+  // mobile) never reaches handleIncoming above: socket.io doesn't replay
+  // missed room broadcasts to a client that wasn't connected when they
+  // fired. Called on socket reconnect and on the tab becoming visible again
+  // (see ChatWidget.vue) to catch those up -- same gap, and same fix
+  // shape, as the chat unread-badge resync next to it.
+  async function resyncMissed() {
+    try {
+      const { data } = await api.get('/users/notifications?page=1&limit=20')
+      const known = new Set(items.value.map(n => n._id))
+      const missed = data.data.filter(n => !known.has(n._id) && !n.isRead)
+      // Oldest first, so a burst of several missed notifications toasts in
+      // the order they actually happened.
+      missed.slice().reverse().forEach(n => {
+        items.value.unshift(n)
+        presentNotification(n)
+      })
+      total.value = data.pagination?.total ?? total.value
+      unreadCount.value = data.unreadCount
+    } catch (e) {
+      console.error('Failed to resync notifications', e)
+    }
   }
 
   return { items, unreadCount, loaded, hasMore, loadingMore,
-           fetchNotifications, loadMoreNotifications, markAllRead, handleIncoming }
+           fetchNotifications, loadMoreNotifications, markAllRead, handleIncoming, resyncMissed }
 })

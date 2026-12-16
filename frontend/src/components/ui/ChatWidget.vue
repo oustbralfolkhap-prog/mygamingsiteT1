@@ -161,6 +161,7 @@ import { useNotificationsStore } from '@/store/notifications'
 import { useGameSyncStore } from '@/store/gameSync'
 import api, { getGuestToken, ensureGuestSession } from '@/composables/useApi'
 import { useUnlockAudio } from '@/composables/useUnlockAudio'
+import { isMobilePhone } from '@/composables/useIsMobilePhone'
 
 const auth             = useAuthStore()
 const ui               = useUiStore()
@@ -243,6 +244,7 @@ function waitForAuthResolved(timeoutMs = 4000) {
 function handleVisibilityChange() {
   if (document.visibilityState === 'visible') {
     fetchActiveThread();
+    useNotificationsStore().resyncMissed();
   }
 }
 
@@ -251,7 +253,9 @@ function handleVisibilityChange() {
 onMounted(async () => {
   document.addEventListener('mousedown', handleClickOutside)
   document.addEventListener('visibilitychange', handleVisibilityChange)
-  unlockAudio = useUnlockAudio(notificationSound)
+  // No point unlocking a chime that playChime() will never actually play on
+  // a phone.
+  if (!isMobilePhone()) unlockAudio = useUnlockAudio(notificationSound)
 
   if (auth.token && !auth.user) {
     await waitForAuthResolved()
@@ -352,8 +356,12 @@ function connectSocket() {
     // that gap the same way the initial mount's fetchActiveThread() already
     // does for messages that arrived before the widget ever connected.
     fetchActiveThread();
+    // Same reconnect gap, for the general notification channel: a deposit/
+    // withdrawal approved/rejected while disconnected never reaches the
+    // 'notification' handler below either.
+    useNotificationsStore().resyncMissed();
   });
-  
+
   socket.on('new_message', (msg) => {
     const exists = selectedMessages.value.some(m => (m._id || m.id) === (msg._id || msg.id));
     if (!exists) {
@@ -426,6 +434,8 @@ async function fetchActiveThread() {
 }
 
 function playChime() {
+  // A phone only gets the snackbar + unread badge, never the sound.
+  if (isMobilePhone()) return
   notificationSound.currentTime = 0
   notificationSound.play().catch(e => console.log('Audio autoplay blocked or failed', e))
 }
