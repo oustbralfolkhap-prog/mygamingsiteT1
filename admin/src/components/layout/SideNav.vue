@@ -25,8 +25,13 @@
       </button>
     </div>
 
-    <!-- Nav Items -->
-    <nav class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 pr-1" style="scrollbar-width: thin;">
+    <!-- Nav Items -- the list has grown past what a shorter viewport can show
+         in full, so this scrolls independently of the fixed branding/logout
+         around it. min-h-0 is required here: a flex child defaults to
+         min-height:auto (its content size), which would silently defeat
+         overflow-y-auto and push the logout button off-screen instead of
+         scrolling. -->
+    <nav class="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-px pr-1" style="scrollbar-width: thin;">
       <router-link v-for="item in visibleAdminItems" :key="item.to" :to="item.to"
         :target="item.to === '/support' ? '_blank' : undefined"
         @click="ui.closeSidebar()"
@@ -44,7 +49,7 @@
 
     <!-- Logout CTA -->
     <button @click="handleLogout"
-      class="mt-auto bg-surface-container-high border border-outline-variant hover:border-error/40 hover:text-error text-on-surface font-bold py-md rounded-xl text-center uppercase tracking-wider text-xs active:scale-95 transition-all block">
+      class="mt-auto shrink-0 bg-surface-container-high border border-outline-variant hover:border-error/40 hover:text-error text-on-surface font-bold py-md rounded-xl text-center uppercase tracking-wider text-xs active:scale-95 transition-all block">
       LOGOUT SYSTEM
     </button>
   </aside>
@@ -73,6 +78,7 @@ const notifications = useNotificationsStore()
 const adminItems = [
   { to: '/',             icon: 'admin_panel_settings', label: 'Dashboard',   permission: 'dashboard' },
   { to: '/reports',     icon: 'analytics',            label: 'Reports',     permission: 'reports' },
+  { to: '/analytics',   icon: 'trending_up',          label: 'Analytics',   permission: 'analytics' },
   { to: '/players',     icon: 'group',                label: 'Users',       permission: 'players' },
   { to: '/credentials', icon: 'key',                  label: 'Credentials', permission: 'gameCredentials' },
   { to: '/panels',      icon: 'dashboard_customize',  label: 'Panels',      permission: 'panels' },

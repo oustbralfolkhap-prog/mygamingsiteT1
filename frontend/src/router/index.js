@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import { trackPageView } from '@/composables/useAnalytics'
 
 // Every route's component is a dynamic import() (code-split by Vite into a
 // content-hashed /assets/*.js file). If a new build gets deployed while a
@@ -259,6 +260,11 @@ function setMetaByName(name, content) {
 
 router.afterEach((to) => {
   clearNavigationLoading()
+  // `to.path`, not `to.fullPath` -- the query string (where UTM params live)
+  // would otherwise fragment "top pages" stats into one row per ad campaign
+  // instead of one row per page. captureUtm() in useAnalytics.js reads the
+  // query string separately, so UTM attribution is unaffected.
+  trackPageView(to.path)
 
   // Update document title dynamically
   if (to.meta.title) {

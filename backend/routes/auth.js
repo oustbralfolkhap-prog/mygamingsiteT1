@@ -2,7 +2,7 @@ const express = require('express');
 const passport = require('passport');
 const jwt = require('jsonwebtoken');
 const { protect, requireRole } = require('../middleware/auth');
-const { AuditLog, ChatThread, ChatMessage } = require('../models/index');
+const { AuditLog, ChatThread, ChatMessage, AnalyticsVisitor } = require('../models/index');
 const User = require('../models/User');
 const { sendOtpEmail, sendWelcomeEmail, sendPasswordResetEmail } = require('../config/mail');
 const { generateUniqueReferralCode, linkReferral, encodeOAuthState, parseOAuthState } = require('../config/referral');
@@ -113,7 +113,7 @@ router.get('/test-smtp', protect, requireRole('superadmin'), async (req, res) =>
 // ─── Register with Email & Password ──────────────────────────────────────────
 router.post('/register', authLimiter, async (req, res) => {
   try {
-    const { username, email, password, confirmPassword, referralCode } = req.body;
+    const { username, email, password, confirmPassword, referralCode, visitorId } = req.body;
 
     const usernameError = validateUsername(username);
     if (usernameError) {
@@ -166,6 +166,17 @@ router.post('/register', authLimiter, async (req, res) => {
     // registration itself. The actual bonus is only paid once this new
     // user's first deposit is approved (see routes/admin.js).
     const referral = await linkReferral(user._id, referralCode);
+
+    // Link this signup back to its ad/traffic source for the admin
+    // analytics funnel -- see routes/analytics.js. Best-effort: a missing or
+    // unrecognized visitorId (ad blocker, tracking never fired) just means
+    // this signup shows up as unattributed, never blocks registration.
+    if (visitorId && typeof visitorId === 'string') {
+      AnalyticsVisitor.findOneAndUpdate(
+        { visitorId, userId: { $exists: false } },
+        { $set: { userId: user._id, convertedAt: new Date() } }
+      ).catch(e => console.error('[Analytics] Failed to link signup to visitor:', e.message));
+    }
 
     // Send/Print OTP (Asynchronously in background to avoid blocking the HTTP response)
     sendOtpEmail(user.email, otp);

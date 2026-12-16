@@ -388,6 +388,56 @@ const emailTemplateSchema = new mongoose.Schema({
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });
 
+// ─── Analytics Visitor ──────────────────────────────────────────────────────
+// One document per anonymous visitor (identified by a long-lived id the
+// frontend generates into localStorage -- see frontend/src/composables/
+// useAnalytics.js), created on their very first tracked page view. The UTM/
+// referrer/landing page fields are first-touch attribution: set once here
+// and never overwritten by a later visit, so a visitor who first arrived via
+// a paid ad and came back later via a direct bookmark still counts toward
+// that ad's signup/deposit numbers -- which is what "is this ad working"
+// actually needs to answer.
+const analyticsVisitorSchema = new mongoose.Schema({
+  visitorId: { type: String, required: true, unique: true },
+  firstSeenAt: { type: Date, default: Date.now },
+  lastSeenAt: { type: Date, default: Date.now },
+  utmSource: { type: String, default: '' },
+  utmMedium: { type: String, default: '' },
+  utmCampaign: { type: String, default: '' },
+  utmContent: { type: String, default: '' },
+  utmTerm: { type: String, default: '' },
+  referrer: { type: String, default: '' },
+  landingPage: { type: String, default: '' },
+  deviceType: { type: String, enum: ['mobile', 'tablet', 'desktop'], default: 'desktop' },
+  // Resolved from the request IP via a self-hosted lookup (no third-party
+  // geolocation API call per visitor -- see routes/analytics.js) at
+  // first-touch, same as the UTM/device fields above.
+  country: { type: String, default: '' },
+  region: { type: String, default: '' },
+  city: { type: String, default: '' },
+  pageViewCount: { type: Number, default: 0 },
+  // Set once this visitor registers an account -- links the anonymous
+  // traffic history to a real user for the signup/deposit funnel. Sparse so
+  // the unique-ish lookup-by-userId path (admin campaign breakdown) stays
+  // cheap without penalizing the many visitors who never convert.
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  convertedAt: { type: Date }
+}, { timestamps: true });
+analyticsVisitorSchema.index({ userId: 1 }, { sparse: true });
+analyticsVisitorSchema.index({ utmSource: 1, utmCampaign: 1, firstSeenAt: -1 });
+
+// ─── Analytics Page View ────────────────────────────────────────────────────
+// One document per page navigation. Kept separate from AnalyticsVisitor
+// (rather than an embedded array) since it's the higher-volume, append-only
+// side of tracking -- querying "top pages this week" is a simple grouped
+// aggregate here instead of unwinding every visitor's history.
+const analyticsPageViewSchema = new mongoose.Schema({
+  visitorId: { type: String, required: true },
+  path: { type: String, required: true }
+}, { timestamps: true });
+analyticsPageViewSchema.index({ createdAt: -1 });
+analyticsPageViewSchema.index({ path: 1, createdAt: -1 });
+
 module.exports = {
   SpinReward: mongoose.model('SpinReward', spinRewardSchema),
   ScoreTransaction: mongoose.model('ScoreTransaction', scoreTransactionSchema),
@@ -406,5 +456,7 @@ module.exports = {
   BonusSettings: mongoose.model('BonusSettings', bonusSettingsSchema),
   Referral: mongoose.model('Referral', referralSchema),
   CloverSettings: mongoose.model('CloverSettings', cloverSettingsSchema),
-  EmailTemplate: mongoose.model('EmailTemplate', emailTemplateSchema)
+  EmailTemplate: mongoose.model('EmailTemplate', emailTemplateSchema),
+  AnalyticsVisitor: mongoose.model('AnalyticsVisitor', analyticsVisitorSchema),
+  AnalyticsPageView: mongoose.model('AnalyticsPageView', analyticsPageViewSchema)
 };

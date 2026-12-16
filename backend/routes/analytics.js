@@ -1,0 +1,343 @@
+const express = require('express');
+const { protect, requirePermission, optionalAuth } = require('../middleware/auth');
+const User = require('../models/User');
+const { AnalyticsVisitor, AnalyticsPageView, PaymentConfirmation, KycSubmission } = require('../models/index');
+const { resolvePeriod } = require('../config/adminPeriod');
+const router = express.Router();
+
+// Self-hosted IP->country/region/city lookup (embedded offline database,
+// zero network calls per visitor) instead of a third-party geolocation API
+// -- avoids adding request latency and an external runtime dependency to a
+// path hit on every single page view. Loaded defensively: `npm install
+// geoip-lite` needs separate approval, so until that lands this just skips
+// geo fields entirely rather than crashing the whole route module.
+let geoip = null;
+try { geoip = require('geoip-lite'); } catch (e) { /* not installed yet */ }
+
+function detectDeviceType(userAgent) {
+  const ua = userAgent || '';
+  if (/ipad|tablet/i.test(ua)) return 'tablet';
+  if (/mobile|android|iphone|ipod/i.test(ua)) return 'mobile';
+  return 'desktop';
+}
+
+// req.ip already resolves correctly behind the configured proxy hops (see
+// server.js's trust-proxy setup) -- geoip-lite can't resolve a private/
+// loopback address (always the case in local dev), so this returns nulls
+// there rather than throwing.
+function lookupGeo(ip) {
+  if (!geoip || !ip) return { country: '', region: '', city: '' };
+  const result = geoip.lookup(ip.replace(/^::ffff:/, ''));
+  if (!result) return { country: '', region: '', city: '' };
+  return { country: result.country || '', region: result.region || '', city: result.city || '' };
+}
+
+// ─── Track (public) ─────────────────────────────────────────────────────────
+// Fired by the frontend on every route change (see frontend/src/composables/
+// useAnalytics.js). Never lets a tracking failure surface to the visitor --
+// this is purely internal telemetry, not a feature anyone is waiting on.
+router.post('/track', optionalAuth, async (req, res) => {
+  try {
+    const { visitorId, path, referrer, utm } = req.body || {};
+    if (!visitorId || typeof visitorId !== 'string' || !path || typeof path !== 'string') {
+      return res.status(204).end();
+    }
+
+    const geo = lookupGeo(req.ip);
+
+    const setOnInsert = {
+      firstSeenAt: new Date(),
+      utmSource: String(utm?.source || '').slice(0, 100),
+      utmMedium: String(utm?.medium || '').slice(0, 100),
+      utmCampaign: String(utm?.campaign || '').slice(0, 100),
+      utmContent: String(utm?.content || '').slice(0, 100),
+      utmTerm: String(utm?.term || '').slice(0, 100),
+      referrer: String(referrer || '').slice(0, 500),
+      landingPage: path.slice(0, 300),
+      deviceType: detectDeviceType(req.headers['user-agent']),
+      country: geo.country,
+      region: geo.region,
+      city: geo.city
+    };
+
+    const visitor = await AnalyticsVisitor.findOneAndUpdate(
+      { visitorId },
+      { $set: { lastSeenAt: new Date() }, $inc: { pageViewCount: 1 }, $setOnInsert: setOnInsert },
+      { upsert: true, new: true }
+    );
+
+    // Opportunistic fallback link for signup paths that don't go through
+    // POST /auth/register (e.g. Google OAuth) -- the primary, precisely-timed
+    // link happens in routes/auth.js's register handler instead. Never
+    // overwritten once set, so a different account later logging in on the
+    // same device/browser doesn't reassign an already-converted visitor.
+    if (req.user && !visitor.userId) {
+      visitor.userId = req.user._id;
+      visitor.convertedAt = new Date();
+      await visitor.save();
+    }
+
+    await AnalyticsPageView.create({ visitorId, path: path.slice(0, 300) });
+    res.status(204).end();
+  } catch (error) {
+    console.error('[Analytics] Failed to record track event:', error.message);
+    res.status(204).end();
+  }
+});
+
+router.use('/admin', protect, requirePermission('analytics'));
+
+function parseRange(req) {
+  const { period, from, to } = req.query;
+  return resolvePeriod(period, from, to);
+}
+
+// ─── Overview ───────────────────────────────────────────────────────────────
+router.get('/admin/overview', async (req, res) => {
+  try {
+    const range = parseRange(req);
+    const { start, end } = range;
+    const dateMatch = { createdAt: { $gte: start, $lt: end } };
+
+    const [
+      newVisitors,
+      activeVisitorRows,
+      pageViews,
+      signups,
+      kycApproved,
+      depositAgg
+    ] = await Promise.all([
+      AnalyticsVisitor.countDocuments({ firstSeenAt: { $gte: start, $lt: end } }),
+      AnalyticsPageView.aggregate([
+        { $match: dateMatch },
+        { $group: { _id: '$visitorId' } },
+        { $count: 'count' }
+      ]),
+      AnalyticsPageView.countDocuments(dateMatch),
+      User.countDocuments({ role: 'user', isGuest: { $ne: true }, ...dateMatch }),
+      KycSubmission.countDocuments({ status: 'approved', ...dateMatch }),
+      PaymentConfirmation.aggregate([
+        { $match: { status: 'approved', ...dateMatch } },
+        { $group: { _id: '$userId', total: { $sum: '$amount' } } },
+        { $group: { _id: null, depositingUsers: { $sum: 1 }, depositAmount: { $sum: '$total' } } }
+      ])
+    ]);
+
+    const activeVisitors = activeVisitorRows[0]?.count || 0;
+    const depositingUsers = depositAgg[0]?.depositingUsers || 0;
+    const depositAmount = depositAgg[0]?.depositAmount || 0;
+
+    res.json({
+      success: true,
+      data: {
+        range,
+        newVisitors,
+        activeVisitors,
+        pageViews,
+        signups,
+        kycApproved,
+        depositingUsers,
+        depositAmount,
+        signupRate: newVisitors > 0 ? signups / newVisitors : 0,
+        depositRate: signups > 0 ? depositingUsers / signups : 0
+      }
+    });
+  } catch (error) {
+    console.error('[Analytics] Failed to generate overview:', error.message);
+    res.status(400).json({ success: false, message: error.message || 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Trend (visitors vs signups, per day) ──────────────────────────────────
+router.get('/admin/trend', async (req, res) => {
+  try {
+    const range = parseRange(req);
+    const { start, end } = range;
+
+    const [visitorRows, signupRows] = await Promise.all([
+      AnalyticsVisitor.aggregate([
+        { $match: { firstSeenAt: { $gte: start, $lt: end } } },
+        { $group: { _id: { $dateTrunc: { date: '$firstSeenAt', unit: 'day', timezone: 'Asia/Karachi' } }, count: { $sum: 1 } } }
+      ]),
+      User.aggregate([
+        { $match: { role: 'user', isGuest: { $ne: true }, createdAt: { $gte: start, $lt: end } } },
+        { $group: { _id: { $dateTrunc: { date: '$createdAt', unit: 'day', timezone: 'Asia/Karachi' } }, count: { $sum: 1 } } }
+      ])
+    ]);
+
+    // $dateTrunc with a timezone returns the bucket's start instant as a UTC
+    // timestamp (Karachi midnight expressed as the previous UTC day's
+    // 19:00) -- shifting it back onto the Karachi calendar day it actually
+    // represents before reading the date out of it; slicing the raw UTC ISO
+    // string directly (as naively written originally) mislabels every
+    // bucket as the day before the one it's actually for.
+    const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
+    const toDateKey = (d) => new Date(new Date(d).getTime() + KARACHI_OFFSET_MS).toISOString().slice(0, 10);
+
+    const trendMap = {};
+    // Every day in the range gets an entry up front, defaulted to 0 -- a day
+    // with no visitors/signups is a real zero data point, not an absent
+    // one, so the chart plots a continuous line across the whole period
+    // instead of silently skipping straight from one active day to the next
+    // (confirmed start is always exactly a Karachi day boundary, and Karachi
+    // has no DST, so stepping by a flat 24h always lands on the next one).
+    for (let cur = new Date(start); cur < end; cur = new Date(cur.getTime() + 24 * 60 * 60 * 1000)) {
+      const key = toDateKey(cur);
+      trendMap[key] = { date: key, visitors: 0, signups: 0 };
+    }
+    for (const row of visitorRows) {
+      const key = toDateKey(row._id);
+      trendMap[key] = trendMap[key] || { date: key, visitors: 0, signups: 0 };
+      trendMap[key].visitors = row.count;
+    }
+    for (const row of signupRows) {
+      const key = toDateKey(row._id);
+      trendMap[key] = trendMap[key] || { date: key, visitors: 0, signups: 0 };
+      trendMap[key].signups = row.count;
+    }
+
+    res.json({ success: true, data: { range, dailyTrend: Object.values(trendMap).sort((a, b) => a.date.localeCompare(b.date)) } });
+  } catch (error) {
+    console.error('[Analytics] Failed to generate trend:', error.message);
+    res.status(400).json({ success: false, message: error.message || 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Campaigns (ad attribution breakdown) ──────────────────────────────────
+// The one table that actually answers "which ad is worth the money": for
+// each UTM source/medium/campaign that brought visitors in this period, how
+// many signed up and how much have those specific accounts deposited
+// (lifetime, not just within the period -- a visitor acquired this week who
+// deposits next month is still this campaign's result).
+router.get('/admin/campaigns', async (req, res) => {
+  try {
+    const range = parseRange(req);
+    const { start, end } = range;
+
+    const groups = await AnalyticsVisitor.aggregate([
+      { $match: { firstSeenAt: { $gte: start, $lt: end } } },
+      {
+        $group: {
+          _id: { source: '$utmSource', medium: '$utmMedium', campaign: '$utmCampaign' },
+          visitors: { $sum: 1 },
+          userIds: { $push: '$userId' }
+        }
+      },
+      { $sort: { visitors: -1 } }
+    ]);
+
+    const allUserIds = groups.flatMap(g => g.userIds.filter(Boolean));
+    const depositTotals = allUserIds.length
+      ? await PaymentConfirmation.aggregate([
+          { $match: { status: 'approved', userId: { $in: allUserIds } } },
+          { $group: { _id: '$userId', total: { $sum: '$amount' } } }
+        ])
+      : [];
+    const depositByUser = new Map(depositTotals.map(d => [String(d._id), d.total]));
+
+    const rows = groups.map(g => {
+      const userIds = g.userIds.filter(Boolean);
+      const depositAmount = userIds.reduce((sum, id) => sum + (depositByUser.get(String(id)) || 0), 0);
+      const depositingUsers = userIds.filter(id => depositByUser.has(String(id))).length;
+      return {
+        source: g._id.source || '(none)',
+        medium: g._id.medium || '(none)',
+        campaign: g._id.campaign || '(none)',
+        visitors: g.visitors,
+        signups: userIds.length,
+        depositingUsers,
+        depositAmount
+      };
+    });
+
+    res.json({ success: true, data: { range, rows } });
+  } catch (error) {
+    console.error('[Analytics] Failed to generate campaign breakdown:', error.message);
+    res.status(400).json({ success: false, message: error.message || 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Top Pages ──────────────────────────────────────────────────────────────
+router.get('/admin/pages', async (req, res) => {
+  try {
+    const range = parseRange(req);
+    const { start, end } = range;
+
+    const rows = await AnalyticsPageView.aggregate([
+      { $match: { createdAt: { $gte: start, $lt: end } } },
+      { $group: { _id: '$path', views: { $sum: 1 } } },
+      { $sort: { views: -1 } },
+      { $limit: 15 }
+    ]);
+
+    res.json({ success: true, data: { range, rows: rows.map(r => ({ path: r._id, views: r.views })) } });
+  } catch (error) {
+    console.error('[Analytics] Failed to generate top pages:', error.message);
+    res.status(400).json({ success: false, message: error.message || 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Device Split ───────────────────────────────────────────────────────────
+router.get('/admin/devices', async (req, res) => {
+  try {
+    const range = parseRange(req);
+    const { start, end } = range;
+
+    const rows = await AnalyticsVisitor.aggregate([
+      { $match: { firstSeenAt: { $gte: start, $lt: end } } },
+      { $group: { _id: '$deviceType', count: { $sum: 1 } } }
+    ]);
+
+    const byType = Object.fromEntries(rows.map(r => [r._id, r.count]));
+    res.json({
+      success: true,
+      data: {
+        range,
+        mobile: byType.mobile || 0,
+        tablet: byType.tablet || 0,
+        desktop: byType.desktop || 0
+      }
+    });
+  } catch (error) {
+    console.error('[Analytics] Failed to generate device split:', error.message);
+    res.status(400).json({ success: false, message: error.message || 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Locations ──────────────────────────────────────────────────────────────
+router.get('/admin/locations', async (req, res) => {
+  try {
+    const range = parseRange(req);
+    const { start, end } = range;
+
+    const rows = await AnalyticsVisitor.aggregate([
+      { $match: { firstSeenAt: { $gte: start, $lt: end } } },
+      // $ifNull coalesces both a missing field (visitors tracked before the
+      // geo columns existed) and an explicit '' (no geo match) into the same
+      // group key -- otherwise they silently split into two identical-looking
+      // "(unknown)" rows.
+      { $group: { _id: { country: { $ifNull: ['$country', ''] }, region: { $ifNull: ['$region', ''] }, city: { $ifNull: ['$city', ''] } }, visitors: { $sum: 1 } } },
+      { $sort: { visitors: -1 } },
+      { $limit: 20 }
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        range,
+        geoAvailable: !!geoip,
+        rows: rows.map(r => ({
+          country: r._id.country || '(unknown)',
+          region: r._id.region || '',
+          city: r._id.city || '',
+          visitors: r.visitors
+        }))
+      }
+    });
+  } catch (error) {
+    console.error('[Analytics] Failed to generate location breakdown:', error.message);
+    res.status(400).json({ success: false, message: error.message || 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+module.exports = router;

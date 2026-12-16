@@ -240,6 +240,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api, { getGuestToken, clearGuestToken } from '@/composables/useApi'
+import { getAnalyticsVisitorId } from '@/composables/useAnalytics'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import OtpInput from '@/components/ui/OtpInput.vue'
 import authBackground from '@/assets/auth-background.webp'
@@ -366,7 +367,8 @@ async function registerEmail() {
       email: emailInput.value.trim(),
       password: passwordInput.value,
       confirmPassword: confirmPasswordInput.value,
-      referralCode: route.query.ref
+      referralCode: route.query.ref,
+      visitorId: getAnalyticsVisitorId()
     })
 
     ui.success('Verification OTP code sent to your email!')
