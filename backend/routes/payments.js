@@ -43,7 +43,12 @@ router.post('/submit', protect, financialLimiter, async (req, res) => {
       referenceNote: referenceNote || '',
       receivingAccountId: receivingAccountId || null,
       priority: Number(amount) >= 1000 ? 'urgent' : 'standard',
-      kycVerified: true
+      // Snapshot of the player's real KYC status at the moment of this
+      // specific deposit (not a live join to their current status) -- an
+      // admin reviewing an old payment should see whether this player was
+      // verified when THIS deposit was made, not whatever their status
+      // happens to be today.
+      kycVerified: req.user.kycStatus === 'approved'
     });
 
     await AuditLog.create({

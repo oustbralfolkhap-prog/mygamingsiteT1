@@ -94,7 +94,10 @@ router.post('/checkout-session', protect, financialLimiter, async (req, res) => 
       method,
       status: 'pending',
       priority: amount >= 1000 ? 'urgent' : 'standard',
-      kycVerified: true,
+      // Snapshot of the player's real KYC status at the moment of this
+      // specific deposit -- see routes/payments.js's identical field for why
+      // this isn't a live join to their current status.
+      kycVerified: req.user.kycStatus === 'approved',
       cloverCheckoutSessionId: session.checkoutSessionId
     });
 
