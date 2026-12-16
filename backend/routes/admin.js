@@ -15,7 +15,7 @@ const GameOrchestrator = require('../config/gameOrchestrator');
 const RECHARGEABLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'];
 const { validatePassword } = require('../config/passwordPolicy');
 const { invalidate } = require('../config/simpleCache');
-const { getIO } = require('../config/socket');
+const { getIO, emitWithDiagnostics } = require('../config/socket');
 const router = express.Router();
 
 // Every admin route requires auth; which specific routes a given staff
@@ -888,7 +888,7 @@ router.patch('/payments/:id', requirePermission('payments'), async (req, res) =>
     // Live push so the pending-count nav badge (SideNav.vue) decrements
     // instantly instead of only on next refresh.
     try {
-      getIO().to('room:payments').emit('payment_resolved', { _id: payment._id, status });
+      await emitWithDiagnostics('room:payments', 'payment_resolved', { _id: payment._id, status });
     } catch (socketErr) {
       console.error('[SOCKET EMIT ERROR]', socketErr.message);
     }

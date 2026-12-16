@@ -1,6 +1,6 @@
 const { Notification } = require('../models/index');
 const User = require('../models/User');
-const { getIO } = require('./socket');
+const { getIO, emitWithDiagnostics } = require('./socket');
 
 // Pushes a fresh account snapshot (balances/vipTier/status) to a user's
 // personal socket room, with no Notification record and no bell/banner/
@@ -40,8 +40,7 @@ async function notifyUser(userId, { type, tone = 'info', title, message, amount 
   const notification = await Notification.create({ userId, type, tone, title, message, amount });
 
   try {
-    const io = getIO();
-    io.to(userId.toString()).emit('notification', notification);
+    await emitWithDiagnostics(userId.toString(), 'notification', notification);
   } catch (e) {
     console.error('[NOTIFY ERROR]', e.message);
   }

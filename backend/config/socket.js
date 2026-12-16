@@ -167,9 +167,13 @@ function initSocket(server) {
       debugLog(`[SOCKET ROOM] Socket ${socket.id} left thread room: ${threadId}`);
     });
 
-    // Handle disconnecting
-    socket.on('disconnect', () => {
-      debugLog(`[SOCKET DISCONNECTED] Socket ID: ${socket.id}`);
+    // Handle disconnecting -- NOT gated behind SOCKET_DEBUG (unlike the
+    // routine connect/join logs above): a disconnect reason is exactly the
+    // evidence needed to tell a dropped-notification report apart from a
+    // genuine delivery bug, so this needs to survive in production logs
+    // without anyone having to redeploy with debug logging first.
+    socket.on('disconnect', (reason) => {
+      console.log(`[SOCKET DISCONNECTED] ${socket.user.email} (${socket.user.role}), socket ${socket.id}, reason: ${reason}`);
     });
   });
 
@@ -187,7 +191,29 @@ function getIO() {
   return ioInstance;
 }
 
+// Temporary diagnostic wrapper around io.to(room).emit(...), added to track
+// down intermittent reports of a payment approval/rejection or submission
+// notification silently never arriving with no obvious cause (not
+// backgrounding, Redis adapter confirmed connected). Logs how many sockets
+// were actually in the target room at the exact moment of the emit -- 0
+// means the recipient's connection wasn't there to receive it (a real
+// delivery gap: dropped/reconnecting socket, wrong room, etc), while a
+// nonzero count that still never reached the client would instead point at
+// the transport itself (Cloudflare/Railway) rather than application code.
+// Safe to remove once the root cause is found; never throws, so a logging
+// failure can't block the real notification.
+async function emitWithDiagnostics(room, event, payload) {
+  try {
+    const sockets = await ioInstance.in(room).fetchSockets();
+    console.log(`[SOCKET EMIT] room=${room} event=${event} connectedSockets=${sockets.length}`);
+  } catch (e) {
+    console.error('[SOCKET EMIT DIAGNOSTIC ERROR]', e.message);
+  }
+  ioInstance.to(room).emit(event, payload);
+}
+
 module.exports = {
   initSocket,
-  getIO
+  getIO,
+  emitWithDiagnostics
 };
