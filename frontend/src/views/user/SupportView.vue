@@ -143,6 +143,7 @@ import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api, { getGuestToken, ensureGuestSession } from '@/composables/useApi'
+import { useUnlockAudio } from '@/composables/useUnlockAudio'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { io } from 'socket.io-client'
 
@@ -165,12 +166,14 @@ let socket = null
 // returning 403s, so the chime never actually played for anyone.
 const notificationSound = new Audio('/sounds/chat.mp3')
 notificationSound.volume = 0.5
+let unlockAudio = null
 
 onMounted(async () => {
   // Opening this page is reading the conversation -- MobileBottomNav's Chat
   // icon shouldn't keep showing an unread dot for messages the player is
   // now looking at.
   ui.hasUnreadChat = false
+  unlockAudio = useUnlockAudio(notificationSound)
   ui.startLoading('Connecting to Support Lounge...')
   try {
     // A logged-out visitor can still use this page: mint (or reuse) the same
@@ -226,6 +229,7 @@ onUnmounted(() => {
     }
     socket.disconnect();
   }
+  if (unlockAudio) unlockAudio()
 })
 
 async function fetchActiveThread() {

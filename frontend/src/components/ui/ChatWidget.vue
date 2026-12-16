@@ -160,6 +160,7 @@ import { useUiStore } from '@/store/ui'
 import { useNotificationsStore } from '@/store/notifications'
 import { useGameSyncStore } from '@/store/gameSync'
 import api, { getGuestToken, ensureGuestSession } from '@/composables/useApi'
+import { useUnlockAudio } from '@/composables/useUnlockAudio'
 
 const auth             = useAuthStore()
 const ui               = useUiStore()
@@ -195,6 +196,7 @@ let socket = null
 // returning 403s, so the chime never actually played for anyone.
 const notificationSound = new Audio('/sounds/chat.mp3')
 notificationSound.volume = 0.5
+let unlockAudio = null
 
 // A logged-out visitor can still chat: mint (or reuse) an anonymous guest
 // session so every /support/* call and the socket connection authenticate as
@@ -233,10 +235,23 @@ function waitForAuthResolved(timeoutMs = 4000) {
   })
 }
 
+// Backstop for the same missed-message gap as the socket 'connect' resync
+// below, for the case iOS actually covers more often: backgrounding a tab
+// doesn't reliably fire the WebSocket's 'disconnect'/'connect' pair at all
+// (it can just go quiet and resume later without ever formally reconnecting),
+// so foregrounding the tab is the one event guaranteed to fire either way.
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    fetchActiveThread();
+  }
+}
+
 // Initialize widget features for whoever is here -- a real session or a
 // freshly-minted guest one.
 onMounted(async () => {
   document.addEventListener('mousedown', handleClickOutside)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  unlockAudio = useUnlockAudio(notificationSound)
 
   if (auth.token && !auth.user) {
     await waitForAuthResolved()
@@ -266,6 +281,8 @@ onMounted(async () => {
 onUnmounted(() => {
   disconnectSocket()
   document.removeEventListener('mousedown', handleClickOutside)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (unlockAudio) unlockAudio()
 })
 
 // Watch the open state.
@@ -328,6 +345,13 @@ function connectSocket() {
     if (activeThread.value) {
       socket.emit('join_thread', activeThread.value._id || activeThread.value.id);
     }
+    // 'connect' also fires on every automatic reconnect (e.g. after the
+    // phone locks/backgrounds the tab and the WebSocket drops) -- a staff
+    // reply sent while disconnected never reaches the 'new_message' handler
+    // below, so the unread dot silently never lit up. Re-checking here closes
+    // that gap the same way the initial mount's fetchActiveThread() already
+    // does for messages that arrived before the widget ever connected.
+    fetchActiveThread();
   });
   
   socket.on('new_message', (msg) => {
