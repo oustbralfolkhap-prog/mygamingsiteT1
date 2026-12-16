@@ -106,10 +106,23 @@ function onThreadActivity(payload) {
   }
 }
 
+// 'connect' fires on the very first connection AND on every automatic
+// reconnect after a drop (these logs show ping-timeout/transport-close
+// reconnects happen constantly on real mobile/flaky networks) -- a
+// payment/withdrawal/KYC event that fired while this admin's socket was
+// mid-reconnect never reaches the handlers below, so the pending counts
+// silently go stale until the admin happens to navigate (which remounts
+// this component and re-fetches) or refresh. Re-fetching here closes that
+// gap the same way the player-side chat/notification resync already does.
+function onSocketConnect() {
+  notifications.fetchPendingCounts()
+}
+
 onMounted(() => {
   const socket = connectAdminSocket()
   notifications.fetchPendingCounts()
   if (!socket) return
+  socket.on('connect', onSocketConnect)
   socket.on('payment_submitted', onPaymentSubmitted)
   socket.on('payment_resolved', onPaymentResolved)
   // Deliberately NOT listening to link_payment_submitted/link_payment_updated
@@ -128,6 +141,7 @@ onMounted(() => {
 onUnmounted(() => {
   const socket = getAdminSocket()
   if (!socket) return
+  socket.off('connect', onSocketConnect)
   socket.off('payment_submitted', onPaymentSubmitted)
   socket.off('payment_resolved', onPaymentResolved)
   socket.off('withdrawal_submitted', onWithdrawalSubmitted)
