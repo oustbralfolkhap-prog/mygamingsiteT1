@@ -398,6 +398,12 @@ function connectSocket() {
         playChime();
         if (!ui.isChatOpen) {
           ui.hasUnreadChat = true;
+          // Only while the panel is closed -- with it open they're already
+          // looking at the message appear live, so a toast on top would be
+          // redundant. Deliberately generic (no message preview) -- this is
+          // a support inbox, not a place to leak message content into a
+          // toast that lingers on screen.
+          ui.info('New message from support');
         } else {
           markThreadRead();
         }
