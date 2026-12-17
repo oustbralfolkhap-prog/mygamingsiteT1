@@ -46,6 +46,32 @@ function trackClientKeyGuard(req, res, next) {
   next();
 }
 
+// Only ever affects whether a hit gets WRITTEN to analytics -- it has no
+// bearing on whether the request can use the actual site, since none of the
+// real site/game/payment routes run through this check. Any genuine browser
+// (including Meta/Facebook's and Instagram's in-app WebView, which still
+// carries normal Mozilla/AppleWebKit/Safari tokens alongside its FBAN/FBAV
+// ones) passes the allowlist below; the reject-list specifically targets
+// known non-browser HTTP clients and link-preview/crawler bots (the spam
+// traffic we saw never bothered spoofing a browser UA at all). A bot that
+// does copy a real Chrome/Safari string isn't caught by this -- it's a cheap
+// filter, not a hard guarantee.
+const BOT_UA_PATTERN = /curl|wget|python-requests|python-urllib|axios\/|node-fetch|go-http-client|okhttp|libwww-perl|postmanruntime|insomnia|scrapy|headlesschrome|phantomjs|puppeteer|playwright|bot|crawler|spider|slurp|facebookexternalhit|bingpreview|ahrefsbot|semrushbot|mj12bot|dotbot|^\s*$/i;
+const BROWSER_UA_PATTERN = /mozilla|applewebkit|gecko|chrome|safari|firefox|edge\/|edg\/|opr\//i;
+
+function looksLikeBrowser(userAgent) {
+  const ua = userAgent || '';
+  if (!ua || BOT_UA_PATTERN.test(ua)) return false;
+  return BROWSER_UA_PATTERN.test(ua);
+}
+
+function trackBrowserUaGuard(req, res, next) {
+  if (!looksLikeBrowser(req.headers['user-agent'])) {
+    return res.status(204).end();
+  }
+  next();
+}
+
 // Self-hosted IP->country/region/city lookup (embedded offline database,
 // zero network calls per visitor) instead of a third-party geolocation API
 // -- avoids adding request latency and an external runtime dependency to a
@@ -77,7 +103,7 @@ function lookupGeo(ip) {
 // Fired by the frontend on every route change (see frontend/src/composables/
 // useAnalytics.js). Never lets a tracking failure surface to the visitor --
 // this is purely internal telemetry, not a feature anyone is waiting on.
-router.post('/track', trackLimiter, trackClientKeyGuard, optionalAuth, async (req, res) => {
+router.post('/track', trackBrowserUaGuard, trackLimiter, trackClientKeyGuard, optionalAuth, async (req, res) => {
   try {
     const { visitorId, path, referrer, utm } = req.body || {};
     if (!visitorId || typeof visitorId !== 'string' || !path || typeof path !== 'string') {
