@@ -18,12 +18,19 @@
     <ChatWidget v-if="!isOnSupportPage" />
     <Snackbar />
     <LoadingScreen v-if="ui.screenLoading" :message="ui.loadingMessage" />
+    <!-- Vercel Web Analytics -- independent of our own custom AnalyticsVisitor
+         tracking (routes/analytics.js). Only reports real browsers that
+         actually execute this script, so it's naturally immune to the kind
+         of direct-API spam bot our own /track endpoint had to be hardened
+         against -- a useful cross-check on raw traffic volume. -->
+    <VercelAnalytics />
   </div>
 </template>
 
 <script setup>
 import { computed, defineAsyncComponent, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { Analytics as VercelAnalytics } from '@vercel/analytics/vue'
 import { useUiStore } from '@/store/ui'
 import { useGamesStore } from '@/store/games'
 import Snackbar from '@/components/ui/Snackbar.vue'
