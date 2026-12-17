@@ -51,7 +51,7 @@ function onPaymentSubmitted(payment) {
   if (!auth.hasPermission('payments')) return
   const amount = Number(payment.amount || 0).toFixed(2)
   const who = payment.userId?.name || payment.userId?.username || 'a player'
-  notifications.pushItem('payments', `New payment — $${amount} from ${who}`)
+  notifications.pushItem('payments', `New payment — $${amount} from ${who}`, payment._id)
   notifications.scheduleRefetchPendingCounts()
   playSound(bellSound)
   ui.info(`New payment received — $${amount} from ${who}`, 6000, { label: 'View', to: '/payments' })
@@ -66,7 +66,7 @@ function onWithdrawalSubmitted(request) {
   if (!auth.hasPermission('withdrawals')) return
   const amount = Number(request.amount || 0).toFixed(2)
   const who = request.userId?.name || request.userId?.username || 'a player'
-  notifications.pushItem('withdrawals', `New withdrawal — $${amount} from ${who}`)
+  notifications.pushItem('withdrawals', `New withdrawal — $${amount} from ${who}`, request._id)
   notifications.scheduleRefetchPendingCounts()
   playSound(bellSound)
   ui.info(`New withdrawal request — $${amount} from ${who}`, 6000, { label: 'View', to: '/withdrawals' })
@@ -80,7 +80,7 @@ function onWithdrawalResolved() {
 function onKycSubmitted(submission) {
   if (!auth.hasPermission('kyc')) return
   const who = submission.userId?.name || submission.userId?.username || 'a player'
-  notifications.pushItem('kyc', `New KYC submission from ${who}`)
+  notifications.pushItem('kyc', `New KYC submission from ${who}`, submission._id)
   notifications.scheduleRefetchPendingCounts()
   playSound(bellSound)
   ui.info(`New identity verification submitted by ${who}`, 6000, { label: 'View', to: '/kyc' })
@@ -100,27 +100,71 @@ function onThreadActivity(payload) {
   if (!auth.hasPermission('chat')) return
   notifications.scheduleRefetchPendingCounts()
   if (payload.lastMessageSenderRole === 'user') {
-    notifications.pushItem('chat', payload.lastMessage || 'New support message')
+    // Matches /admin/notifications/recent's composite id exactly -- the
+    // same thread can generate several distinct "new message" moments, so
+    // this needs to be per-message, not per-thread.
+    const eventId = `${payload.threadId}-${new Date(payload.lastMessageAt).getTime()}`
+    notifications.pushItem('chat', payload.lastMessage || 'New support message', eventId)
     playSound(chatSound)
     ui.info('New support chat message', 6000, { label: 'View', to: '/support' })
   }
 }
 
+const CATEGORY_PRESENTATION = {
+  payments:    { sound: () => bellSound, route: '/payments' },
+  withdrawals: { sound: () => bellSound, route: '/withdrawals' },
+  kyc:         { sound: () => bellSound, route: '/kyc' },
+  chat:        { sound: () => chatSound, route: '/support' }
+}
+
+// Catches up on anything that happened while this admin's socket was
+// disconnected or mid-reconnect -- the live handlers above only ever fire
+// for events received while actually connected, so fetchPendingCounts()
+// alone (which DOES already get called on every reconnect) kept the
+// numbers right but silently dropped the toast/sound/bell-list entry
+// itself for whatever was missed. Presents oldest-first per category so a
+// burst of several missed events toasts in the order they actually
+// happened, same as the player-side notification resync.
+async function presentMissed() {
+  const missed = await notifications.resyncMissed()
+  for (const category of Object.keys(CATEGORY_PRESENTATION)) {
+    const { sound, route } = CATEGORY_PRESENTATION[category]
+    for (const item of (missed[category] || []).slice().reverse()) {
+      notifications.pushItem(category, item.message, item.id)
+      playSound(sound())
+      ui.info(item.message, 6000, { label: 'View', to: route })
+    }
+  }
+}
+
 // 'connect' fires on the very first connection AND on every automatic
 // reconnect after a drop (these logs show ping-timeout/transport-close
-// reconnects happen constantly on real mobile/flaky networks) -- a
-// payment/withdrawal/KYC event that fired while this admin's socket was
-// mid-reconnect never reaches the handlers below, so the pending counts
-// silently go stale until the admin happens to navigate (which remounts
-// this component and re-fetches) or refresh. Re-fetching here closes that
-// gap the same way the player-side chat/notification resync already does.
+// reconnects happen constantly on real mobile/flaky networks).
 function onSocketConnect() {
-  notifications.fetchPendingCounts()
+  presentMissed()
 }
+
+// Page Visibility API catches the case a dropped connection doesn't always
+// cover on its own: backgrounding a tab doesn't reliably fire the
+// WebSocket's disconnect/reconnect pair at all on some browsers/OSes -- it
+// can just go quiet and resume later without a formal reconnect ever
+// happening. Foregrounding the tab is the one event guaranteed to fire
+// either way (mirrors ChatWidget.vue's own handleVisibilityChange on the
+// player side).
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') presentMissed()
+}
+
+// Hard backstop independent of either event above -- caps how stale the
+// bell can ever get at this interval, regardless of any edge case in
+// reconnect/visibility detection on a given browser/OS/network.
+let pollTimer = null
 
 onMounted(() => {
   const socket = connectAdminSocket()
-  notifications.fetchPendingCounts()
+  presentMissed()
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  pollTimer = setInterval(presentMissed, 30000)
   if (!socket) return
   socket.on('connect', onSocketConnect)
   socket.on('payment_submitted', onPaymentSubmitted)
@@ -139,6 +183,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  if (pollTimer) clearInterval(pollTimer)
   const socket = getAdminSocket()
   if (!socket) return
   socket.off('connect', onSocketConnect)

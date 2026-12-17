@@ -72,8 +72,17 @@ function initSocket(server) {
       credentials: true,
       methods: ['GET', 'POST']
     },
-    pingTimeout: 60000,
-    pingInterval: 25000
+    // Tighter than the library defaults (60000/25000) -- the default pair
+    // means a dead connection (phone loses signal, OS kills the socket
+    // without a clean close, etc.) can look "connected" server-side for up
+    // to ~85s, during which any emit() to it just vanishes silently. Every
+    // notification path (admin payments/withdrawals/KYC/chat, player chat/
+    // balance/notification pushes) now also has a reconnect + visibility +
+    // polling resync layered on top of this, but shrinking the raw
+    // detection window still matters -- it's what makes THOSE layers kick
+    // in sooner instead of relying on the ~30-45s polling backstop alone.
+    pingTimeout: 10000,
+    pingInterval: 15000
   });
 
   attachRedisAdapter(ioInstance);

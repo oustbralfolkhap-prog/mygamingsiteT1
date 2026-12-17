@@ -245,9 +245,18 @@ function waitForAuthResolved(timeoutMs = 4000) {
 // session (guest or real) to resync yet, see ensureInitialized() below.
 function handleVisibilityChange() {
   if (document.visibilityState === 'visible' && initialized) {
-    fetchActiveThread();
-    useNotificationsStore().resyncMissed();
+    pollMissed();
   }
+}
+
+// Hard backstop independent of the socket 'connect' and visibilitychange
+// resyncs above -- those cover the common cases, but a notification/chat
+// reply should never depend on either firing promptly on every browser/OS/
+// network. Caps how stale this tab can ever get at this interval instead.
+function pollMissed() {
+  fetchActiveThread();
+  useNotificationsStore().resyncMissed();
+  if (activeThread.value) loadMessages();
 }
 
 // A real logged-in account gets its session (and the socket that also
@@ -265,12 +274,20 @@ async function ensureInitialized() {
   }
 }
 
+let pollTimer = null
+
 onMounted(async () => {
   document.addEventListener('mousedown', handleClickOutside)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   // No point unlocking a chime that playChime() will never actually play on
   // a phone.
   if (!isMobilePhone()) unlockAudio = useUnlockAudio(notificationSound)
+
+  // Guarded on `initialized` inside pollMissed's callers elsewhere, but this
+  // interval itself runs regardless (cheap no-op check) -- a guest who never
+  // opens the panel has nothing to resync and ensureChatSession()/
+  // fetchActiveThread() below already no-op gracefully without a session.
+  pollTimer = setInterval(() => { if (initialized) pollMissed() }, 45000)
 
   if (auth.token && !auth.user) {
     await waitForAuthResolved()
@@ -305,6 +322,7 @@ onUnmounted(() => {
   disconnectSocket()
   document.removeEventListener('mousedown', handleClickOutside)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (pollTimer) clearInterval(pollTimer)
   if (unlockAudio) unlockAudio()
 })
 
@@ -373,28 +391,16 @@ function connectSocket() {
     auth: { token }
   });
   
-  socket.on('connect', async () => {
+  socket.on('connect', () => {
     if (activeThread.value) {
       socket.emit('join_thread', activeThread.value._id || activeThread.value.id);
     }
     // 'connect' also fires on every automatic reconnect (e.g. after the
-    // phone locks/backgrounds the tab and the WebSocket drops) -- a staff
-    // reply sent while disconnected never reaches the 'new_message' handler
-    // below, so the unread dot silently never lit up. Re-checking here closes
-    // that gap the same way the initial mount's fetchActiveThread() already
-    // does for messages that arrived before the widget ever connected.
-    await fetchActiveThread();
-    // fetchActiveThread() above only resyncs the thread's unread *count* --
-    // it never touches selectedMessages, so a reply that arrived during the
-    // disconnect window (panel open the whole time or not) stayed missing
-    // from the visible transcript until a full page reload re-ran
-    // initWidget()'s own loadMessages(). Reload it here too so a reconnect
-    // self-heals the panel exactly like a fresh page load would.
-    if (activeThread.value) await loadMessages();
-    // Same reconnect gap, for the general notification channel: a deposit/
-    // withdrawal approved/rejected while disconnected never reaches the
-    // 'notification' handler below either.
-    useNotificationsStore().resyncMissed();
+    // phone locks/backgrounds the tab and the WebSocket drops) -- anything
+    // that fired while disconnected (a staff reply, a deposit/withdrawal
+    // approval, etc.) never reaches the live handlers below, so this
+    // catches up the same way pollMissed()'s other two callers do.
+    pollMissed();
   });
 
   socket.on('new_message', (msg) => {

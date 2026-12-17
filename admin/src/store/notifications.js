@@ -38,7 +38,16 @@ export const useNotificationsStore = defineStore('notifications', () => {
     CATEGORIES.reduce((sum, c) => sum + unseenByCategory.value[c], 0)
   )
 
-  function pushItem(category, title) {
+  // De-dupes a live socket event against a later resyncMissed() backfill for
+  // the same underlying record (payment/withdrawal/KYC _id, or a composite
+  // threadId+lastMessageAt for chat -- see routes/admin.js's
+  // /notifications/recent) -- without this, catching up after a reconnect
+  // would re-toast something that already arrived live moments earlier.
+  const seenEventIds = new Set()
+  let seededRecent = false
+
+  function pushItem(category, title, eventId) {
+    if (eventId) seenEventIds.add(eventId)
     recentItems.value.unshift({ id: `${category}-${Date.now()}-${Math.random()}`, category, title, ts: new Date().toISOString() })
     if (recentItems.value.length > MAX_RECENT) recentItems.value.length = MAX_RECENT
   }
@@ -86,9 +95,43 @@ export const useNotificationsStore = defineStore('notifications', () => {
     refetchTimer = setTimeout(fetchPendingCounts, 400)
   }
 
+  // Catches up on anything that happened while this admin's socket was
+  // disconnected or mid-reconnect (zombie connection, ping-timeout,
+  // backgrounded tab) -- fetchPendingCounts() alone already keeps the
+  // numbers accurate, but a missed event never got its actual toast/sound/
+  // bell-list entry, which is the part staff actually notice. Called on
+  // socket reconnect, on the tab becoming visible again, and on a plain
+  // interval as a hard backstop regardless of either firing (see
+  // AppLayout.vue) -- same three-pronged shape as the player-side chat/
+  // notification resync. The FIRST call after a fresh page load only seeds
+  // seenEventIds (nothing's actually "missed" yet, there's nothing to
+  // compare against) -- returns no items to toast for, so a reload doesn't
+  // replay a burst of alerts for everything already pending.
+  async function resyncMissed() {
+    const missed = { payments: [], withdrawals: [], kyc: [], chat: [] }
+    try {
+      const { data } = await api.get('/admin/notifications/recent')
+      for (const category of CATEGORIES) {
+        for (const item of (data.data[category] || [])) {
+          if (seenEventIds.has(item.id)) continue
+          seenEventIds.add(item.id)
+          if (seededRecent) missed[category].push(item)
+        }
+      }
+      seededRecent = true
+    } catch (e) {
+      console.error('Failed to resync admin notifications', e)
+    }
+    // Counts can drift independently of the recent-items list (e.g. an item
+    // dropping off the "most recent 10" window while still pending) -- keep
+    // them accurate the same way the plain reconnect handler already did.
+    await fetchPendingCounts()
+    return missed
+  }
+
   return {
     recentItems, pendingCounts, unseenByCategory, totalUnread,
     pushItem, markCategorySeen, markAllSeen, routeFor,
-    fetchPendingCounts, scheduleRefetchPendingCounts
+    fetchPendingCounts, scheduleRefetchPendingCounts, resyncMissed
   }
 })

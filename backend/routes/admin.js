@@ -134,6 +134,78 @@ router.get('/notifications/counts', async (req, res) => {
   }
 });
 
+// A payment/withdrawal/KYC submission or chat message that arrived while an
+// admin's socket was mid-reconnect (zombie connection, ping-timeout, tab
+// backgrounded, etc.) never reaches AppLayout.vue's live socket handlers --
+// unlike /notifications/counts above (which that reconnect path already
+// re-fetches), that admin never got the actual toast/sound/bell-list alert
+// for it, only a pending count that quietly ticked up. This returns enough
+// of each category's most recent items for the frontend to diff against
+// what it's already shown and backfill (push + toast + sound) anything
+// genuinely missed -- same shape/intent as the player side's own
+// /users/notifications-backed resyncMissed().
+router.get('/notifications/recent', async (req, res) => {
+  try {
+    const isSuperadmin = req.user.role === 'superadmin';
+    const held = req.user.permissions || [];
+    const has = (key) => isSuperadmin || held.includes(key);
+
+    const data = { payments: [], withdrawals: [], kyc: [], chat: [] };
+    const jobs = [];
+
+    if (has('payments')) {
+      jobs.push(PaymentConfirmation.find({ status: 'pending', method: { $nin: LINK_PAYMENT_METHODS } })
+        .sort({ createdAt: -1 }).limit(10).populate('userId', 'name username').lean()
+        .then(rows => {
+          data.payments = rows.map(p => ({
+            id: p._id.toString(),
+            message: `New payment — $${Number(p.amount || 0).toFixed(2)} from ${p.userId?.name || p.userId?.username || 'a player'}`,
+            ts: p.createdAt
+          }));
+        }));
+    }
+    if (has('withdrawals')) {
+      jobs.push(WithdrawalRequest.find({ status: 'pending' })
+        .sort({ createdAt: -1 }).limit(10).populate('userId', 'name username').lean()
+        .then(rows => {
+          data.withdrawals = rows.map(w => ({
+            id: w._id.toString(),
+            message: `New withdrawal — $${Number(w.amount || 0).toFixed(2)} from ${w.userId?.name || w.userId?.username || 'a player'}`,
+            ts: w.createdAt
+          }));
+        }));
+    }
+    if (has('kyc')) {
+      jobs.push(KycSubmission.find({ status: 'pending' })
+        .sort({ createdAt: -1 }).limit(10).populate('userId', 'name username').lean()
+        .then(rows => {
+          data.kyc = rows.map(k => ({
+            id: k._id.toString(),
+            message: `New KYC submission from ${k.userId?.name || k.userId?.username || 'a player'}`,
+            ts: k.createdAt
+          }));
+        }));
+    }
+    if (has('chat')) {
+      jobs.push(ChatThread.find({ status: { $in: ['open', 'assigned'] }, userHasMessaged: true, lastMessageSenderRole: 'user' })
+        .sort({ lastMessageAt: -1 }).limit(10).lean()
+        .then(rows => {
+          data.chat = rows.map(t => ({
+            id: `${t._id.toString()}-${new Date(t.lastMessageAt).getTime()}`,
+            message: t.lastMessage || 'New support message',
+            ts: t.lastMessageAt
+          }));
+        }));
+    }
+
+    await Promise.all(jobs);
+    res.json({ success: true, data });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
 // ─── Spin Wheel Daily Stats ───────────────────────────────────────────────────
 // Scoped to a single calendar day (defaults to today, local server time --
 // same convention the dashboard's "Today" KPIs above use) rather than an
