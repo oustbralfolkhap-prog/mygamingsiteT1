@@ -71,7 +71,12 @@ router.post('/track', optionalAuth, async (req, res) => {
     // link happens in routes/auth.js's register handler instead. Never
     // overwritten once set, so a different account later logging in on the
     // same device/browser doesn't reassign an already-converted visitor.
-    if (req.user && !visitor.userId) {
+    // Excludes guest-chat accounts specifically: every visitor is minted one
+    // automatically just by loading the site (see routes/support.js's
+    // POST /guest), authenticated on every subsequent request including this
+    // one -- without this check, nearly every tracked visitor would get
+    // wrongly marked as a "signup" the moment they load any page.
+    if (req.user && !req.user.isGuest && !visitor.userId) {
       visitor.userId = req.user._id;
       visitor.convertedAt = new Date();
       await visitor.save();
@@ -227,6 +232,16 @@ router.get('/admin/campaigns', async (req, res) => {
     ]);
 
     const allUserIds = groups.flatMap(g => g.userIds.filter(Boolean));
+    // A linked userId only counts as a genuine signup if it still resolves to
+    // a real, non-guest account -- otherwise a guest-chat session (every
+    // visitor gets one automatically just by loading the site, see /track's
+    // opportunistic fallback link below) or a since-deleted account would
+    // inflate this table far past the real registered-player count.
+    const realUsers = allUserIds.length
+      ? await User.find({ _id: { $in: allUserIds }, isGuest: { $ne: true } }).select('_id').lean()
+      : [];
+    const realUserIdSet = new Set(realUsers.map(u => String(u._id)));
+
     const depositTotals = allUserIds.length
       ? await PaymentConfirmation.aggregate([
           { $match: { status: 'approved', userId: { $in: allUserIds } } },
@@ -236,7 +251,7 @@ router.get('/admin/campaigns', async (req, res) => {
     const depositByUser = new Map(depositTotals.map(d => [String(d._id), d.total]));
 
     const rows = groups.map(g => {
-      const userIds = g.userIds.filter(Boolean);
+      const userIds = g.userIds.filter(Boolean).filter(id => realUserIdSet.has(String(id)));
       const depositAmount = userIds.reduce((sum, id) => sum + (depositByUser.get(String(id)) || 0), 0);
       const depositingUsers = userIds.filter(id => depositByUser.has(String(id))).length;
       return {
