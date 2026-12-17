@@ -373,7 +373,7 @@ function connectSocket() {
     auth: { token }
   });
   
-  socket.on('connect', () => {
+  socket.on('connect', async () => {
     if (activeThread.value) {
       socket.emit('join_thread', activeThread.value._id || activeThread.value.id);
     }
@@ -383,7 +383,14 @@ function connectSocket() {
     // below, so the unread dot silently never lit up. Re-checking here closes
     // that gap the same way the initial mount's fetchActiveThread() already
     // does for messages that arrived before the widget ever connected.
-    fetchActiveThread();
+    await fetchActiveThread();
+    // fetchActiveThread() above only resyncs the thread's unread *count* --
+    // it never touches selectedMessages, so a reply that arrived during the
+    // disconnect window (panel open the whole time or not) stayed missing
+    // from the visible transcript until a full page reload re-ran
+    // initWidget()'s own loadMessages(). Reload it here too so a reconnect
+    // self-heals the panel exactly like a fresh page load would.
+    if (activeThread.value) await loadMessages();
     // Same reconnect gap, for the general notification channel: a deposit/
     // withdrawal approved/rejected while disconnected never reaches the
     // 'notification' handler below either.
