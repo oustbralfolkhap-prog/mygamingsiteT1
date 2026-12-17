@@ -56,6 +56,15 @@ export function trackPageView(path) {
     path,
     referrer: storedReferrer,
     utm: captureUtm()
+  }, {
+    // Paired with backend/routes/analytics.js's trackClientKeyGuard -- not a
+    // real secret (it ships in this public bundle), just a cheap filter
+    // against generic spam scripts that blast a guessed/reused schema at
+    // this endpoint without bothering to replicate its exact headers. Only
+    // sent once the env var is actually configured on both ends.
+    headers: import.meta.env.VITE_ANALYTICS_CLIENT_KEY
+      ? { 'X-Client-Key': import.meta.env.VITE_ANALYTICS_CLIENT_KEY }
+      : {}
   }).catch(() => {})
 }
 

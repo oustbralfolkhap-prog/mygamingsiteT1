@@ -1,9 +1,50 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
+const { ipKeyGenerator } = rateLimit;
 const { protect, requirePermission, optionalAuth } = require('../middleware/auth');
 const User = require('../models/User');
 const { AnalyticsVisitor, AnalyticsPageView, PaymentConfirmation, KycSubmission } = require('../models/index');
 const { resolvePeriod } = require('../config/adminPeriod');
+const MongoRateLimitStore = require('../config/mongoRateLimitStore');
 const router = express.Router();
+
+// A real visitor's SPA fires one /track call per route change, so even fast
+// clicking stays well under this -- it exists to cap how much damage a
+// single source can do, not to police normal use. Scripted spam that
+// targets this endpoint directly tends to come from a large, geo-diverse
+// proxy/botnet rather than one hot IP (confirmed against this app's own
+// traffic -- a burst of 400+/min spread across a dozen US cities and
+// several countries, each IP only contributing a handful), so this alone
+// won't stop that class of abuse -- see trackClientKeyGuard below for the
+// layer that actually targets it.
+const trackLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  handler: (req, res) => res.status(204).end(),
+  store: new MongoRateLimitStore('analyticsTrack')
+});
+
+// Defense-in-depth against scripted analytics spam that already clears the
+// Origin/Referer domain lockdown (server.js) by simply setting a matching
+// header -- a non-browser client can set any header it wants, so that check
+// alone doesn't stop a bot that specifically targets this endpoint. This
+// shared value lives in the frontend's own bundle (VITE_ANALYTICS_CLIENT_KEY
+// in useAnalytics.js), so it's not a real secret against an attacker willing
+// to read the bundle -- it's aimed at the cheaper, far more common case of a
+// generic spam script blasting a schema it guessed/reused across many sites
+// without bothering to replicate this app's exact request headers. Fails
+// OPEN (skipped, not blocking) until ANALYTICS_CLIENT_KEY is actually set in
+// both the backend and frontend environments, so deploying this before that
+// config lands doesn't break real tracking.
+function trackClientKeyGuard(req, res, next) {
+  const expected = process.env.ANALYTICS_CLIENT_KEY;
+  if (!expected) return next();
+  if (req.headers['x-client-key'] !== expected) {
+    return res.status(204).end();
+  }
+  next();
+}
 
 // Self-hosted IP->country/region/city lookup (embedded offline database,
 // zero network calls per visitor) instead of a third-party geolocation API
@@ -36,7 +77,7 @@ function lookupGeo(ip) {
 // Fired by the frontend on every route change (see frontend/src/composables/
 // useAnalytics.js). Never lets a tracking failure surface to the visitor --
 // this is purely internal telemetry, not a feature anyone is waiting on.
-router.post('/track', optionalAuth, async (req, res) => {
+router.post('/track', trackLimiter, trackClientKeyGuard, optionalAuth, async (req, res) => {
   try {
     const { visitorId, path, referrer, utm } = req.body || {};
     if (!visitorId || typeof visitorId !== 'string' || !path || typeof path !== 'string') {
