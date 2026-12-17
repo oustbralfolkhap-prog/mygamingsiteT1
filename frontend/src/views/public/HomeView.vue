@@ -41,10 +41,10 @@
               <span class="material-symbols-outlined text-lg" style="font-variation-settings:'FILL' 1">redeem</span>
               {{ heroDepositCtaLabel }}
             </button>
-            <button @click="handleReferClick"
+            <button @click="router.push('/spin')"
               class="flex-1 min-w-[200px] bg-secondary-container text-on-secondary-container px-lg py-md rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-xs active:scale-95 transition-all hover:brightness-110 cursor-pointer">
-              <span class="material-symbols-outlined text-lg">group_add</span>
-              Refer &amp; Earn
+              <span class="material-symbols-outlined text-lg">casino</span>
+              Spin &amp; Earn
             </button>
             <router-link to="/games"
               class="flex-1 min-w-[200px] glass text-on-surface px-lg py-md rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-xs active:scale-95 transition-all hover:bg-surface-variant">
@@ -259,12 +259,6 @@ onMounted(async () => {
     if (!alreadyCached) ui.stopLoading()
   }
 })
-
-function handleReferClick() {
-  // Referral details (link, stats, how-it-works) moved into the player
-  // Dashboard -- there's no modal to open here anymore.
-  router.push(auth.isLoggedIn ? '/dashboard' : '/register')
-}
 
 // Three states: a guest is pitched the signup bonus, a logged-in player who
 // hasn't used their one-time first-deposit bonus yet is pitched that, and a
