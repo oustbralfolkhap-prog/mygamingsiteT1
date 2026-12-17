@@ -349,6 +349,16 @@ mongoose.connect(process.env.MONGODB_URI, {
     setInterval(() => {
       GameOrchestrator.refreshAllTokens().catch(e => console.error('❌ Scheduled game token refresh failed:', e));
     }, 4 * 60 * 60 * 1000);
+
+    // Sweep guest chat accounts (see routes/support.js's POST /guest) that
+    // are more than 24h old and were never converted to a real account --
+    // every anonymous visitor who opens chat gets one, so without this
+    // they'd accumulate forever.
+    const { cleanupStaleGuests } = require('./config/guestCleanup');
+    cleanupStaleGuests().catch(e => console.error('❌ Initial guest cleanup failed:', e));
+    setInterval(() => {
+      cleanupStaleGuests().catch(e => console.error('❌ Scheduled guest cleanup failed:', e));
+    }, 60 * 60 * 1000);
   })
   .catch(err => console.error('❌ MongoDB connection error:', err));
 

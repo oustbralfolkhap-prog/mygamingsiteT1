@@ -241,15 +241,30 @@ function waitForAuthResolved(timeoutMs = 4000) {
 // doesn't reliably fire the WebSocket's 'disconnect'/'connect' pair at all
 // (it can just go quiet and resume later without ever formally reconnecting),
 // so foregrounding the tab is the one event guaranteed to fire either way.
+// Guarded on `initialized` -- a guest who's never opened the panel has no
+// session (guest or real) to resync yet, see ensureInitialized() below.
 function handleVisibilityChange() {
-  if (document.visibilityState === 'visible') {
+  if (document.visibilityState === 'visible' && initialized) {
     fetchActiveThread();
     useNotificationsStore().resyncMissed();
   }
 }
 
-// Initialize widget features for whoever is here -- a real session or a
-// freshly-minted guest one.
+// A real logged-in account gets its session (and the socket that also
+// delivers balance/notification pushes beyond just chat) eagerly on mount.
+// A guest's session is purely for chat, so this stays false for one until
+// they actually open the panel (see the isChatOpen watcher below) instead of
+// minting a throwaway guest account (routes/support.js's POST /guest) for
+// every single anonymous visitor who merely loads a page.
+let initialized = false
+async function ensureInitialized() {
+  if (initialized) return
+  if (await ensureChatSession()) {
+    initialized = true
+    await initWidget()
+  }
+}
+
 onMounted(async () => {
   document.addEventListener('mousedown', handleClickOutside)
   document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -260,24 +275,28 @@ onMounted(async () => {
   if (auth.token && !auth.user) {
     await waitForAuthResolved()
   }
-  if (await ensureChatSession()) {
-    initWidget()
+  if (auth.isLoggedIn) {
+    await ensureInitialized()
   }
 
   // Registered only now (after the initial resolution above), so this only
   // reacts to a genuine LATER login/logout while the widget is already
   // mounted -- never to auth.isLoggedIn's initial settling, which the wait
   // above already accounted for.
-  watch(() => auth.isLoggedIn, async () => {
+  watch(() => auth.isLoggedIn, async (isLoggedIn) => {
     disconnectSocket()
     activeThread.value = null
     selectedMessages.value = []
     ui.hasUnreadChat = false
+    initialized = false
     // Logging in consumes/merges the guest token server-side (see
-    // routes/auth.js) and the login views already clear it locally; logging
-    // out just needs a fresh guest session so chat keeps working.
-    if (await ensureChatSession()) {
-      initWidget()
+    // routes/auth.js) and the login views already clear it locally --
+    // reinitialize immediately so notifications/balance pushes keep working.
+    // Logging out, though, shouldn't immediately mint a fresh guest account;
+    // defer that the same way a brand new anonymous visitor does, until they
+    // actually open the panel again.
+    if (isLoggedIn) {
+      await ensureInitialized()
     }
   })
 })
@@ -292,6 +311,15 @@ onUnmounted(() => {
 // Watch the open state.
 watch(() => ui.isChatOpen, async (newVal) => {
   if (newVal) {
+    // First time a guest actually opens the panel -- this is the "using
+    // chat" moment that earns them a session (see ensureInitialized above).
+    // A no-op for an already-initialized real account.
+    loading.value = true
+    try {
+      await ensureInitialized()
+    } finally {
+      loading.value = false
+    }
     ui.hasUnreadChat = false
     if (!activeThread.value) {
       loading.value = true
