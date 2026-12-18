@@ -253,10 +253,33 @@ function handleVisibilityChange() {
 // resyncs above -- those cover the common cases, but a notification/chat
 // reply should never depend on either firing promptly on every browser/OS/
 // network. Caps how stale this tab can ever get at this interval instead.
-function pollMissed() {
-  fetchActiveThread();
+//
+// fetchActiveThread() alone already flips the unread dot on for a reply that
+// arrived while this device was offline (see its own comment), but that's
+// the ONLY effect it has -- it never shows the toast/chime the live
+// 'new_message' handler below gives for the exact same reply, which is what
+// produced a dot with no toast on a connection that only ever recovers
+// through this backstop. Diffing selectedMessages before/after loadMessages()
+// catches that gap by re-running the same presentation side effects for
+// whatever actually turns out to be new.
+async function pollMissed() {
+  const knownIds = new Set(selectedMessages.value.map(m => m._id || m.id));
+  await fetchActiveThread();
   useNotificationsStore().resyncMissed();
-  if (activeThread.value) loadMessages();
+  if (!activeThread.value) return;
+  await loadMessages();
+  const newReplies = selectedMessages.value.filter(m =>
+    !knownIds.has(m._id || m.id) && !isMessageFromMe(m) && m.senderRole !== 'system'
+  );
+  if (newReplies.length) {
+    playChime();
+    if (!ui.isChatOpen) {
+      ui.hasUnreadChat = true;
+      ui.success('New message from support');
+    } else {
+      markThreadRead();
+    }
+  }
 }
 
 // A real logged-in account gets its session (and the socket that also
