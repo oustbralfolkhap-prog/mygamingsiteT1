@@ -210,12 +210,6 @@
                 </p>
               </div>
 
-              <!-- Terms / Age Confirmation -->
-              <label class="flex items-center gap-sm text-[10px] text-on-surface-variant leading-relaxed cursor-pointer">
-                <input v-model="termsAccepted" type="checkbox" class="w-4 h-4 flex-shrink-0 accent-primary cursor-pointer" />
-                <span>I agree to <router-link to="/terms" class="underline text-primary hover:text-primary/80" @click.stop>Terms & Conditions</router-link> and <router-link to="/privacy-policy" class="underline text-primary hover:text-primary/80" @click.stop>Privacy Policy</router-link></span>
-              </label>
-
               <!-- Submit Register -->
               <button type="submit" :disabled="loading"
                 class="w-full btn-primary py-md rounded-xl font-display font-bold flex items-center justify-center gap-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50">
@@ -272,7 +266,6 @@ const emailInput            = ref('')
 const passwordInput         = ref('')
 const confirmPasswordInput  = ref('')
 const otpInput              = ref('')
-const termsAccepted         = ref(false)
 
 const formErrors = ref({
   username: '',
@@ -350,11 +343,6 @@ async function registerEmail() {
     formErrors.value.confirmPassword = 'Passwords do not match.'
     hasErrors = true
   }
-  if (!termsAccepted.value) {
-    formErrors.value.general = 'Please agree to the Terms & Conditions and Privacy Policy to continue.'
-    hasErrors = true
-  }
-
   if (hasErrors) {
     return
   }
