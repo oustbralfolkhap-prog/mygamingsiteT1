@@ -646,7 +646,7 @@ router.post('/verify-reset-otp', passwordResetLimiter, async (req, res) => {
 
     const user = await User.findOne({ email: email.toLowerCase() });
     if (!user) {
-      return res.status(400).json({ success: false, message: 'Invalid email address or expired reset code.' });
+      return res.status(400).json({ success: false, message: 'Incorrect code.' });
     }
 
     const otpCheck = user.verifyEmailOtp(otp);
@@ -682,7 +682,7 @@ router.post('/reset-password', passwordResetLimiter, async (req, res) => {
 
     const user = await User.findOne({ email: email.toLowerCase() });
     if (!user) {
-      return res.status(400).json({ success: false, message: 'Invalid email address or expired reset code.' });
+      return res.status(400).json({ success: false, message: 'Incorrect code.' });
     }
 
     const otpCheck = user.verifyEmailOtp(otp);
