@@ -416,7 +416,7 @@ function connectSocket() {
           // redundant. Deliberately generic (no message preview) -- this is
           // a support inbox, not a place to leak message content into a
           // toast that lingers on screen.
-          ui.info('New message from support');
+          ui.success('New message from support');
         } else {
           markThreadRead();
         }
