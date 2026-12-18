@@ -35,7 +35,6 @@
           <h1 class="font-display font-extrabold text-xl tracking-tight mb-0.5">
             <span class="text-on-surface">FORTUNE</span> <span class="text-primary">PALACE</span>
           </h1>
-          <p class="text-[10px] uppercase tracking-widest text-on-surface-variant">Premium Gaming</p>
         </div>
 
         <!-- Content -->
