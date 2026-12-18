@@ -507,11 +507,6 @@ const payoutForm = ref({
 const pollingInterval = ref(null)
 let isPolling = false
 
-// Self-hosted (public/sounds/) -- the previous CDN URL here started 403ing,
-// so this chime silently never played for anyone either.
-const notificationSound = new Audio('/sounds/bell.mp3')
-notificationSound.volume = 0.5
-
 function mapWithdrawal(w) {
   return {
     id: w._id || w.id,
@@ -619,13 +614,13 @@ const handleVisibility = () => {
 
 // A player just submitted a new withdrawal request -- show it instantly
 // instead of waiting for the next poll tick.
+// The toast + sound for this now live in AppLayout.vue's global listener
+// (fires on every admin page, this one included) -- this handler only
+// needs to keep the in-page list itself live, not duplicate that alert.
 function handleWithdrawalSubmitted(request) {
   const mapped = mapWithdrawal(request)
   if (requests.value.some(w => w.id === mapped.id)) return
   requests.value.unshift(mapped)
-  notificationSound.currentTime = 0
-  notificationSound.play().catch(() => {})
-  ui.success(`New withdrawal request from ${mapped.user} — $${mapped.amount}`)
 }
 
 // This page used to open its own socket.io connection; it now attaches its

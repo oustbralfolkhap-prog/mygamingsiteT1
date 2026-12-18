@@ -306,9 +306,10 @@ onUnmounted(disconnectSocket)
 
 // A player just submitted (or resubmitted after a rejection) -- refresh
 // the list live instead of leaving this page showing stale data until a
-// manual reload.
-function handleKycSubmitted(submission) {
-  ui.info(`New KYC submission from ${submission.userId?.name || 'a player'}`)
+// manual reload. The toast for this now lives in AppLayout.vue's global
+// listener (fires on every admin page, this one included), so this handler
+// only needs to keep the in-page list itself live, not duplicate that alert.
+function handleKycSubmitted() {
   refreshSubmissions().catch(() => ui.error('Failed to refresh KYC submissions'))
 }
 

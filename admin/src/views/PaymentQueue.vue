@@ -374,11 +374,6 @@ const gatewayForm = ref({
 const pollingInterval = ref(null)
 let isPolling = false
 
-// Self-hosted (public/sounds/) -- the previous CDN URL here started 403ing,
-// so this chime silently never played for anyone either.
-const notificationSound = new Audio('/sounds/bell.mp3')
-notificationSound.volume = 0.5
-
 async function fetchPaymentsSilent() {
   try {
     const { data } = await api.get('/admin/payments')
@@ -426,14 +421,14 @@ const handleVisibility = () => {
 }
 
 // A player just submitted a new deposit confirmation -- show it instantly
-// instead of waiting for the next poll tick.
+// instead of waiting for the next poll tick. The toast + sound for this now
+// live in AppLayout.vue's global listener (fires on every admin page, this
+// one included) -- this handler only needs to keep the in-page list itself
+// live, not duplicate that alert a second time.
 function handlePaymentSubmitted(payment) {
   const mapped = mapPayment(payment)
   if (payments.value.some(p => p.id === mapped.id)) return
   payments.value.unshift(mapped)
-  notificationSound.currentTime = 0
-  notificationSound.play().catch(() => {})
-  ui.success(`New payment received from ${mapped.user} — $${mapped.amount}`)
 }
 
 // This page used to open its own socket.io connection; it now attaches its

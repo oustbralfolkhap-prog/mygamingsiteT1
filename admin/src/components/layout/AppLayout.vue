@@ -54,7 +54,7 @@ function onPaymentSubmitted(payment) {
   notifications.pushItem('payments', `New payment — $${amount} from ${who}`, payment._id)
   notifications.scheduleRefetchPendingCounts()
   playSound(bellSound)
-  ui.info(`New payment received — $${amount} from ${who}`, 6000, { label: 'View', to: '/payments' })
+  ui.success(`New payment received — $${amount} from ${who}`, 6000, { label: 'View', to: '/payments' })
 }
 
 function onPaymentResolved() {
@@ -69,7 +69,7 @@ function onWithdrawalSubmitted(request) {
   notifications.pushItem('withdrawals', `New withdrawal — $${amount} from ${who}`, request._id)
   notifications.scheduleRefetchPendingCounts()
   playSound(bellSound)
-  ui.info(`New withdrawal request — $${amount} from ${who}`, 6000, { label: 'View', to: '/withdrawals' })
+  ui.success(`New withdrawal request — $${amount} from ${who}`, 6000, { label: 'View', to: '/withdrawals' })
 }
 
 function onWithdrawalResolved() {
@@ -83,7 +83,7 @@ function onKycSubmitted(submission) {
   notifications.pushItem('kyc', `New KYC submission from ${who}`, submission._id)
   notifications.scheduleRefetchPendingCounts()
   playSound(bellSound)
-  ui.info(`New identity verification submitted by ${who}`, 6000, { label: 'View', to: '/kyc' })
+  ui.success(`New identity verification submitted by ${who}`, 6000, { label: 'View', to: '/kyc' })
 }
 
 function onKycResolved() {
@@ -106,7 +106,7 @@ function onThreadActivity(payload) {
     const eventId = `${payload.threadId}-${new Date(payload.lastMessageAt).getTime()}`
     notifications.pushItem('chat', payload.lastMessage || 'New support message', eventId)
     playSound(chatSound)
-    ui.info('New support chat message', 6000, { label: 'View', to: '/support' })
+    ui.success('New support chat message', 6000, { label: 'View', to: '/support' })
   }
 }
 
@@ -132,7 +132,7 @@ async function presentMissed() {
     for (const item of (missed[category] || []).slice().reverse()) {
       notifications.pushItem(category, item.message, item.id)
       playSound(sound())
-      ui.info(item.message, 6000, { label: 'View', to: route })
+      ui.success(item.message, 6000, { label: 'View', to: route })
     }
   }
 }

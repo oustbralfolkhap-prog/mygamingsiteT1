@@ -316,12 +316,6 @@ const savingReply          = ref(false)
 
 let socket = null
 
-// Self-hosted (public/sounds/) -- a previous version pointed at a third-party
-// CDN URL that silently started returning 403s, so the chime never actually
-// played for agents either.
-const notificationSound = new Audio('/sounds/chat.mp3')
-notificationSound.volume = 0.5
-
 // Re-joins the currently open thread's room on (re)connect -- e.g. a
 // network blip reconnect, since room membership doesn't survive that --
 // AND reloads the thread list + open conversation's messages. Without the
@@ -348,6 +342,10 @@ function handleVisibilityChange() {
   if (document.visibilityState === 'visible') pollMissed();
 }
 
+// The toast + sound for an inbound player message now live in
+// AppLayout.vue's global listener (fires on every admin page, this one
+// included) -- this only needs to keep the thread list itself live, not
+// duplicate that alert a second time.
 const handleThreadActivity = async (activity) => {
   const tIdx = threads.value.findIndex(t => (t._id || t.id) === activity.threadId.toString());
 
@@ -364,30 +362,21 @@ const handleThreadActivity = async (activity) => {
     const isCurrent = selectedThread.value && (selectedThread.value._id || selectedThread.value.id) === activity.threadId.toString();
     if (!isCurrent && activity.message) {
       thread.unreadCount = activity.unreadCount;
-      if (activity.message.senderRole === 'user') {
-        playChime();
-        notifyNewMessage(activity.message);
-      }
     }
 
     threads.value.sort((a, b) => new Date(b.lastMessageAt || b.createdAt) - new Date(a.lastMessageAt || a.createdAt));
   } else if (activity.message) {
     await fetchThreads();
-    if (activity.message.senderRole === 'user') {
-      playChime();
-      notifyNewMessage(activity.message);
-    }
   }
 }
 
+// The toast + sound for an inbound player message now live in
+// AppLayout.vue's global listener (which fires for this open conversation
+// too), so this only needs to keep the visible transcript itself live.
 const handleNewMessage = (msg) => {
   const exists = currentMessages.value.some(m => (m._id || m.id) === (msg._id || msg.id));
   if (!exists) {
     currentMessages.value.push(msg);
-    if (msg.senderRole === 'user') {
-      playChime();
-      notifyNewMessage(msg);
-    }
     nextTick(() => {
       if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
     });
@@ -443,17 +432,6 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   if (pollTimer) clearInterval(pollTimer)
 })
-
-function playChime() {
-  notificationSound.play().catch(e => console.log('Audio autoplay blocked or failed', e))
-}
-
-function notifyNewMessage(message) {
-  const senderName = message.senderId?.name || 'Guest User'
-  const preview = (message.message || '').trim() || 'Sent an image'
-  const truncated = preview.length > 80 ? preview.slice(0, 80) + '…' : preview
-  ui.info(`${senderName}: ${truncated}`, 5000)
-}
 
 async function fetchThreads() {
   try {
