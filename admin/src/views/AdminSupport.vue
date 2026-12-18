@@ -323,11 +323,29 @@ const notificationSound = new Audio('/sounds/chat.mp3')
 notificationSound.volume = 0.5
 
 // Re-joins the currently open thread's room on (re)connect -- e.g. a
-// network blip reconnect, since room membership doesn't survive that.
+// network blip reconnect, since room membership doesn't survive that --
+// AND reloads the thread list + open conversation's messages. Without the
+// reload, a message that arrived during the disconnect window never
+// reaches handleNewMessage below, so it silently never appeared even with
+// this exact conversation left open the whole time, until a manual
+// refresh -- same bug class as the player-side ChatWidget.vue fix.
 const handleConnect = () => {
   if (selectedThread.value) {
     socket.emit('join_thread', selectedThread.value._id || selectedThread.value.id);
+    loadMessages();
   }
+  fetchThreads();
+}
+
+// Hard backstop independent of 'connect' and tab-visibility -- neither is
+// guaranteed to fire promptly on every browser/OS/network, so this caps
+// how stale the open conversation can ever get at this interval.
+function pollMissed() {
+  handleConnect();
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') pollMissed();
 }
 
 const handleThreadActivity = async (activity) => {
@@ -405,6 +423,8 @@ const disconnectSocket = () => {
   }
 }
 
+let pollTimer = null
+
 onMounted(async () => {
   ui.startLoading('Loading Support Inbox...')
   try {
@@ -414,10 +434,14 @@ onMounted(async () => {
     ui.stopLoading()
   }
   fetchSavedReplies()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  pollTimer = setInterval(pollMissed, 20000)
 })
 
 onUnmounted(() => {
   disconnectSocket()
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (pollTimer) clearInterval(pollTimer)
 })
 
 function playChime() {

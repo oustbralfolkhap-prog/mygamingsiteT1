@@ -161,6 +161,19 @@ const attachmentPreview = ref(null)
 const lightboxImage     = ref(null)
 
 let socket = null
+let pollTimer = null
+
+// Hard backstop independent of 'connect' and tab-visibility -- neither is
+// guaranteed to fire promptly on every browser/OS/network, so this caps
+// how stale the open conversation can ever get at this interval.
+function pollMissed() {
+  fetchActiveThread();
+  if (activeThread.value) loadMessages();
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') pollMissed();
+}
 
 // Pre-create notification sound for reuse. Self-hosted (public/sounds/) --
 // a previous version pointed at a third-party CDN URL that silently started
@@ -205,8 +218,17 @@ onMounted(async () => {
       if (activeThread.value) {
         socket.emit('join_thread', activeThread.value._id || activeThread.value.id);
       }
+      // 'connect' also fires on every automatic reconnect -- a reply that
+      // arrived during the disconnect window never reaches the
+      // 'new_message' handler below, so without this it silently never
+      // appeared even with this exact page left open the whole time, until
+      // a manual reload. Same fix as the floating ChatWidget.vue got.
+      pollMissed();
     });
-    
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    pollTimer = setInterval(pollMissed, 30000)
+
     socket.on('new_message', (msg) => {
       const exists = selectedMessages.value.some(m => (m._id || m.id) === (msg._id || msg.id));
       if (!exists) {
@@ -232,6 +254,8 @@ onUnmounted(() => {
     }
     socket.disconnect();
   }
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (pollTimer) clearInterval(pollTimer)
   if (unlockAudio) unlockAudio()
 })
 
