@@ -82,14 +82,28 @@ function handleFocusOut(e) {
   }, 0)
 }
 
+// iOS's own keyboard-dismiss control (and swiping it away) hides the
+// keyboard without blurring the field underneath -- the field stays
+// document.activeElement, so focusout above never fires and the nav bar
+// stayed hidden forever. visualViewport.height actually shrinks/grows with
+// the real on-screen keyboard regardless of focus state, so it's used here
+// as the authoritative closing signal; focusin above still gives the
+// immediate opening signal without waiting for the resize to land.
+function handleViewportResize() {
+  if (!window.visualViewport) return
+  ui.setKeyboardOpen((window.innerHeight - window.visualViewport.height) > 150)
+}
+
 onMounted(() => {
   document.addEventListener('focusin', handleFocusIn)
   document.addEventListener('focusout', handleFocusOut)
+  window.visualViewport?.addEventListener('resize', handleViewportResize)
 })
 
 onUnmounted(() => {
   document.removeEventListener('focusin', handleFocusIn)
   document.removeEventListener('focusout', handleFocusOut)
+  window.visualViewport?.removeEventListener('resize', handleViewportResize)
 })
 </script>
 
