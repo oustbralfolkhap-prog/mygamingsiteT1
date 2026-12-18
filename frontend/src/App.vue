@@ -28,7 +28,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Analytics as VercelAnalytics } from '@vercel/analytics/vue'
 import { useUiStore } from '@/store/ui'
@@ -89,10 +89,35 @@ function handleFocusOut(e) {
 // the real on-screen keyboard regardless of focus state, so it's used here
 // as the authoritative closing signal; focusin above still gives the
 // immediate opening signal without waiting for the resize to land.
+//
+// Comparing against the live window.innerHeight (instead of this tracked
+// baseline) was wrong: focusing a field also makes Safari collapse its own
+// URL bar/toolbar, which grows window.innerHeight at roughly the same time
+// the keyboard shrinks visualViewport.height, so the diff could land under
+// the threshold while the keyboard was still fully open -- flipping the nav
+// back on and leaving a gap where its padding was still reserved. Tracking
+// the tallest visualViewport.height actually observed isn't affected by the
+// browser chrome's own resizing (chrome collapsing with no keyboard just
+// ratchets this baseline up, same as a real "fully closed" reading would).
+let maxViewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight
+
 function handleViewportResize() {
   if (!window.visualViewport) return
-  ui.setKeyboardOpen((window.innerHeight - window.visualViewport.height) > 150)
+  const vh = window.visualViewport.height
+  if (vh > maxViewportHeight) maxViewportHeight = vh
+  ui.setKeyboardOpen((maxViewportHeight - vh) > 150)
 }
+
+// iOS Safari doesn't always repaint a `fixed` element into its corrected
+// position the moment the keyboard that was overlapping it closes -- it can
+// sit "stuck" until the next scroll gesture forces a repaint, which is the
+// gap that lingered until the user manually scrolled. Nudging the scroll
+// position (even by zero) right as the nav reappears forces that repaint
+// immediately instead of waiting on the user.
+watch(() => ui.isKeyboardOpen, (open) => {
+  if (open) return
+  requestAnimationFrame(() => window.scrollTo(window.scrollX, window.scrollY))
+})
 
 onMounted(() => {
   document.addEventListener('focusin', handleFocusIn)
