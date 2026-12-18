@@ -190,7 +190,7 @@
               <p class="text-sm text-on-surface-variant leading-relaxed">
                 Are you sure you want to permanently remove the staff account
                 <br /><strong class="text-on-surface">{{ userToDelete?.name }}</strong> (<span class="text-xs font-mono text-on-surface-variant">{{ userToDelete?.email }}</span>)?
-                <br /><span class="text-xs text-error font-semibold mt-xs block">⚠️ This action is irreversible.</span>
+                <br /><span class="text-xs text-error font-semibold mt-xs block">This action is irreversible.</span>
               </p>
               <div class="flex gap-md pt-xs">
                 <button @click="showDeleteConfirmModal = false"

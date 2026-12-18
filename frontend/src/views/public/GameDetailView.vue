@@ -649,7 +649,7 @@
                     <span class="material-symbols-outlined text-sm">{{ resetPasswordVisible ? 'visibility_off' : 'visibility' }}</span>
                   </button>
                 </div>
-                <p v-if="resetPasswordError" class="text-xs text-error mt-1">⚠️ {{ resetPasswordError }}</p>
+                <p v-if="resetPasswordError" class="text-xs text-error mt-1">{{ resetPasswordError }}</p>
               </div>
 
               <button

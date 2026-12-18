@@ -85,7 +85,7 @@
               <p class="text-[10px] text-on-surface-variant uppercase tracking-widest font-bold mb-sm">Enter 6-Digit Verification Code</p>
               <OtpInput v-model="otpInput" />
               <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-2 animate-fade-in flex items-center justify-center gap-xs">
-                <span>⚠️ {{ formErrors.otp }}</span>
+                <span>{{ formErrors.otp }}</span>
               </p>
             </div>
 
@@ -126,7 +126,7 @@
                   class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
               </div>
               <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center text-left gap-xs">
-                <span>⚠️ {{ formErrors.email }}</span>
+                <span>{{ formErrors.email }}</span>
               </p>
             </div>
 
@@ -143,7 +143,7 @@
                 </button>
               </div>
               <p v-if="formErrors.password" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center text-left gap-xs">
-                <span>⚠️ {{ formErrors.password }}</span>
+                <span>{{ formErrors.password }}</span>
               </p>
             </div>
 
@@ -173,7 +173,7 @@
                   class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
               </div>
               <p v-if="formErrors.username" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                <span>⚠️ {{ formErrors.username }}</span>
+                <span>{{ formErrors.username }}</span>
               </p>
               <p v-else class="text-[10px] text-on-surface-variant mt-1 px-xs">
                 Letters and numbers only, no spaces or symbols
@@ -189,7 +189,7 @@
                   class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
               </div>
               <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                <span>⚠️ {{ formErrors.email }}</span>
+                <span>{{ formErrors.email }}</span>
               </p>
             </div>
 
@@ -206,7 +206,7 @@
                 </button>
               </div>
               <p v-if="formErrors.password" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                <span>⚠️ {{ formErrors.password }}</span>
+                <span>{{ formErrors.password }}</span>
               </p>
               <p v-else class="text-[10px] text-on-surface-variant mt-1 px-xs">
                 8+ characters, with a letter, a number, and a symbol
@@ -226,7 +226,7 @@
                 </button>
               </div>
               <p v-if="formErrors.confirmPassword" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                <span>⚠️ {{ formErrors.confirmPassword }}</span>
+                <span>{{ formErrors.confirmPassword }}</span>
               </p>
             </div>
 
@@ -253,7 +253,7 @@
                   class="w-full bg-[#0F0A1A] border rounded-xl p-md pl-12 text-on-surface focus:border-secondary outline-none transition-all text-sm" />
               </div>
               <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                <span>⚠️ {{ formErrors.email }}</span>
+                <span>{{ formErrors.email }}</span>
               </p>
             </div>
 
@@ -284,7 +284,7 @@
               <p class="text-[10px] text-on-surface-variant uppercase tracking-widest font-bold mb-sm">Enter 6-Digit Reset Code</p>
               <OtpInput v-model="otpInput" />
               <p v-if="formErrors.otp" class="text-[10px] text-error font-semibold mt-2 animate-fade-in flex items-center justify-center gap-xs">
-                <span>⚠️ {{ formErrors.otp }}</span>
+                <span>{{ formErrors.otp }}</span>
               </p>
             </div>
 
@@ -340,7 +340,7 @@
                 </button>
               </div>
               <p v-if="formErrors.password" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                <span>⚠️ {{ formErrors.password }}</span>
+                <span>{{ formErrors.password }}</span>
               </p>
               <p v-else class="text-[10px] text-on-surface-variant mt-1 px-xs">
                 8+ characters, with a letter, a number, and a symbol
@@ -359,7 +359,7 @@
                 </button>
               </div>
               <p v-if="formErrors.confirmPassword" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center gap-xs">
-                <span>⚠️ {{ formErrors.confirmPassword }}</span>
+                <span>{{ formErrors.confirmPassword }}</span>
               </p>
             </div>
 

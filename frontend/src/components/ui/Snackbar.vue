@@ -10,7 +10,7 @@
         <div class="snackbar-icon">
           <span v-if="n.type === 'success'">✅</span>
           <span v-else-if="n.type === 'error'">❌</span>
-          <span v-else-if="n.type === 'warning'">⚠️</span>
+          <span v-else-if="n.type === 'warning'"></span>
           <span v-else>ℹ️</span>
         </div>
         <p class="snackbar-message">{{ n.message }}</p>

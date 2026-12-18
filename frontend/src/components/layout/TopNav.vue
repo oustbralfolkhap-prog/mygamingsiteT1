@@ -162,7 +162,7 @@
                     class="w-full bg-[#0F0A1A] border border-outline-variant rounded-lg p-sm text-xs text-on-surface outline-none focus:border-primary transition-all font-mono" />
                   <p v-if="profileForm.password && profileForm.confirmPassword && profileForm.password !== profileForm.confirmPassword" 
                     class="text-[9px] text-error font-semibold">
-                    ⚠️ Passwords do not match
+                    Passwords do not match
                   </p>
                 </div>
               </div>

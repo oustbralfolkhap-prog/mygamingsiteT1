@@ -49,7 +49,7 @@ const notifications = computed(() => ui.notifications)
 const iconMap = {
   success: '✅',
   error: '❌',
-  warning: '⚠️',
+  warning: '',
   info: 'ℹ️'
 }
 

@@ -1275,7 +1275,7 @@ async function updatePlayerProfile() {
 function handleDeletePlayer() {
   triggerConfirm({
     title: 'Delete Player Account',
-    message: '⚠️ WARNING: Are you absolutely sure you want to permanently delete this player account and all their registered game credentials? This action is irreversible.',
+    message: 'WARNING: Are you absolutely sure you want to permanently delete this player account and all their registered game credentials? This action is irreversible.',
     type: 'danger',
     onConfirm: async () => {
       deletingPlayer.value = true

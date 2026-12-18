@@ -111,7 +111,7 @@
                   </div>
                   <p v-if="profileForm.password && profileForm.confirmPassword && profileForm.password !== profileForm.confirmPassword"
                     class="text-[11px] text-error font-semibold mt-1">
-                    ⚠️ Passwords do not match
+                    Passwords do not match
                   </p>
                 </div>
               </div>

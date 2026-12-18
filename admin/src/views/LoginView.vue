@@ -48,7 +48,7 @@
               <input v-model="emailInput" type="email" placeholder="admin@fortunepalace.us" required
                 class="w-full bg-[#110e07] border border-outline-variant rounded-xl p-md text-on-surface focus:border-primary outline-none transition-all text-sm" />
               <p v-if="formErrors.email" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center text-left gap-xs">
-                <span>⚠️ {{ formErrors.email }}</span>
+                <span>{{ formErrors.email }}</span>
               </p>
             </div>
 
@@ -62,7 +62,7 @@
                 <span class="material-symbols-outlined text-base">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
               </button>
               <p v-if="formErrors.password" class="text-[10px] text-error font-semibold mt-1 px-xs animate-fade-in flex items-center text-left gap-xs">
-                <span>⚠️ {{ formErrors.password }}</span>
+                <span>{{ formErrors.password }}</span>
               </p>
             </div>
 
@@ -72,7 +72,7 @@
                  few minutes).
             <div ref="turnstileEl" class="flex justify-center"></div>
             <p v-if="formErrors.turnstile" class="text-[10px] text-error font-semibold text-center animate-fade-in">
-              ⚠️ {{ formErrors.turnstile }}
+              {{ formErrors.turnstile }}
             </p>
             -->
 
