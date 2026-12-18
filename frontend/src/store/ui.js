@@ -74,6 +74,26 @@ export const useUiStore = defineStore('ui', () => {
 
   function info(msg, duration = 4000)    { return showSnackbar(msg, 'info', duration) }
 
+  // Global Sign In / Create Account modal -- openable from any page without
+  // navigating away (see AuthModal.vue). redirect/ref carry what used to be
+  // the dedicated /login /register pages' own route.query, since the modal
+  // itself has no query string of its own to read those from.
+  const authModalOpen = ref(false)
+  const authModalMode = ref('login') // 'login' | 'register'
+  const authModalRedirect = ref(null)
+  const authModalRef = ref(null)
+
+  function openAuthModal(mode = 'login', opts = {}) {
+    authModalMode.value = mode
+    authModalRedirect.value = opts.redirect || null
+    authModalRef.value = opts.ref || null
+    authModalOpen.value = true
+  }
+
+  function closeAuthModal() {
+    authModalOpen.value = false
+  }
+
   return {
     notifications,
     screenLoading,
@@ -94,5 +114,11 @@ export const useUiStore = defineStore('ui', () => {
     toggleChat,
     isKeyboardOpen,
     setKeyboardOpen,
+    authModalOpen,
+    authModalMode,
+    authModalRedirect,
+    authModalRef,
+    openAuthModal,
+    closeAuthModal,
   }
 })

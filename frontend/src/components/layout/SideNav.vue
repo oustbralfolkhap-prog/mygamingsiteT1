@@ -101,11 +101,12 @@ const showLogoutConfirm = ref(false)
 async function handleLogout() {
   showLogoutConfirm.value = false
   ui.closeSidebar()
-  // Covers the whole gap between clicking logout and the login page actually
-  // being ready -- without this, a slow logout API call clears the user's
-  // session (hiding the auth-only nav items) well before router.push
-  // resolves (which also waits on the lazy-loaded LoginView chunk), leaving
-  // a visibly broken-looking page in between on a slow connection.
+  // Covers the whole gap between clicking logout and the destination page
+  // actually being ready -- without this, a slow logout API call clears the
+  // user's session (hiding the auth-only nav items) well before router.push
+  // resolves, leaving a visibly broken-looking page in between on a slow
+  // connection. (/login itself just reuses Home's chunk and pops the auth
+  // modal on top -- see router/index.js and App.vue's route.name watcher.)
   ui.startLoading('Logging out...')
   try {
     await auth.logout()

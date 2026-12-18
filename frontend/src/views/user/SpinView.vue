@@ -150,13 +150,12 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api       from '@/composables/useApi'
 
-const router     = useRouter()
 const route      = useRoute()
 const auth       = useAuthStore()
 const ui         = useUiStore()
@@ -223,7 +222,7 @@ watch(() => auth.user?.spinsAvailable, (val) => {
 function handleSpinClick() {
   if (!auth.isLoggedIn) {
     ui.warning('Please Sign In first to spin the Daily Spin Wheel!')
-    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    ui.openAuthModal('login', { redirect: route.fullPath })
     return
   }
   spin()

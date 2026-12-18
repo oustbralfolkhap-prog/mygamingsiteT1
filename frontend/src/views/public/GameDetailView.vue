@@ -983,7 +983,7 @@ watch(() => route.params.id, (id, oldId) => {
 })
 
 function playGame() {
-  if (!auth.isLoggedIn) return router.push('/login')
+  if (!auth.isLoggedIn) return ui.openAuthModal('login', { redirect: route.fullPath })
   ui.info(`Launching ${game.value?.displayName}...`)
 }
 
@@ -1001,14 +1001,14 @@ function externalHref(url) {
 function handlePlayLink(event, url) {
   if (!auth.isLoggedIn) {
     event.preventDefault()
-    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    ui.openAuthModal('login', { redirect: route.fullPath })
   }
 }
 
 function handleCreateAccountClick() {
   if (!auth.isLoggedIn) {
     ui.warning('Please Sign In first to create a game account!')
-    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    ui.openAuthModal('login', { redirect: route.fullPath })
     return
   }
   createAccount()
@@ -1049,7 +1049,7 @@ async function syncLiveBalance(isManual = false) {
 }
 
 async function createAccount() {
-  if (!auth.isLoggedIn) return router.push('/login')
+  if (!auth.isLoggedIn) return ui.openAuthModal('login', { redirect: route.fullPath })
   creatingAccount.value = true
   try {
     // Manual entry has been removed entirely -- every account is now

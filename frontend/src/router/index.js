@@ -52,20 +52,29 @@ const routes = [
       description: 'Step into a premium digital gaming lounge. Spin the daily wheel, play premium arcade fish games, slots, and secure instant payouts.'
     }
   },
-  { 
-    path: '/login',    
-    name: 'Login',      
-    component: lazyLoad(() => import('@/views/public/LoginView.vue')),
-    meta: { 
+  {
+    // No dedicated page anymore -- Sign In/Create Account is a modal that
+    // can open over any page (see AuthModal.vue + ui.js's openAuthModal).
+    // These two routes still need to resolve to something real for a
+    // direct URL hit (the requiresAuth guard's redirect target below, and
+    // /register?ref=CODE shared as a referral link) -- reusing Home's own
+    // component keeps their meta.title/description working exactly as
+    // before (afterEach below sets those from route meta regardless of
+    // which component renders), while App.vue's watcher on route.name
+    // opens the modal on top of it.
+    path: '/login',
+    name: 'Login',
+    component: lazyLoad(() => import('@/views/public/HomeView.vue')),
+    meta: {
       title: 'Sign In — Fortune Palace Member Access',
       description: 'Log in securely with Google OAuth 2.0 to access your player wallet, view tier status progression, and launch game accounts.'
     }
   },
-  { 
-    path: '/register',    
-    name: 'Register',      
-    component: lazyLoad(() => import('@/views/public/RegisterView.vue')),
-    meta: { 
+  {
+    path: '/register',
+    name: 'Register',
+    component: lazyLoad(() => import('@/views/public/HomeView.vue')),
+    meta: {
       title: 'Sign Up — Fortune Palace Member Registration',
       description: 'Create your player profile securely. Sign up via Google or email and get 50 free daily spins.'
     }

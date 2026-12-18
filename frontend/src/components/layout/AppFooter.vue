@@ -45,7 +45,11 @@
             <h3 class="text-xs font-bold uppercase tracking-widest text-on-surface mb-sm">Account</h3>
             <ul class="space-y-xs">
               <li v-for="link in accountLinks" :key="link.label">
-                <router-link :to="link.to" class="text-sm text-on-surface-variant hover:text-primary transition-colors no-underline">
+                <button v-if="link.authMode" type="button" @click="ui.openAuthModal(link.authMode)"
+                  class="text-sm text-on-surface-variant hover:text-primary transition-colors bg-transparent border-none p-0 cursor-pointer">
+                  {{ link.label }}
+                </button>
+                <router-link v-else :to="link.to" class="text-sm text-on-surface-variant hover:text-primary transition-colors no-underline">
                   {{ link.label }}
                 </router-link>
               </li>
@@ -93,6 +97,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useAuthStore } from '@/store/auth'
+import { useUiStore } from '@/store/ui'
 import chimeLogoUrl from '@/assets/chime.svg'
 import paypalLogoUrl from '@/assets/paypal.svg'
 import googlePayLogoUrl from '@/assets/googlepay.svg'
@@ -101,6 +106,7 @@ import visaLogoUrl from '@/assets/visa.svg'
 import mastercardLogoUrl from '@/assets/mastercard.svg'
 
 const auth = useAuthStore()
+const ui = useUiStore()
 const currentYear = new Date().getFullYear()
 
 const quickLinks = [
@@ -119,8 +125,8 @@ const accountLinks = computed(() => auth.isLoggedIn
       { label: 'KYC Verification', to: '/kyc' },
     ]
   : [
-      { label: 'Login', to: '/login' },
-      { label: 'Create Account', to: '/register' },
+      { label: 'Login', authMode: 'login' },
+      { label: 'Create Account', authMode: 'register' },
     ])
 
 const legalLinks = [

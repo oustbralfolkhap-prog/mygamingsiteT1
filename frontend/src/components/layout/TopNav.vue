@@ -60,14 +60,14 @@
 
         <template v-else>
           <div class="flex items-center gap-sm">
-            <router-link :to="{ path: '/login', query: { redirect: route.fullPath } }"
-              class="px-lg py-sm rounded-lg border border-primary/40 text-primary font-bold text-xs uppercase hover:bg-primary/10 hover:border-primary transition-all active:scale-95 cursor-pointer no-underline">
+            <button type="button" @click="ui.openAuthModal('login', { redirect: route.fullPath })"
+              class="px-lg py-sm rounded-lg border border-primary/40 text-primary font-bold text-xs uppercase hover:bg-primary/10 hover:border-primary transition-all active:scale-95 cursor-pointer bg-transparent">
               SIGN IN
-            </router-link>
-            <router-link :to="{ path: '/register', query: { redirect: route.fullPath } }"
-              class="gold-gradient text-on-primary px-lg py-sm rounded-lg font-bold text-xs uppercase hover:brightness-110 shadow-gold active:scale-95 transition-all cursor-pointer no-underline">
+            </button>
+            <button type="button" @click="ui.openAuthModal('register', { redirect: route.fullPath })"
+              class="gold-gradient text-on-primary px-lg py-sm rounded-lg font-bold text-xs uppercase hover:brightness-110 shadow-gold active:scale-95 transition-all cursor-pointer border-none">
               SIGN UP
-            </router-link>
+            </button>
           </div>
         </template>
       </div>

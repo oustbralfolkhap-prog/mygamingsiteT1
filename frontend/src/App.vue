@@ -5,17 +5,12 @@
          a fixed top offset there with nothing compensating for it would just
          cover their own content. -->
     <InstallBanner v-if="hasNavbar" />
-    <router-view v-slot="{ Component, route: currentRoute }">
-      <!-- Only the login/register swap gets a cross-fade -- scoped narrowly
-           so every other route keeps its exact previous (no-transition)
-           navigation behavior. -->
-      <transition v-if="AUTH_PATHS.includes(currentRoute.path)" name="auth-fade">
-        <component :is="Component" :key="currentRoute.path" />
-      </transition>
-      <component v-else :is="Component" />
+    <router-view v-slot="{ Component }">
+      <component :is="Component" />
     </router-view>
     <!-- Global Chat Widget (shown to everyone, logged in or not, on non-support pages -- see ChatWidget.vue for the guest-session bootstrap) -->
     <ChatWidget v-if="!isOnSupportPage" />
+    <AuthModal v-if="ui.authModalOpen" />
     <Snackbar />
     <LoadingScreen v-if="ui.screenLoading" :message="ui.loadingMessage" />
     <!-- Vercel Web Analytics -- independent of our own custom AnalyticsVisitor
@@ -36,6 +31,7 @@ import { useGamesStore } from '@/store/games'
 import Snackbar from '@/components/ui/Snackbar.vue'
 import LoadingScreen from '@/components/ui/LoadingScreen.vue'
 import InstallBanner from '@/components/ui/InstallBanner.vue'
+import AuthModal from '@/components/auth/AuthModal.vue'
 
 // Lazy-loaded: pulls in socket.io-client, so it's split out of the main
 // bundle and only fetched once this component actually mounts (immediately,
@@ -55,12 +51,25 @@ const isOnSupportPage = computed(() =>
   route.path.includes('/support') || route.path.includes('/admin/support')
 )
 
-const NO_NAVBAR_PATHS = ['/login', '/register', '/auth/callback']
+const NO_NAVBAR_PATHS = ['/auth/callback']
 const hasNavbar = computed(() => !NO_NAVBAR_PATHS.includes(route.path))
 
-const AUTH_PATHS = ['/login', '/register']
-
 // auth.fetchMe() is handled by the router guard in router/index.js
+
+// /login and /register no longer have their own page (see router/index.js)
+// -- they resolve to Home's own component, and this is what actually opens
+// the Sign In / Create Account modal on top of it for a direct URL hit
+// (the requiresAuth guard's redirect target, or a shared /register?ref=CODE
+// referral link). `immediate: true` so a fresh page load straight to either
+// URL opens it right away, not just on a later in-app navigation.
+watch(() => route.name, (name) => {
+  if (name === 'Login' || name === 'Register') {
+    ui.openAuthModal(name === 'Login' ? 'login' : 'register', {
+      redirect: route.query.redirect,
+      ref: route.query.ref
+    })
+  }
+}, { immediate: true })
 
 // Tracked app-wide (not per-page) so MobileBottomNav can hide itself any
 // time a text field is focused, anywhere -- see ui.isKeyboardOpen for why.
@@ -131,24 +140,3 @@ onUnmounted(() => {
   window.visualViewport?.removeEventListener('resize', handleViewportResize)
 })
 </script>
-
-<style>
-/* Scoped to the login/register swap only (see AUTH_PATHS above) -- a smooth
-   simultaneous cross-dissolve (no mode="out-in") so the shared header/tabs/
-   Google-button block never jumps, flashes, or snaps between the two routes.
-   The leaving page is pulled out of flow during the overlap so it fades out
-   on top of the incoming page instead of both stacking and doubling height. */
-.auth-fade-enter-active,
-.auth-fade-leave-active {
-  transition: opacity 0.35s ease-in-out;
-}
-.auth-fade-enter-from,
-.auth-fade-leave-to {
-  opacity: 0;
-}
-.auth-fade-leave-active {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-}
-</style>

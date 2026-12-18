@@ -36,7 +36,7 @@
 
           <!-- CTAs -->
           <div class="flex flex-wrap gap-sm sm:gap-md">
-            <button type="button" @click="auth.isLoggedIn ? goToDeposit() : router.push('/register')"
+            <button type="button" @click="auth.isLoggedIn ? goToDeposit() : ui.openAuthModal('register')"
               class="flex-1 min-w-[200px] gold-gradient text-on-primary px-lg py-md rounded-xl font-bold text-sm sm:text-base shadow-gold flex items-center justify-center gap-xs active:scale-95 transition-all cursor-pointer">
               <span class="material-symbols-outlined text-lg" style="font-variation-settings:'FILL' 1">redeem</span>
               {{ heroDepositCtaLabel }}
