@@ -246,13 +246,7 @@
 
           <!-- Forgot Password View -->
           <div v-else-if="viewMode === 'forgot'" class="space-y-md animate-fade-in text-center">
-            <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
-              <span class="material-symbols-outlined text-primary text-3xl">lock_reset</span>
-            </div>
-            <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
-              <span class="material-symbols-outlined text-sm">verified_user</span> Security Access
-            </span>
-            <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Reset Password</h2>
+            <h2 class="font-display font-bold text-xl text-on-surface">Reset Password</h2>
             <p class="text-xs text-on-surface-variant leading-relaxed px-md">
               Enter your registered email address and we'll dispatch a 6-digit reset code.
             </p>
