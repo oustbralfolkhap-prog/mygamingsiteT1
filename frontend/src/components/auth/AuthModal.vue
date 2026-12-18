@@ -274,7 +274,6 @@
 
           <!-- Forgot Password OTP View -->
           <div v-else-if="viewMode === 'forgotOtp'" class="space-y-md animate-fade-in text-center">
-            <h2 class="font-display font-bold text-xl text-on-surface">Enter Reset Code</h2>
             <p class="text-xs text-on-surface-variant leading-relaxed px-md">
               We sent a 6-digit reset code to:<br />
               <strong class="text-primary font-body font-semibold">{{ emailInput }}</strong>
