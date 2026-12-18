@@ -72,13 +72,7 @@
 
           <!-- OTP Verification (login or register) -->
           <div v-if="viewMode === 'loginVerify' || viewMode === 'registerVerify'" class="space-y-md animate-fade-in text-center">
-            <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
-              <span class="material-symbols-outlined text-primary text-3xl">mark_email_unread</span>
-            </div>
-            <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
-              <span class="material-symbols-outlined text-sm">shield</span> Two-Factor Auth
-            </span>
-            <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Security Verification</h2>
+            <h2 class="font-display font-bold text-xl text-on-surface">Security Verification</h2>
             <p class="text-xs text-on-surface-variant leading-relaxed px-md">
               We sent a 6-digit verification code to
               <br />
@@ -280,13 +274,7 @@
 
           <!-- Forgot Password OTP View -->
           <div v-else-if="viewMode === 'forgotOtp'" class="space-y-md animate-fade-in text-center">
-            <div class="w-16 h-16 rounded-full bg-[#1b152a] border border-primary/30 flex items-center justify-center mx-auto mb-sm shadow-gold">
-              <span class="material-symbols-outlined text-primary text-3xl">mark_email_unread</span>
-            </div>
-            <span class="flex items-center justify-center gap-xs text-[10px] font-bold text-primary uppercase tracking-widest">
-              <span class="material-symbols-outlined text-sm">shield</span> Two-Factor Auth
-            </span>
-            <h2 class="font-display font-bold text-xl text-on-surface -mt-xs">Enter Reset Code</h2>
+            <h2 class="font-display font-bold text-xl text-on-surface">Enter Reset Code</h2>
             <p class="text-xs text-on-surface-variant leading-relaxed px-md">
               We sent a 6-digit reset code to:<br />
               <strong class="text-primary font-body font-semibold">{{ emailInput }}</strong>
