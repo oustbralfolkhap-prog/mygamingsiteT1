@@ -447,6 +447,26 @@ const loading       = ref(false)
 const showPassword  = ref(false)
 const showConfirmPassword = ref(false)
 
+// Form Fields
+const usernameInput        = ref('')
+const emailInput           = ref('')
+const passwordInput        = ref('')
+const confirmPasswordInput = ref('')
+const otpInput              = ref('')
+
+const formErrors = ref({
+  username: '',
+  email: '',
+  password: '',
+  confirmPassword: '',
+  otp: '',
+  general: ''
+})
+
+// Cooldown Management
+const resendCooldown = ref(0)
+let resendTimer = null
+
 // 'login' | 'register' | 'loginVerify' | 'registerVerify' | 'forgot' | 'forgotOtp' | 'resetPassword'
 const viewMode = ref(ui.authModalMode === 'register' ? 'register' : 'login')
 // Which tab is highlighted -- tracks the login/register "family" viewMode is
@@ -476,26 +496,6 @@ function goToForgot() {
   confirmPasswordInput.value = ''
   formErrors.value = { username: '', email: '', password: '', confirmPassword: '', otp: '', general: '' }
 }
-
-// Form Fields
-const usernameInput        = ref('')
-const emailInput           = ref('')
-const passwordInput        = ref('')
-const confirmPasswordInput = ref('')
-const otpInput              = ref('')
-
-const formErrors = ref({
-  username: '',
-  email: '',
-  password: '',
-  confirmPassword: '',
-  otp: '',
-  general: ''
-})
-
-// Cooldown Management
-const resendCooldown = ref(0)
-let resendTimer = null
 
 function loginGoogle() {
   loading.value = true
