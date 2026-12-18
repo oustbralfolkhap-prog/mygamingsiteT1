@@ -47,7 +47,7 @@
               <p class="text-sm font-mono text-primary mt-0.5">@{{ dossier.player.username }}</p>
               <div class="flex items-center gap-3 mt-2">
                 <span class="badge-vip uppercase text-[10px]">{{ dossier.player.vipTier }}</span>
-                <span class="text-xs text-on-surface-variant font-medium">Points: {{ dossier.player.vipPoints }}</span>
+                <span class="text-xs text-on-surface-variant font-medium">XP: {{ dossier.player.lifetimeXP }}</span>
               </div>
             </div>
           </div>
