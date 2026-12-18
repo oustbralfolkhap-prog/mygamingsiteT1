@@ -469,6 +469,15 @@ watch(() => ui.authModalOpen, (open) => {
 function switchMode(target) {
   mode.value = target
   viewMode.value = target
+  usernameInput.value = ''
+  emailInput.value = ''
+  passwordInput.value = ''
+  confirmPasswordInput.value = ''
+  otpInput.value = ''
+  showPassword.value = false
+  showConfirmPassword.value = false
+  resendCooldown.value = 0
+  clearInterval(resendTimer)
   formErrors.value = { username: '', email: '', password: '', confirmPassword: '', otp: '', general: '' }
 }
 
