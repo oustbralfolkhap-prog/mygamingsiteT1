@@ -494,6 +494,7 @@ function loginGoogle() {
 }
 
 async function handleSubmit() {
+  if (loading.value) return
   if (viewMode.value === 'login') {
     await loginEmail()
   } else if (viewMode.value === 'register') {
