@@ -652,7 +652,11 @@ router.post('/verify-reset-otp', passwordResetLimiter, async (req, res) => {
     const otpCheck = user.verifyEmailOtp(otp);
     if (!otpCheck.valid) {
       await user.save(); // persist the incremented attempt counter
-      return res.status(400).json({ success: false, message: otpCheck.reason });
+      // Always the same wording as the no-such-account branch above --
+      // otpCheck.reason (expired/too-many-attempts/wrong-code) would
+      // otherwise let anyone probe this endpoint to tell a registered
+      // email apart from one that was never signed up.
+      return res.status(400).json({ success: false, message: 'Incorrect code.' });
     }
 
     res.json({ success: true, message: 'Code verified.' });
@@ -688,7 +692,9 @@ router.post('/reset-password', passwordResetLimiter, async (req, res) => {
     const otpCheck = user.verifyEmailOtp(otp);
     if (!otpCheck.valid) {
       await user.save(); // persist the incremented attempt counter
-      return res.status(400).json({ success: false, message: otpCheck.reason });
+      // Same wording as the no-such-account branch above -- see the
+      // matching comment in /verify-reset-otp.
+      return res.status(400).json({ success: false, message: 'Incorrect code.' });
     }
 
     // Set new password (Mongoose pre-save hook automatically hashes it!)

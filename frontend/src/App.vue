@@ -68,6 +68,12 @@ watch(() => route.name, (name) => {
       redirect: route.query.redirect,
       ref: route.query.ref
     })
+  } else {
+    // Covers browser back/forward (or any other navigation) landing
+    // somewhere else while the route-opened modal is still up -- without
+    // this it stays stuck open, floating over whatever page the router
+    // just navigated to.
+    ui.closeAuthModal()
   }
 }, { immediate: true })
 

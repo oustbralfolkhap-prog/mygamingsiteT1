@@ -248,16 +248,6 @@ function formatBalance(val = 0) {
   return Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-
-
-function loginGoogle() {
-  let redirectPath = ''
-  if (route.path && route.path !== '/login') {
-    redirectPath = `/auth/callback?redirect=${encodeURIComponent(route.fullPath)}`
-  }
-  auth.loginWithGoogle(redirectPath)
-}
-
 function openProfileModal() {
   profileForm.value.name = auth.user?.name || ''
   profileForm.value.avatar = auth.user?.avatar || ''
