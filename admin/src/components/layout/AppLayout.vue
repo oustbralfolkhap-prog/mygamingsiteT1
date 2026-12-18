@@ -2,12 +2,26 @@
   <div class="min-h-screen bg-background">
     <TopNav />
     <SideNav :show-side="showSide" />
-    <main :class="showSide ? 'md:ml-64 pt-20' : 'pt-20'" class="min-h-screen">
-      <div class="px-margin-mobile md:px-margin-desktop py-lg max-w-screen-2xl mx-auto">
-        <slot />
-      </div>
+    <!-- fullBleed: for a page that manages its own full-height scrolling
+         internally (e.g. the Support inbox's own thread-list/conversation
+         panes) -- skips the padded, max-width, centered content wrapper
+         every other page gets, and pins height to exactly the viewport
+         below the header instead of growing with content, so the page's
+         own internal panes can scroll independently instead of the whole
+         document scrolling. No footer either, since there's no natural
+         place for one below a pane that already fills the remaining
+         screen. -->
+    <main v-if="fullBleed" :class="showSide ? 'md:ml-64' : ''" class="pt-20 h-screen overflow-hidden">
+      <slot />
     </main>
-    <AppFooter />
+    <template v-else>
+      <main :class="showSide ? 'md:ml-64 pt-20' : 'pt-20'" class="min-h-screen">
+        <div class="px-margin-mobile md:px-margin-desktop py-lg max-w-screen-2xl mx-auto">
+          <slot />
+        </div>
+      </main>
+      <AppFooter />
+    </template>
   </div>
 </template>
 
@@ -21,7 +35,7 @@ import { useNotificationsStore } from '@/store/notifications'
 import { useUiStore } from '@/store/ui'
 import { useAuthStore } from '@/store/auth'
 
-defineProps({ showSide: { type: Boolean, default: true } })
+defineProps({ showSide: { type: Boolean, default: true }, fullBleed: { type: Boolean, default: false } })
 
 const notifications = useNotificationsStore()
 const ui = useUiStore()

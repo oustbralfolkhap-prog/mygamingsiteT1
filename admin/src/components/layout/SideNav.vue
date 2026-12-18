@@ -33,7 +33,6 @@
          scrolling. -->
     <nav class="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-px pr-1" style="scrollbar-width: thin;">
       <router-link v-for="item in visibleAdminItems" :key="item.to" :to="item.to"
-        :target="item.to === '/support' ? '_blank' : undefined"
         @click="ui.closeSidebar()"
         :class="isActive(item.to) ? 'sidebar-item-active' : 'sidebar-item'">
         <span class="material-symbols-outlined text-lg">{{ item.icon }}</span>

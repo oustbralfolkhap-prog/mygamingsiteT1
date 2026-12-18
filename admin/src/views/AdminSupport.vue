@@ -1,5 +1,6 @@
 <template>
-  <div class="h-screen w-screen overflow-hidden bg-background">
+  <AppLayout full-bleed>
+  <div class="h-full w-full overflow-hidden bg-background">
     <div class="flex h-full">
       <!-- Thread List -->
       <div :class="selectedThread ? 'hidden md:flex' : 'flex'" class="w-full md:w-80 flex-shrink-0 border-r border-outline-variant flex flex-col bg-surface-container">
@@ -276,6 +277,7 @@
       </div>
     </Transition>
   </div>
+  </AppLayout>
 </template>
 
 <script setup>
@@ -283,6 +285,7 @@ import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
 import { useAuthStore } from '@/store/auth'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
+import AppLayout from '@/components/layout/AppLayout.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { connectAdminSocket, getAdminSocket } from '@/composables/useAdminSocket'
 import { ADMIN_TIMEZONE } from '@/utils/timezone'
