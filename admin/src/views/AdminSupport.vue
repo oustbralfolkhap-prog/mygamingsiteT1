@@ -2,60 +2,6 @@
   <AppLayout full-bleed>
   <div class="h-full w-full overflow-hidden bg-background">
     <div class="flex h-full">
-      <!-- Thread List -->
-      <div :class="selectedThread ? 'hidden md:flex' : 'flex'" class="w-full md:w-80 flex-shrink-0 border-r border-outline-variant flex flex-col bg-surface-container">
-        <div class="p-lg border-b border-outline-variant">
-          <router-link to="/" class="flex items-center gap-xs text-on-surface-variant hover:text-primary mb-sm">
-            <span class="material-symbols-outlined text-sm">arrow_back</span>
-            <span class="text-[10px] font-bold uppercase tracking-wider">Back to Dashboard</span>
-          </router-link>
-          <h2 class="font-display font-semibold text-xl text-on-surface mb-md">Support Inbox</h2>
-          <div class="flex items-center gap-sm bg-surface-container-low rounded-lg px-md py-sm border border-outline-variant">
-            <span class="material-symbols-outlined text-on-surface-variant text-sm">search</span>
-            <input v-model="searchQuery" placeholder="Search tickets..."
-              class="bg-transparent border-none outline-none text-sm text-on-surface flex-grow placeholder:text-on-surface-variant" />
-          </div>
-        </div>
-        <!-- Filter Tabs -->
-        <div class="flex px-md pt-md gap-xs border-b border-outline-variant pb-md">
-          <button v-for="tab in tabs" :key="tab"
-            @click="activeFilter = tab"
-            :class="activeFilter === tab ? 'bg-primary/10 text-primary border-primary/30' : 'text-on-surface-variant border-outline-variant'"
-            class="flex-1 py-1 rounded-lg text-xs font-bold uppercase border transition-all">
-            {{ tab }}
-          </button>
-        </div>
-        <!-- Threads -->
-        <div class="flex-1 overflow-y-auto">
-          <div v-for="thread in filteredThreads" :key="thread._id || thread.id"
-            @click="selectThread(thread)"
-            class="p-md cursor-pointer transition-all border-b border-outline-variant/30"
-            :class="(selectedThread?._id || selectedThread?.id) === (thread._id || thread.id) ? 'bg-primary/5 border-l-2 border-primary' : 'hover:bg-surface-container-low'">
-            <div class="flex justify-between items-start mb-1">
-              <div class="flex items-center gap-sm">
-                <div class="relative">
-                  <div class="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center">
-                    <span class="material-symbols-outlined text-sm text-primary">person</span>
-                  </div>
-                  <span v-if="needsReply(thread)"
-                    class="absolute -top-0.5 -right-0.5 w-3 h-3 bg-secondary rounded-full border-2 border-surface-container"
-                    title="Awaiting your reply"></span>
-                </div>
-                <div>
-                  <p class="font-bold text-sm text-on-surface">{{ thread.userId?.name || 'Guest User' }}</p>
-                </div>
-              </div>
-              <div class="text-right flex-shrink-0">
-                <p class="text-xs text-on-surface-variant">{{ formatTime(thread.lastMessageAt || thread.createdAt) }}</p>
-              </div>
-            </div>
-            <p class="text-xs truncate pl-10" :class="needsReply(thread) ? 'text-on-surface font-semibold' : 'text-on-surface-variant'">
-              {{ lastMessagePreview(thread) }}
-            </p>
-          </div>
-        </div>
-      </div>
-
       <!-- Chat Panel -->
       <div :class="selectedThread ? 'flex' : 'hidden md:flex'" class="flex-grow flex-shrink flex flex-col min-w-0">
         <template v-if="selectedThread">
@@ -214,6 +160,60 @@
             <span class="material-symbols-outlined text-on-surface-variant text-7xl block mb-lg">support_agent</span>
             <p class="font-display font-semibold text-2xl text-on-surface-variant">Select a ticket to begin</p>
             <p class="text-on-surface-variant text-sm mt-2">{{ filteredThreads.length }} tickets waiting</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thread List -->
+      <div :class="selectedThread ? 'hidden md:flex' : 'flex'" class="w-full md:w-80 flex-shrink-0 border border-outline-variant flex flex-col bg-surface-container">
+        <div class="p-lg border-b border-outline-variant">
+          <router-link to="/" class="flex items-center gap-xs text-on-surface-variant hover:text-primary mb-sm">
+            <span class="material-symbols-outlined text-sm">arrow_back</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider">Back to Dashboard</span>
+          </router-link>
+          <h2 class="font-display font-semibold text-xl text-on-surface mb-md">Support Inbox</h2>
+          <div class="flex items-center gap-sm bg-surface-container-low rounded-lg px-md py-sm border border-outline-variant">
+            <span class="material-symbols-outlined text-on-surface-variant text-sm">search</span>
+            <input v-model="searchQuery" placeholder="Search tickets..."
+              class="bg-transparent border-none outline-none text-sm text-on-surface flex-grow placeholder:text-on-surface-variant" />
+          </div>
+        </div>
+        <!-- Filter Tabs -->
+        <div class="flex px-md pt-md gap-xs border-b border-outline-variant pb-md">
+          <button v-for="tab in tabs" :key="tab"
+            @click="activeFilter = tab"
+            :class="activeFilter === tab ? 'bg-primary/10 text-primary border-primary/30' : 'text-on-surface-variant border-outline-variant'"
+            class="flex-1 py-1 rounded-lg text-xs font-bold uppercase border transition-all">
+            {{ tab }}
+          </button>
+        </div>
+        <!-- Threads -->
+        <div class="flex-1 overflow-y-auto">
+          <div v-for="thread in filteredThreads" :key="thread._id || thread.id"
+            @click="selectThread(thread)"
+            class="p-md cursor-pointer transition-all border-b border-outline-variant/30"
+            :class="(selectedThread?._id || selectedThread?.id) === (thread._id || thread.id) ? 'bg-primary/5 border-l-2 border-primary' : 'hover:bg-surface-container-low'">
+            <div class="flex justify-between items-start mb-1">
+              <div class="flex items-center gap-sm">
+                <div class="relative">
+                  <div class="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center">
+                    <span class="material-symbols-outlined text-sm text-primary">person</span>
+                  </div>
+                  <span v-if="needsReply(thread)"
+                    class="absolute -top-0.5 -right-0.5 w-3 h-3 bg-secondary rounded-full border-2 border-surface-container"
+                    title="Awaiting your reply"></span>
+                </div>
+                <div>
+                  <p class="font-bold text-sm text-on-surface">{{ thread.userId?.name || 'Guest User' }}</p>
+                </div>
+              </div>
+              <div class="text-right flex-shrink-0">
+                <p class="text-xs text-on-surface-variant">{{ formatTime(thread.lastMessageAt || thread.createdAt) }}</p>
+              </div>
+            </div>
+            <p class="text-xs truncate pl-10" :class="needsReply(thread) ? 'text-on-surface font-semibold' : 'text-on-surface-variant'">
+              {{ lastMessagePreview(thread) }}
+            </p>
           </div>
         </div>
       </div>
