@@ -102,7 +102,7 @@
               <h2 class="font-display font-bold text-xl text-on-surface">Registered Game Systems</h2>
               <p class="text-on-surface-variant text-xs mt-0.5">Edit, delete, or register new game client credentials for this user.</p>
             </div>
-            <button @click="showAddGameAccount = true" class="bg-primary/10 hover:bg-primary text-primary hover:text-white px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-1 cursor-pointer border border-primary/20">
+            <button v-if="availableGameCatalog.length" @click="openAddGameAccount" class="bg-primary/10 hover:bg-primary text-primary hover:text-white px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-1 cursor-pointer border border-primary/20">
               <span class="material-symbols-outlined text-xs">add</span> Register Game Account
             </button>
           </div>
@@ -122,7 +122,7 @@
               <div class="space-y-1 sm:col-span-2">
                 <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Game System</label>
                 <select v-model="newGameForm.gameName" required class="input-field-dark bg-[#110e07]">
-                  <option v-for="g in gameCatalog" :key="g.id" :value="g.id">{{ g.name }}</option>
+                  <option v-for="g in availableGameCatalog" :key="g.id" :value="g.id">{{ g.name }}</option>
                 </select>
                 <p class="text-[10px] text-on-surface-variant">Username and password are generated and registered with the game vendor automatically.</p>
               </div>
@@ -894,6 +894,7 @@ const newGameForm = ref({
   gameName: 'fire_kirin'
 })
 
+// Only games the player doesn't already have a credential for -- creating
 const gameCatalog = [
   { id: 'fire_kirin', name: 'Fire Kirin' },
   { id: 'orion_stars', name: 'Orion Stars' },
@@ -919,6 +920,14 @@ const gameCatalog = [
   { id: 'yolo_777', name: 'Yolo 777' },
   { id: 'blue_dragon', name: 'Blue Dragon' }
 ]
+
+// Only games the player doesn't already have a credential for -- creating
+// a second account for the same game is rejected server-side anyway (see
+// routes/admin.js), so there's no point offering it here.
+const availableGameCatalog = computed(() => {
+  const registered = new Set((dossier.value.gameAccounts || []).map(a => a.gameName))
+  return gameCatalog.filter(g => !registered.has(g.id))
+})
 
 // Game Account Editing State
 const showEditGameModal = ref(false)
@@ -1283,6 +1292,11 @@ function handleDeletePlayer() {
   })
 }
 
+function openAddGameAccount() {
+  newGameForm.value.gameName = availableGameCatalog.value[0]?.id
+  showAddGameAccount.value = true
+}
+
 // Add Game Account
 async function createGameAccount() {
   creatingGameAccount.value = true
@@ -1296,7 +1310,7 @@ async function createGameAccount() {
     const { data } = await api.post(`/admin/players/${userId}/game-accounts`, payload)
     dossier.value.gameAccounts.unshift({ ...data.data, showPass: false, showBalance: false, syncingBalance: false })
     showAddGameAccount.value = false
-    newGameForm.value = { gameName: 'fire_kirin' }
+    newGameForm.value.gameName = availableGameCatalog.value[0]?.id
     ui.success('Game account created and registered with the vendor!')
   } catch (error) {
     ui.error(error.response?.data?.message || 'Failed to register game credentials.')
