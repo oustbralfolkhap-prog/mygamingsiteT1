@@ -284,7 +284,17 @@ router.patch('/admin/submissions/:id', protect, requirePermission('kyc'), async 
       return res.status(400).json({ success: false, message: 'This submission has already been reviewed.' });
     }
 
-    await User.findByIdAndUpdate(submission.userId, { kycStatus: status });
+    // On approval, carry the verified legal name onto the account itself --
+    // firstName/lastName otherwise stay blank forever since nothing else
+    // ever sets them (they're plain admin-editable fields, not collected at
+    // signup). The KYC submission's legal name is the authoritative,
+    // ID-verified value once approved, so it overwrites whatever was there.
+    const profileUpdate = { kycStatus: status };
+    if (status === 'approved') {
+      profileUpdate.firstName = submission.legalFirstName;
+      profileUpdate.lastName = submission.legalLastName;
+    }
+    await User.findByIdAndUpdate(submission.userId, profileUpdate);
 
     // Live push so the pending-count nav badge (SideNav.vue) decrements
     // instantly instead of only on next refresh.

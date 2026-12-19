@@ -43,6 +43,9 @@
                 <span :class="getStatusClass(dossier.player.status)" class="px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider border border-current/10">
                   {{ dossier.player.status }}
                 </span>
+                <span :class="getKycBadgeClass(dossier.player.kycStatus)" class="px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider border border-current/10">
+                  {{ getKycBadgeLabel(dossier.player.kycStatus) }}
+                </span>
               </div>
               <p class="text-sm font-mono text-primary mt-0.5">@{{ dossier.player.username }}</p>
               <div class="flex items-center gap-3 mt-2">
@@ -433,39 +436,18 @@
         <div v-if="activeTab === 'profile'" class="space-y-6">
           <div>
             <h2 class="font-display font-bold text-xl text-on-surface">Update Player Profile Settings</h2>
-            <p class="text-on-surface-variant text-xs mt-0.5">Edit basic metadata, adjust wallet balances, and configure safety statuses.</p>
+            <p class="text-on-surface-variant text-xs mt-0.5">View identity details, and manage tier, XP, account status, and password.</p>
           </div>
 
           <div class="glass p-6 rounded-2xl border border-outline-variant/30 shadow-md">
             <form @submit.prevent="updatePlayerProfile" class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Display Name</label>
-                <input v-model="editProfileForm.name" required class="input-field-dark" />
-              </div>
-              <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Username</label>
                 <input :value="dossier.player?.username" disabled readonly class="input-field-dark bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70" />
               </div>
               <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">First Name</label>
-                <input v-model="editProfileForm.firstName" class="input-field-dark" />
-              </div>
-              <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Last Name</label>
-                <input v-model="editProfileForm.lastName" class="input-field-dark" />
-              </div>
-              <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Age</label>
-                <input v-model.number="editProfileForm.age" type="number" class="input-field-dark" />
-              </div>
-              <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Gender</label>
-                <select v-model="editProfileForm.gender" class="input-field-dark bg-[#110e07]">
-                  <option value="">Select Gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Prefer Not To Say">Prefer Not To Say</option>
-                </select>
+                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Email</label>
+                <input :value="dossier.player?.email" disabled readonly class="input-field-dark bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70" />
               </div>
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Tier</label>
@@ -480,26 +462,9 @@
                 </select>
               </div>
               <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Points</label>
-                <input v-model.number="editProfileForm.vipPoints" type="number" class="input-field-dark" />
-              </div>
-              <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Lifetime Deposit Total ($)</label>
-                <input v-model.number="editProfileForm.lifetimeDepositTotal" type="number" step="0.01" class="input-field-dark font-mono" />
-                <p class="text-[10px] text-on-surface-variant leading-relaxed">Historical stat only -- no longer drives tier (see Lifetime XP below).</p>
-              </div>
-              <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Lifetime XP</label>
                 <input v-model.number="editProfileForm.lifetimeXP" type="number" step="0.01" class="input-field-dark font-mono" />
                 <p class="text-[10px] text-on-surface-variant leading-relaxed">Drives auto tier-upgrade on future capped/voided game redeems -- edit this too if manually downgrading Tier above, or a future capped redeem may silently re-upgrade them.</p>
-              </div>
-              <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Deposit Cash Balance ($)</label>
-                <input v-model.number="editProfileForm.depositBalance" type="number" step="0.01" class="input-field-dark font-mono text-primary font-bold" />
-              </div>
-              <div class="space-y-1">
-                <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Bonus Balance ($)</label>
-                <input v-model.number="editProfileForm.bonusBalance" type="number" step="0.01" class="input-field-dark font-mono text-secondary font-bold" />
               </div>
               <div class="space-y-1">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Account Status</label>
@@ -526,6 +491,57 @@
                 </button>
               </div>
             </form>
+          </div>
+
+          <!-- KYC Verification Details -- only once a submission has actually
+               been approved; pending/rejected/never-submitted players have
+               nothing verified to show here (the KYC tab elsewhere handles
+               review of those). -->
+          <div v-if="dossier.player.kycStatus === 'approved' && dossier.kycSubmission" class="glass p-6 rounded-2xl border border-outline-variant/30 shadow-md space-y-4">
+            <h3 class="font-display font-bold text-lg text-on-surface flex items-center gap-2">
+              <span class="material-symbols-outlined text-success">verified</span>
+              KYC Verification Details
+            </h3>
+            <div class="grid grid-cols-2 gap-4 text-xs">
+              <div>
+                <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Legal Name</p>
+                <p class="text-on-surface font-semibold mt-0.5">{{ dossier.kycSubmission.legalFirstName }} {{ dossier.kycSubmission.legalMiddleName }} {{ dossier.kycSubmission.legalLastName }}</p>
+              </div>
+              <div>
+                <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Date of Birth</p>
+                <p class="text-on-surface font-semibold mt-0.5">{{ formatDate(dossier.kycSubmission.dateOfBirth) }}</p>
+              </div>
+              <div>
+                <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Nationality</p>
+                <p class="text-on-surface font-semibold mt-0.5">{{ dossier.kycSubmission.nationality || '—' }}</p>
+              </div>
+              <div>
+                <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Gender</p>
+                <p class="text-on-surface font-semibold mt-0.5 capitalize">{{ dossier.kycSubmission.gender || 'Not specified' }}</p>
+              </div>
+              <div class="col-span-2">
+                <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Address</p>
+                <p class="text-on-surface font-semibold mt-0.5">{{ dossier.kycSubmission.address?.street }}{{ dossier.kycSubmission.address?.apartmentUnit ? ', ' + dossier.kycSubmission.address.apartmentUnit : '' }}, {{ dossier.kycSubmission.address?.city }}, {{ dossier.kycSubmission.address?.state }} {{ dossier.kycSubmission.address?.zip }}, {{ dossier.kycSubmission.address?.country }}</p>
+              </div>
+              <div>
+                <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">ID Type</p>
+                <p class="text-on-surface font-semibold mt-0.5">{{ formatIdType(dossier.kycSubmission.idType) }}</p>
+              </div>
+              <div>
+                <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">ID Number</p>
+                <p class="text-on-surface font-semibold mt-0.5 font-mono">{{ dossier.kycSubmission.idNumber }}</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <a v-if="dossier.kycSubmission.idFrontUrl" :href="dossier.kycSubmission.idFrontUrl" target="_blank" rel="noopener">
+                <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px] mb-1">Front of ID</p>
+                <img :src="dossier.kycSubmission.idFrontUrl" class="w-full h-32 object-cover rounded-xl border border-outline-variant/30 cursor-pointer hover:opacity-90" />
+              </a>
+              <a v-if="dossier.kycSubmission.idBackUrl" :href="dossier.kycSubmission.idBackUrl" target="_blank" rel="noopener">
+                <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px] mb-1">Back of ID</p>
+                <img :src="dossier.kycSubmission.idBackUrl" class="w-full h-32 object-cover rounded-xl border border-outline-variant/30 cursor-pointer hover:opacity-90" />
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -869,17 +885,8 @@ const tabs = [
 // Edit Profile Form State
 const savingProfile = ref(false)
 const editProfileForm = ref({
-  name: '',
-  firstName: '',
-  lastName: '',
-  age: null,
-  gender: '',
   vipTier: 'bronze',
-  vipPoints: 0,
-  lifetimeDepositTotal: 0,
   lifetimeXP: 0,
-  depositBalance: 0,
-  bonusBalance: 0,
   status: 'active',
   password: ''
 })
@@ -1184,17 +1191,8 @@ async function fetchPlayerDossier() {
     // Populate profile form
     if (dossier.value.player) {
       editProfileForm.value = {
-        name: dossier.value.player.name || '',
-        firstName: dossier.value.player.firstName || '',
-        lastName: dossier.value.player.lastName || '',
-        age: dossier.value.player.age || null,
-        gender: dossier.value.player.gender || '',
         vipTier: dossier.value.player.vipTier || 'bronze',
-        vipPoints: dossier.value.player.vipPoints || 0,
-        lifetimeDepositTotal: dossier.value.player.lifetimeDepositTotal || 0,
         lifetimeXP: dossier.value.player.lifetimeXP || 0,
-        depositBalance: dossier.value.player.depositBalance || 0,
-        bonusBalance: dossier.value.player.bonusBalance || 0,
         status: dossier.value.player.status || 'active',
         password: ''
       }
@@ -1409,6 +1407,20 @@ function getStatusClass(status) {
   return 'bg-error/20 text-error'
 }
 
+function getKycBadgeClass(kycStatus) {
+  if (kycStatus === 'approved') return 'bg-success/20 text-success'
+  if (kycStatus === 'pending') return 'bg-warning/20 text-warning'
+  if (kycStatus === 'rejected') return 'bg-error/20 text-error'
+  return 'bg-surface-container-highest text-on-surface-variant'
+}
+
+function getKycBadgeLabel(kycStatus) {
+  if (kycStatus === 'approved') return 'KYC Verified'
+  if (kycStatus === 'pending') return 'KYC Pending'
+  if (kycStatus === 'rejected') return 'KYC Rejected'
+  return 'KYC Unverified'
+}
+
 function fmtMoney(v = 0) {
   return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
@@ -1423,6 +1435,11 @@ function formatDate(dateStr) {
     minute: '2-digit',
     timeZone: ADMIN_TIMEZONE
   })
+}
+
+const KYC_ID_TYPE_LABELS = { passport: 'Passport', national_id: 'National ID', drivers_license: "Driver's License" }
+function formatIdType(type) {
+  return KYC_ID_TYPE_LABELS[type] || type
 }
 
 function formatDateShort(dateStr) {

@@ -1422,19 +1422,21 @@ router.get('/players', requirePermission('players'), async (req, res) => {
   }
 });
 
-// 2. Get single player complete dossier (NO email, NO avatar)
+// 2. Get single player complete dossier (NO avatar)
 router.get('/players/:id', requirePermission('players'), async (req, res) => {
   try {
     const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } })
-      .select('-password -email -avatar -plainPassword')
+      .select('-password -avatar -plainPassword')
       .lean();
 
     if (!player) {
       return res.status(404).json({ success: false, message: 'Player not found.' });
     }
 
-    // Fetch associated game accounts, transactions, deposits, and withdrawals in parallel
-    const [gameAccounts, transactions, deposits, withdrawals] = await Promise.all([
+    // Fetch associated game accounts, transactions, deposits, withdrawals,
+    // and the player's most recent KYC submission (for the Profile tab's
+    // verification-details panel) in parallel
+    const [gameAccounts, transactions, deposits, withdrawals, kycSubmission] = await Promise.all([
       GameAccount.find({ userId: player._id }).sort({ createdAt: -1 }).lean(),
       ScoreTransaction.find({ userId: player._id }).sort({ createdAt: -1 }).limit(100).lean(),
       PaymentConfirmation.find({ userId: player._id })
@@ -1446,7 +1448,8 @@ router.get('/players/:id', requirePermission('players'), async (req, res) => {
         .sort({ createdAt: -1 })
         .limit(100)
         .populate('processedBy', 'name')
-        .lean()
+        .lean(),
+      KycSubmission.findOne({ userId: player._id }).sort({ createdAt: -1 }).lean()
     ]);
 
     res.json({
@@ -1458,7 +1461,8 @@ router.get('/players/:id', requirePermission('players'), async (req, res) => {
         gameAccounts: gameAccounts.map(acc => ({ ...acc, password: decrypt(acc.password) })),
         transactions,
         deposits,
-        withdrawals
+        withdrawals,
+        kycSubmission
       }
     });
   } catch (error) {
@@ -1570,7 +1574,6 @@ router.patch('/players/:id', requirePermission('players'), async (req, res) => {
 
     const responseObj = player.toObject();
     delete responseObj.password;
-    delete responseObj.email;
     delete responseObj.avatar;
 
     res.json({ success: true, data: responseObj });
