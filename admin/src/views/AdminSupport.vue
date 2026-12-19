@@ -128,8 +128,8 @@
                 <textarea v-model="messageInput" ref="messageTextarea"
                   @keydown="onComposerKeydown"
                   placeholder="Type your reply... (Enter to send, / for saved replies)"
-                  class="w-full bg-transparent border-none outline-none text-sm text-on-surface resize-none max-h-32 min-h-[2rem] placeholder:text-on-surface-variant"
-                  rows="1"></textarea>
+                  class="w-full bg-transparent border-none outline-none text-sm leading-relaxed text-on-surface resize-none max-h-64 min-h-[4.5rem] placeholder:text-on-surface-variant"
+                  rows="3"></textarea>
                 <div class="flex justify-between items-center mt-xs pt-xs sm:mt-sm sm:pt-sm border-t border-outline-variant/30">
                   <div class="flex gap-sm">
                     <button @click="triggerFileInput" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer flex items-center justify-center" title="Attach image">
@@ -589,6 +589,23 @@ const slashMatches = computed(() => {
 })
 
 watch(slashMatches, () => { slashActiveIndex.value = 0 })
+
+// The textarea had no auto-grow at all (fixed rows="1" + a CSS min-height
+// shorter than two real lines of text) -- any reply past one line just
+// scrolled inside that cramped box instead of growing, which is what made
+// longer messages look clipped/overlapping mid-line. Resize it to fit its
+// own content on every change, up to the max-h-64 cap in the template
+// above; watch() instead of an @input handler so it also reacts to
+// messageInput being set programmatically (saved replies, clearing on
+// send), not just direct typing.
+watch(messageInput, () => {
+  nextTick(() => {
+    const el = messageTextarea.value
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  })
+})
 
 function onComposerKeydown(e) {
   if (slashMatches.value.length > 0) {
