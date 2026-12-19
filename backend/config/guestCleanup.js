@@ -12,7 +12,7 @@ const GameAccount = require('../models/GameAccount');
 const {
   SpinReward, ScoreTransaction, ChatThread, ChatMessage,
   PaymentConfirmation, WithdrawalRequest, KycSubmission, Notification,
-  Referral, AnalyticsVisitor
+  Referral
 } = require('../models/index');
 
 const GUEST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -55,13 +55,6 @@ async function cleanupStaleGuests() {
   await ChatMessage.deleteMany({ threadId: { $in: threadIds } });
   await ChatThread.deleteMany({ userId: { $in: safeToDelete } });
   await Notification.deleteMany({ userId: { $in: safeToDelete } });
-  // Not a conversion (see routes/analytics.js's /track, which excludes
-  // guests from this link in the first place) -- but unset defensively in
-  // case one was linked before that fix shipped.
-  await AnalyticsVisitor.updateMany(
-    { userId: { $in: safeToDelete } },
-    { $unset: { userId: '', convertedAt: '' } }
-  );
   const result = await User.deleteMany({ _id: { $in: safeToDelete } });
 
   console.log(`[GuestCleanup] Deleted ${result.deletedCount} stale guest account(s) (older than 24h, never converted).`);

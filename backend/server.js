@@ -37,8 +37,7 @@ const bonusRoutes = require('./routes/bonuses');
 const statsRoutes = require('./routes/stats');
 const emailTemplatesRoutes = require('./routes/emailTemplates');
 const reportsRoutes = require('./routes/reports');
-const analyticsRoutes = require('./routes/analytics');
-const visitRoutes = require('./routes/visit');
+const vercelAnalyticsRoutes = require('./routes/vercelAnalytics');
 
 // Import passport config
 require('./config/passport');
@@ -378,8 +377,7 @@ app.use('/api/bonuses', bonusRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/admin/email-templates', emailTemplatesRoutes);
 app.use('/api/admin/reports', reportsRoutes);
-app.use('/api/analytics', analyticsRoutes);
-app.use('/api/visit', visitRoutes);
+app.use('/api/admin/analytics', vercelAnalyticsRoutes);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {

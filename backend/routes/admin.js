@@ -29,7 +29,7 @@ router.get('/dashboard', requirePermission('dashboard'), async (req, res) => {
     // Calculate Today's Deposits and Withdrawals (since Karachi midnight --
     // fixed +5h conversion, independent of whatever timezone the server
     // process itself happens to be running in. Same technique as
-    // routes/analytics.js, routes/reports.js and /spin-stats below.)
+    // routes/reports.js and /spin-stats below.)
     const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
     const todayKarachi = new Date(Date.now() + KARACHI_OFFSET_MS).toISOString().slice(0, 10);
     const [ky, km, kd] = todayKarachi.split('-').map(Number);
@@ -225,8 +225,7 @@ router.get('/spin-stats', requirePermission('spinWheel'), async (req, res) => {
     // may or may not have TZ set to match) -- otherwise "today" here could
     // silently mean a different calendar day than the business's actual
     // Karachi-local "today", making a spin made moments ago look like it
-    // landed on the wrong day. Same technique as routes/analytics.js and
-    // routes/reports.js.
+    // landed on the wrong day. Same technique as routes/reports.js.
     const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
     const dateMatch = typeof date === 'string' && date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const dateStr = dateMatch ? date : new Date(Date.now() + KARACHI_OFFSET_MS).toISOString().slice(0, 10);

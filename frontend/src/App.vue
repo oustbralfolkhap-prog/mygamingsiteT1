@@ -13,11 +13,7 @@
     <AuthModal v-if="ui.authModalOpen" />
     <Snackbar />
     <LoadingScreen v-if="ui.screenLoading" :message="ui.loadingMessage" />
-    <!-- Vercel Web Analytics -- independent of our own custom AnalyticsVisitor
-         tracking (routes/analytics.js). Only reports real browsers that
-         actually execute this script, so it's naturally immune to the kind
-         of direct-API spam bot our own /track endpoint had to be hardened
-         against -- a useful cross-check on raw traffic volume. -->
+    <!-- Vercel Web Analytics -->
     <VercelAnalytics />
   </div>
 </template>
