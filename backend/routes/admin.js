@@ -1387,7 +1387,13 @@ router.post('/credentials/orion-login', requirePermission('gameCredentials'), as
 // business showing up in the Players screen.
 router.get('/players', requirePermission('players'), async (req, res) => {
   try {
-    const { search, page = 1, limit = 20 } = req.query;
+    const { search } = req.query;
+    // req.query.page/limit are always strings -- sending them straight back
+    // in the pagination object made the frontend's changePage(page + 1) do
+    // string concatenation ("1" + 1 = "11") instead of addition the moment
+    // a page param had round-tripped through a query string once.
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 20;
     const query = { role: 'user', isGuest: { $ne: true } };
 
     if (search) {
