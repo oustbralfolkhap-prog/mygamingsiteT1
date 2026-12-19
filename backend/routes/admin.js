@@ -2142,13 +2142,17 @@ router.patch('/players/:id/game-accounts/:accountId', requirePermission('players
     }
 
     if (password !== undefined) {
+      // Alphanumeric only, no special characters -- several vendors (Orion
+      // Stars family, the whole Game Room family) reject them outright on
+      // their own account-creation/update API. Matches routes/games.js's
+      // manual-entry validation.
       const hasLetter = /[a-zA-Z]/.test(password);
       const hasNumber = /[0-9]/.test(password);
-      const hasSpecial = /[^A-Za-z0-9]/.test(password);
-      if (password.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+      const isAlphanumeric = /^[A-Za-z0-9]+$/.test(password);
+      if (password.length < 7 || !hasLetter || !hasNumber || !isAlphanumeric) {
         return res.status(400).json({
           success: false,
-          message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+          message: 'Password must be at least 7 characters and contain only letters and numbers.'
         });
       }
     }
@@ -2300,13 +2304,17 @@ router.post('/players/:id/game-accounts', requirePermission('players'), async (r
         });
       }
     } else {
+      // Alphanumeric only, no special characters -- several vendors (Orion
+      // Stars family, the whole Game Room family) reject them outright on
+      // their own account-creation API. Matches routes/games.js's manual-
+      // entry validation.
       const hasLetter = /[a-zA-Z]/.test(password || '');
       const hasNumber = /[0-9]/.test(password || '');
-      const hasSpecial = /[^A-Za-z0-9]/.test(password || '');
-      if (!password || password.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+      const isAlphanumeric = /^[A-Za-z0-9]+$/.test(password || '');
+      if (!password || password.length < 7 || !hasLetter || !hasNumber || !isAlphanumeric) {
         return res.status(400).json({
           success: false,
-          message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+          message: 'Password must be at least 7 characters and contain only letters and numbers.'
         });
       }
     }

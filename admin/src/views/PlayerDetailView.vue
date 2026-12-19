@@ -557,7 +557,7 @@
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Game Password</label>
                 <input v-model="editGameForm.password" required class="input-field-dark" />
-                <p class="text-[10px] text-on-surface-variant">Must be at least 7 characters and include a letter, a number, and a special character.</p>
+                <p class="text-[10px] text-on-surface-variant">Must be at least 7 characters, letters and numbers only.</p>
               </div>
               <div class="space-y-xs">
                 <label class="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">Game Balance ($)</label>
