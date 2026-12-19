@@ -214,7 +214,7 @@ function getIO() {
 async function emitWithDiagnostics(room, event, payload) {
   try {
     const sockets = await ioInstance.in(room).fetchSockets();
-    console.log(`[SOCKET EMIT] room=${room} event=${event} connectedSockets=${sockets.length}`);
+    debugLog(`[SOCKET EMIT] room=${room} event=${event} connectedSockets=${sockets.length}`);
   } catch (e) {
     console.error('[SOCKET EMIT DIAGNOSTIC ERROR]', e.message);
   }

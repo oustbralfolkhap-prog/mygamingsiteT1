@@ -3,9 +3,19 @@ require('dotenv').config();
 const { EmailTemplate } = require('../models/index');
 const { EMAIL_TEMPLATE_DEFS } = require('./emailTemplateDefs');
 
+// Every email send/skip logs a line here, which adds up at real traffic
+// volume (every signup, reset, deposit-bonus reminder, re-engagement email)
+// and drowns out genuine failures in production logs. Gate the routine
+// "sent"/"skipped" notices behind an explicit debug flag -- same convention
+// as config/socket.js's socketDebug/debugLog -- and leave console.error
+// always on. Does NOT affect the dev-only OTP-to-console fallback below,
+// which already has its own NODE_ENV guard and is unrelated to mail noise.
+const mailDebug = process.env.MAIL_DEBUG === 'true';
+const debugLog = (...args) => { if (mailDebug) console.log(...args); };
+
 async function sendMailUsingHttpApi(mailOptions) {
   if (!process.env.SMTP_PASS) {
-    console.log(`ℹ️ [MAIL SERVICE] SMTP_PASS not set. Skipping real email delivery.`);
+    debugLog(`ℹ️ [MAIL SERVICE] SMTP_PASS not set. Skipping real email delivery.`);
     return;
   }
 
@@ -193,14 +203,14 @@ async function sendOtpEmail(email, otp) {
   }
 
   if (!process.env.SMTP_PASS) {
-    console.log('ℹ️ [OTP SERVICE] SMTP_PASS not set in .env. Skipping real email delivery.');
+    debugLog('ℹ️ [OTP SERVICE] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
     const { subject, html } = await resolveRenderedEmail('otp', { otp });
     await sendMailUsingHttpApi({ to: email, subject, html });
-    console.log(`✉️ [OTP SERVICE] Real verification email successfully sent to ${email}`);
+    debugLog(`✉️ [OTP SERVICE] Real verification email successfully sent to ${email}`);
   } catch (error) {
     console.error('❌ [OTP SERVICE] Email API delivery failed:', error.message);
   }
@@ -208,14 +218,14 @@ async function sendOtpEmail(email, otp) {
 
 async function sendWelcomeEmail(email, username) {
   if (!process.env.SMTP_PASS) {
-    console.log('ℹ️ [WELCOME EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
+    debugLog('ℹ️ [WELCOME EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
     const { subject, html } = await resolveRenderedEmail('welcome', { username });
     await sendMailUsingHttpApi({ to: email, subject, html });
-    console.log(`✉️ [WELCOME EMAIL] Welcome email successfully sent to ${email}`);
+    debugLog(`✉️ [WELCOME EMAIL] Welcome email successfully sent to ${email}`);
   } catch (error) {
     console.error('❌ [WELCOME EMAIL] Email API welcome email delivery failed:', error.message);
   }
@@ -229,14 +239,14 @@ async function sendPasswordResetEmail(email, otp) {
   }
 
   if (!process.env.SMTP_PASS) {
-    console.log('ℹ️ [PASSWORD RESET] SMTP_PASS not set in .env. Skipping real email delivery.');
+    debugLog('ℹ️ [PASSWORD RESET] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
     const { subject, html } = await resolveRenderedEmail('passwordReset', { otp });
     await sendMailUsingHttpApi({ to: email, subject, html });
-    console.log(`✉️ [PASSWORD RESET] Reset code successfully sent to ${email}`);
+    debugLog(`✉️ [PASSWORD RESET] Reset code successfully sent to ${email}`);
   } catch (error) {
     console.error('❌ [PASSWORD RESET] Reset code delivery failed:', error.message);
   }
@@ -244,14 +254,14 @@ async function sendPasswordResetEmail(email, otp) {
 
 async function sendSignupBonusReminderEmail(email, username) {
   if (!process.env.SMTP_PASS) {
-    console.log('ℹ️ [OFFER EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
+    debugLog('ℹ️ [OFFER EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
     const { subject, html } = await resolveRenderedEmail('signupBonusReminder', { username });
     await sendMailUsingHttpApi({ to: email, subject, html });
-    console.log(`✉️ [OFFER EMAIL] Signup bonus reminder successfully sent to ${email}`);
+    debugLog(`✉️ [OFFER EMAIL] Signup bonus reminder successfully sent to ${email}`);
   } catch (error) {
     console.error('❌ [OFFER EMAIL] Signup bonus reminder delivery failed:', error.message);
   }
@@ -259,14 +269,14 @@ async function sendSignupBonusReminderEmail(email, username) {
 
 async function sendReengagementEmail(email, username) {
   if (!process.env.SMTP_PASS) {
-    console.log('ℹ️ [OFFER EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
+    debugLog('ℹ️ [OFFER EMAIL] SMTP_PASS not set in .env. Skipping real email delivery.');
     return;
   }
 
   try {
     const { subject, html } = await resolveRenderedEmail('reengagement', { username });
     await sendMailUsingHttpApi({ to: email, subject, html });
-    console.log(`✉️ [OFFER EMAIL] Re-engagement email successfully sent to ${email}`);
+    debugLog(`✉️ [OFFER EMAIL] Re-engagement email successfully sent to ${email}`);
   } catch (error) {
     console.error('❌ [OFFER EMAIL] Re-engagement email delivery failed:', error.message);
   }

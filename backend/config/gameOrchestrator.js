@@ -15,6 +15,15 @@ axios.interceptors.request.use((config) => {
   return Promise.reject(error);
 });
 
+// Routine step-by-step vendor API tracing (login attempts, balance polling,
+// deposit/withdraw/reset progress) fires on every single player action
+// across 23 games and drowns out genuine failures in production logs at real
+// traffic volume. Gate it behind an explicit debug flag -- same convention
+// as config/socket.js's socketDebug/debugLog -- and leave console.error/warn
+// always on so real errors stay visible.
+const gameDebug = process.env.GAME_DEBUG === 'true';
+const debugLog = (...args) => { if (gameDebug) console.log(...args); };
+
 const { GameCredential } = require('../models/index');
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const rawApiKey = process.env.CAPTCHA_API_KEY;
@@ -144,7 +153,7 @@ class GameOrchestrator {
     const gameLabel = credential.gameDisplayName || (credential.gameName === 'milkyway' ? 'Milky Way' : (credential.gameName === 'fire_kirin' ? 'Fire Kirin' : (credential.gameName === 'panda_masters' ? 'Panda Masters' : 'Orion Stars')));
 
     if (isExpired) {
-      console.log(`[GameOrchestrator] ${gameLabel} session cookie is missing or expired. Attempting automatic captcha login...`);
+      debugLog(`[GameOrchestrator] ${gameLabel} session cookie is missing or expired. Attempting automatic captcha login...`);
       cookie = await this.loginOrionWithCaptchaSolver(credential);
     }
 
@@ -184,7 +193,7 @@ class GameOrchestrator {
     while (attempts < maxLoginAttempts) {
       attempts++;
       try {
-        console.log(`[GameOrchestrator] Automatic ${gameLabel} Login: Initializing session... (Attempt ${attempts}/${maxLoginAttempts})`);
+        debugLog(`[GameOrchestrator] Automatic ${gameLabel} Login: Initializing session... (Attempt ${attempts}/${maxLoginAttempts})`);
         // 1. GET default.aspx to get initial session ID and ViewState
         const getRes = await axios.get(`${baseUrl}/default.aspx`, requestConfig);
         
@@ -204,7 +213,7 @@ class GameOrchestrator {
         const vsData = this.extractOrionViewState(getRes.data);
 
         // 2. Fetch CAPTCHA image
-        console.log(`[GameOrchestrator] Automatic ${gameLabel} Login: Fetching CAPTCHA image...`);
+        debugLog(`[GameOrchestrator] Automatic ${gameLabel} Login: Fetching CAPTCHA image...`);
         const captchaConfig = {
           headers: { ...headers, 'Cookie': sessionId },
           responseType: 'arraybuffer',
@@ -214,7 +223,7 @@ class GameOrchestrator {
         const base64Captcha = Buffer.from(captchaRes.data, 'binary').toString('base64');
 
         // 3. Post to CAPTCHA solving API
-        console.log(`[GameOrchestrator] Automatic ${gameLabel} Login: Requesting cap solution from API...`);
+        debugLog(`[GameOrchestrator] Automatic ${gameLabel} Login: Requesting cap solution from API...`);
 
         let capCode = '';
         try {
@@ -239,7 +248,7 @@ class GameOrchestrator {
           }
 
           capCode = capCode.replace(/\s+/g, '');
-          console.log(`\n=========================================\n[CAPTCHA SOLVER] Solved ${gameLabel} CAPTCHA Code: "${capCode}"\n=========================================\n`);
+          debugLog(`\n=========================================\n[CAPTCHA SOLVER] Solved ${gameLabel} CAPTCHA Code: "${capCode}"\n=========================================\n`);
 
         } catch (solveError) {
           console.error('[GameOrchestrator] Api cap solving failed:', solveError.message, solveError.cause ? `| cause: ${solveError.cause}` : '');
@@ -261,7 +270,7 @@ class GameOrchestrator {
           btnLogin: 'Login in'
         };
 
-        console.log(`[GameOrchestrator] Automatic ${gameLabel} Login: Submitting credentials and solved CAPTCHA...`);
+        debugLog(`[GameOrchestrator] Automatic ${gameLabel} Login: Submitting credentials and solved CAPTCHA...`);
         const loginConfig = {
           headers: {
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
@@ -309,7 +318,7 @@ class GameOrchestrator {
           throw new Error(`${gameLabel} login failed: Session timeout or error during login postback.`);
         }
 
-        console.log(`[GameOrchestrator] ${gameLabel} automatic login successful!`);
+        debugLog(`[GameOrchestrator] ${gameLabel} automatic login successful!`);
 
         // Extract potentially updated session cookie from headers
         const setCookieHeaders = postRes.headers['set-cookie'] || [];
@@ -427,7 +436,7 @@ class GameOrchestrator {
         let gameId = cachedAccount?.externalId;
 
         if (!userId || !gameId) {
-          console.log(`[GameOrchestrator] Searching for ${gameName} player ${username} to prepare transaction... (Attempt ${attempts}/2)`);
+          debugLog(`[GameOrchestrator] Searching for ${gameName} player ${username} to prepare transaction... (Attempt ${attempts}/2)`);
           const details = await this.resolveOrionPlayerIds(credential, username);
           userId = details.userId;
           gameId = details.gameId;
@@ -441,7 +450,7 @@ class GameOrchestrator {
 
         // 2. Fetch transaction redirect URL from AccountsList.aspx
         // We need the viewstate from the search response to trigger the dialog redirect postback
-        console.log(`[GameOrchestrator] Fetching redirect viewstate...`);
+        debugLog(`[GameOrchestrator] Fetching redirect viewstate...`);
         const getRes = await axios.get(`${baseUrl}/Module/AccountManager/AccountsList.aspx?786`, config);
         this.checkOrionResponseSession(getRes);
         const vsData = this.extractOrionViewState(getRes.data);
@@ -455,7 +464,7 @@ class GameOrchestrator {
           __EVENTVALIDATION: vsData.validation
         };
 
-        console.log(`[GameOrchestrator] Posting to obtain transaction popup URL...`);
+        debugLog(`[GameOrchestrator] Posting to obtain transaction popup URL...`);
         const redirectRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx`, querystring.stringify(redirectPayload), config);
         this.checkOrionResponseSession(redirectRes);
         
@@ -469,7 +478,7 @@ class GameOrchestrator {
         }
 
         const transactionUrl = `${baseUrl}${redirectUrlRaw}`;
-        console.log(`[GameOrchestrator] Transaction URL resolved: ${transactionUrl}`);
+        debugLog(`[GameOrchestrator] Transaction URL resolved: ${transactionUrl}`);
 
         // 3. GET the transaction page to extract form viewstates
         const pageRes = await axios.get(transactionUrl, config);
@@ -487,7 +496,7 @@ class GameOrchestrator {
           txtReason: ''
         };
 
-        console.log(`[GameOrchestrator] Submitting transaction postback for amount ${amount}...`);
+        debugLog(`[GameOrchestrator] Submitting transaction postback for amount ${amount}...`);
         const postRes = await axios.post(transactionUrl, querystring.stringify(transactionPayload), config);
         this.checkOrionResponseSession(postRes);
 
@@ -507,7 +516,7 @@ class GameOrchestrator {
           throw new Error(resultMessage || "Transaction postback rejected by Orion Stars server. Verify session cookie validity.");
         }
 
-        console.log(`[GameOrchestrator] Orion Stars transaction completed successfully!`);
+        debugLog(`[GameOrchestrator] Orion Stars transaction completed successfully!`);
         return true;
       } catch (error) {
         if (error.message.includes("session has expired") && attempts < 2) {
@@ -804,7 +813,7 @@ class GameOrchestrator {
     formData.append('token', authParams.token);
     formData.append('account_name', username);
 
-    console.log(`[GameOrchestrator] Querying player ID for ${username} on ${credential.gameName}...`);
+    debugLog(`[GameOrchestrator] Querying player ID for ${username} on ${credential.gameName}...`);
     const requestConfig = {
       headers: {
         'Accept': 'application/json, text/plain, */*',
@@ -869,7 +878,7 @@ class GameOrchestrator {
     formData.append('timestamp', authParams.timestamp);
     formData.append('token', authParams.token);
 
-    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
+    debugLog(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
     const requestConfig = {
       headers: {
         'Accept': 'application/json, text/plain, */*',
@@ -901,7 +910,7 @@ class GameOrchestrator {
     const maxAttempts = 2;
     while (true) {
       attempts++;
-      console.log(`[GameOrchestrator] Querying agent balance for ${gameName}... (Attempt ${attempts}/${maxAttempts})`);
+      debugLog(`[GameOrchestrator] Querying agent balance for ${gameName}... (Attempt ${attempts}/${maxAttempts})`);
       const response = await axios.post(url, {}, {
         headers: {
           'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -941,7 +950,7 @@ class GameOrchestrator {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
     }
 
-    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
+    debugLog(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
     let token = await this.getValidToken(credential);
     let attempts = 0;
     const maxAttempts = 2;
@@ -979,7 +988,7 @@ class GameOrchestrator {
       throw new Error(`API credentials (GameCredential) not found in database for ${gameName}.`);
     }
 
-    console.log(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
+    debugLog(`[GameOrchestrator] Querying agent balance for ${gameName}...`);
     let attempts = 0;
     while (attempts < 2) {
       attempts++;
@@ -1029,7 +1038,7 @@ class GameOrchestrator {
     while (true) {
       attempts++;
       const session = await this.getDcatSession(credential);
-      console.log(`[GameOrchestrator] Querying agent balance for ${gameName}... (Attempt ${attempts}/${maxAttempts})`);
+      debugLog(`[GameOrchestrator] Querying agent balance for ${gameName}... (Attempt ${attempts}/${maxAttempts})`);
       const res = await axios.get(`${baseUrl}/admin/refresh_score`, {
         headers: { 'User-Agent': this.getDcatUserAgent(), 'Cookie': session.cookie, 'X-Requested-With': 'XMLHttpRequest' },
         timeout: 20000
@@ -1080,7 +1089,7 @@ class GameOrchestrator {
     const baseUrl = credential.apiBaseUrl || 'https://agent.bluedragon777.com';
     const UA = this.getAspxUserAgent();
 
-    console.log(`[GameOrchestrator] Logging in to ${credential.gameName} (ASP.NET)...`);
+    debugLog(`[GameOrchestrator] Logging in to ${credential.gameName} (ASP.NET)...`);
     const getRes = await axios.get(`${baseUrl}/`, { headers: { 'User-Agent': UA }, timeout: 20000 });
     const initialCookies = (getRes.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
 
@@ -1116,7 +1125,7 @@ class GameOrchestrator {
     credential.token = cookie;
     credential.tokenExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
     await credential.save();
-    console.log(`[GameOrchestrator] ${credential.gameName} session established and cached.`);
+    debugLog(`[GameOrchestrator] ${credential.gameName} session established and cached.`);
     return cookie;
   }
 
@@ -1168,7 +1177,7 @@ class GameOrchestrator {
       throw new Error(`Could not reserve a player ID on ${credential.gameName}.`);
     }
 
-    console.log(`[GameOrchestrator] Requesting ${credential.gameName} account creation (reserved ${reservedUsername})...`);
+    debugLog(`[GameOrchestrator] Requesting ${credential.gameName} account creation (reserved ${reservedUsername})...`);
     const res = await axios.post(`${baseUrl}/ashx/account/account.ashx`,
       querystring.stringify({
         action: 'addUser', agent: credential.loginUsername, userName: reservationTicket,
@@ -1204,7 +1213,7 @@ class GameOrchestrator {
     const current = await this.fetchExternalUserDetailsAspx(credential, username);
     const { snd, tid } = await this.getAspxPageTokens(baseUrl, cookie, `/Work/com_EditUser.aspx?sid=${username}&tid=${Date.now()}`);
 
-    console.log(`[GameOrchestrator] Resetting ${credential.gameName} password for ${username}...`);
+    debugLog(`[GameOrchestrator] Resetting ${credential.gameName} password for ${username}...`);
     const res = await axios.post(`${baseUrl}/ashx/account/account.ashx`,
       querystring.stringify({
         action: 'editUser', agent: credential.loginUsername, userName: username, flag: 0,
@@ -1254,7 +1263,7 @@ class GameOrchestrator {
       const { html, snd, tid } = await this.getAspxPageTokens(baseUrl, cookie, setScorePath);
       const maxValue = parseFloat(html.match(/var maxValue="([^"]+)"/)?.[1] || '0').toFixed(2);
 
-      console.log(`[GameOrchestrator] Sending live ${credential.gameName} ${action} for ${username} ($${signedAmount})... (Attempt ${attempt}/${maxAttempts})`);
+      debugLog(`[GameOrchestrator] Sending live ${credential.gameName} ${action} for ${username} ($${signedAmount})... (Attempt ${attempt}/${maxAttempts})`);
       const res = await axios.post(`${baseUrl}/ashx/account/setScore.ashx`,
         querystring.stringify({ action: 'setServerScore', scoreNum: String(signedAmount), MaxNum: maxValue, userName: username, tid, snd, CurDateTime: this.getAspxRand() }),
         {
@@ -1299,7 +1308,7 @@ class GameOrchestrator {
     while (true) {
       attempts++;
       const cookie = await this.getAspxSession(credential);
-      console.log(`[GameOrchestrator] Querying agent balance for ${gameName}... (Attempt ${attempts}/${maxAttempts})`);
+      debugLog(`[GameOrchestrator] Querying agent balance for ${gameName}... (Attempt ${attempts}/${maxAttempts})`);
       const res = await axios.post(`${baseUrl}/ashx/getData/GetCurrScore.ashx`,
         querystring.stringify({ action: 'GetCurrScore', CurDateTime: Date.now() }),
         {
@@ -1354,7 +1363,7 @@ class GameOrchestrator {
     const baseUrl = credential.apiBaseUrl || 'https://agent.yolo777.game';
     const UA = this.getDcatUserAgent();
 
-    console.log(`[GameOrchestrator] Logging in to ${credential.gameName} (dcat-admin)...`);
+    debugLog(`[GameOrchestrator] Logging in to ${credential.gameName} (dcat-admin)...`);
     const getRes = await axios.get(`${baseUrl}/admin`, { headers: { 'User-Agent': UA }, timeout: 20000 });
     const initialCookies = (getRes.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
     const loginTokenMatch = String(getRes.data).match(/name="_token" value="([^"]+)"/);
@@ -1408,7 +1417,7 @@ class GameOrchestrator {
     // Matches the Max-Age=7200 (2 hours) the panel's own session cookie declares.
     credential.tokenExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
     await credential.save();
-    console.log(`[GameOrchestrator] ${credential.gameName} session established and cached.`);
+    debugLog(`[GameOrchestrator] ${credential.gameName} session established and cached.`);
     return session;
   }
 
@@ -1462,7 +1471,7 @@ class GameOrchestrator {
       _previous_: `${baseUrl}/admin/player_list`
     };
 
-    console.log(`[GameOrchestrator] Requesting ${credential.gameName} account creation for ${requestedUsername}...`);
+    debugLog(`[GameOrchestrator] Requesting ${credential.gameName} account creation for ${requestedUsername}...`);
     const res = await axios.post(`${baseUrl}/admin/player_list`, querystring.stringify(payload), {
       headers: this.getDcatHeaders(session),
       timeout: 20000,
@@ -1497,7 +1506,7 @@ class GameOrchestrator {
       _payload_: JSON.stringify({ _current_: `${baseUrl}/admin/player_list?`, userid: String(userId), username, renderable: 'App_Admin_Actions_ResetUserPass', _trans_: 'user' })
     };
 
-    console.log(`[GameOrchestrator] Resetting ${credential.gameName} password for ${username}...`);
+    debugLog(`[GameOrchestrator] Resetting ${credential.gameName} password for ${username}...`);
     const res = await axios.post(`${baseUrl}/admin/dcat-api/form`, querystring.stringify(payload), {
       headers: this.getDcatHeaders(session),
       timeout: 20000,
@@ -1525,7 +1534,7 @@ class GameOrchestrator {
     };
 
     const action = type === 1 ? 'recharge' : 'withdraw';
-    console.log(`[GameOrchestrator] Sending live ${credential.gameName} ${action} for ${username} ($${amount})...`);
+    debugLog(`[GameOrchestrator] Sending live ${credential.gameName} ${action} for ${username} ($${amount})...`);
     const res = await axios.post(`${baseUrl}/admin/dcat-api/form`, querystring.stringify(payload), {
       headers: this.getDcatHeaders(session),
       timeout: 20000,
@@ -1584,7 +1593,7 @@ class GameOrchestrator {
             password_confirmation: requestedPassword
           });
           
-          console.log(`[GameOrchestrator] Creating ${gameName} player account for ${requestedUsername}... (Attempt ${attempts}/${maxAttempts})`);
+          debugLog(`[GameOrchestrator] Creating ${gameName} player account for ${requestedUsername}... (Attempt ${attempts}/${maxAttempts})`);
           const res = await axios.post(url, payload, {
             headers: {
               'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -1599,7 +1608,7 @@ class GameOrchestrator {
           
           const resData = res.data || {};
           if (resData.code === 0 && resData.data) {
-            console.log(`[GameOrchestrator] ${gameName} player account created:`, resData.data);
+            debugLog(`[GameOrchestrator] ${gameName} player account created:`, resData.data);
             return {
               username: requestedUsername,
               password: requestedPassword,
@@ -1662,10 +1671,10 @@ class GameOrchestrator {
         const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
         const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
-        console.log(`[GameOrchestrator] Requesting ${gameName} account creation for ${requestedUsername} via Axios... (Attempt ${attempts}/${maxAttempts})`);
+        debugLog(`[GameOrchestrator] Requesting ${gameName} account creation for ${requestedUsername} via Axios... (Attempt ${attempts}/${maxAttempts})`);
         try {
           const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
-          console.log(`[GameOrchestrator] ${gameName} Response:`, resData);
+          debugLog(`[GameOrchestrator] ${gameName} Response:`, resData);
 
           if (resData.code === 20000) {
             return {
@@ -1755,7 +1764,7 @@ class GameOrchestrator {
           const config = await this.getOrionRequestConfig(credential);
           const querystring = require('querystring');
 
-          console.log(`[GameOrchestrator] Fetching CreateAccount viewstate for ${gameName}... (Attempt ${attempts}/2)`);
+          debugLog(`[GameOrchestrator] Fetching CreateAccount viewstate for ${gameName}... (Attempt ${attempts}/2)`);
           const getRes = await axios.get(`${baseUrl}/Module/AccountManager/CreateAccount.aspx`, config);
           this.checkOrionResponseSession(getRes);
           const vsData = this.extractOrionViewState(getRes.data);
@@ -1772,7 +1781,7 @@ class GameOrchestrator {
             txtLogonPass2: requestedPassword
           };
 
-          console.log(`[GameOrchestrator] Posting Orion Stars account creation for ${requestedUsername}...`);
+          debugLog(`[GameOrchestrator] Posting Orion Stars account creation for ${requestedUsername}...`);
           const postRes = await axios.post(`${baseUrl}/Module/AccountManager/CreateAccount.aspx`, querystring.stringify(payload), config);
           this.checkOrionResponseSession(postRes);
 
@@ -1829,7 +1838,7 @@ class GameOrchestrator {
     formData.append('account', requestedUsername);
     formData.append('login_pwd', requestedPassword);
 
-    console.log(`[GameOrchestrator] Requesting account creation for ${requestedUsername} on ${gameName} (Signature)...`);
+    debugLog(`[GameOrchestrator] Requesting account creation for ${requestedUsername} on ${gameName} (Signature)...`);
     try {
       const requestConfig = {
         headers: {
@@ -1839,7 +1848,7 @@ class GameOrchestrator {
       };
       const response = await axios.post(url, formData, requestConfig);
 
-      console.log(`[GameOrchestrator] ${gameName} Response:`, response.data);
+      debugLog(`[GameOrchestrator] ${gameName} Response:`, response.data);
       const resData = response.data || {};
       if (resData.code === 0 || resData.msg === 'Success') {
         return {
@@ -1882,7 +1891,7 @@ class GameOrchestrator {
       return credential.token;
     }
 
-    console.log(`[GameOrchestrator] Session token is invalid or expired for ${credential.gameName}. Renewing session...`);
+    debugLog(`[GameOrchestrator] Session token is invalid or expired for ${credential.gameName}. Renewing session...`);
     return await this.loginExternalGame(credential);
   }
 
@@ -1913,7 +1922,7 @@ class GameOrchestrator {
           captcha: '1234'
         });
         
-        console.log(`[GameOrchestrator] ${gameName} Login: Submitting credentials...`);
+        debugLog(`[GameOrchestrator] ${gameName} Login: Submitting credentials...`);
         const res = await axios.post(loginUrl, loginPayload, {
           headers: {
             ...headers,
@@ -1931,7 +1940,7 @@ class GameOrchestrator {
             credential.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
           }
           await credential.save();
-          console.log(`[GameOrchestrator] ${gameName} token renewed and cached.`);
+          debugLog(`[GameOrchestrator] ${gameName} token renewed and cached.`);
           return credential.token;
         }
         throw new Error(loginData.message || 'Login failed without token');
@@ -1966,7 +1975,7 @@ class GameOrchestrator {
           loginPayload.sign = this.signEgamePayload(loginPayload, salt);
           const headers = this.getEgameHeaders(null, null, this.EGAME_V2_ENCRYPTION_GAMES.includes(credential.gameName) ? baseUrl : null);
           
-          console.log(`[GameOrchestrator] Logging in to ${credential.gameName} via Axios... (Attempt ${attempts}/${maxAttempts})`);
+          debugLog(`[GameOrchestrator] Logging in to ${credential.gameName} via Axios... (Attempt ${attempts}/${maxAttempts})`);
           const loginData = await this.postEgameRequest(credential.gameName, baseUrl, loginUrl, loginPayload, headers);
           
           if (loginData && loginData.code === 20000 && loginData.token) {
@@ -1974,7 +1983,7 @@ class GameOrchestrator {
             // Expire token in 6 hours (standard safety margin)
             credential.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
             await credential.save();
-            console.log(`[GameOrchestrator] ${credential.gameName} session token renewed and cached.`);
+            debugLog(`[GameOrchestrator] ${credential.gameName} session token renewed and cached.`);
             return credential.token;
           }
 
@@ -2031,7 +2040,7 @@ class GameOrchestrator {
         // Expire token in 6 hours (standard safety margin)
         credential.tokenExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
         await credential.save();
-        console.log(`[GameOrchestrator] Session token for ${credential.gameName} renewed and cached.`);
+        debugLog(`[GameOrchestrator] Session token for ${credential.gameName} renewed and cached.`);
         return credential.token;
       }
     } catch (e) {
@@ -2062,7 +2071,7 @@ class GameOrchestrator {
     // of a cached session token, so there is no token to refresh for them.
     const eligible = credentials.filter(c => !GAMEVAULT_COMPATIBLE_GAMES.includes(c.gameName));
 
-    console.log(`[GameOrchestrator] Starting scheduled token refresh for ${eligible.length} of ${credentials.length} game credential(s) (skipping ${credentials.length - eligible.length} signature-based GameVault-family game(s))...`);
+    debugLog(`[GameOrchestrator] Starting scheduled token refresh for ${eligible.length} of ${credentials.length} game credential(s) (skipping ${credentials.length - eligible.length} signature-based GameVault-family game(s))...`);
 
     // Each credential is an independent vendor session — refresh them all concurrently
     // instead of one at a time, since a slow Orion CAPTCHA solve for one game shouldn't
@@ -2089,7 +2098,7 @@ class GameOrchestrator {
       }
     }));
 
-    console.log('[GameOrchestrator] Scheduled token refresh complete.');
+    debugLog('[GameOrchestrator] Scheduled token refresh complete.');
   }
 
   /**
@@ -2155,7 +2164,7 @@ class GameOrchestrator {
         while (attempts < maxAttempts) {
           attempts++;
           try {
-            console.log(`[GameOrchestrator] Fetching ${gameName} user details for ${username}... (Attempt ${attempts}/${maxAttempts})`);
+            debugLog(`[GameOrchestrator] Fetching ${gameName} user details for ${username}... (Attempt ${attempts}/${maxAttempts})`);
             const res = await axios.get(url, {
               headers: {
                 'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -2172,7 +2181,7 @@ class GameOrchestrator {
               const list = resData.data;
               const found = list.find(u => u.Account === username || u.account === username);
               if (found) {
-                console.log(`[GameOrchestrator] ${gameName} user details fetched successfully:`, found);
+                debugLog(`[GameOrchestrator] ${gameName} user details fetched successfully:`, found);
                 if (cachedAccount && found.id) {
                   cachedAccount.externalId = String(found.id);
                   await cachedAccount.save();
@@ -2231,7 +2240,7 @@ class GameOrchestrator {
           const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
           const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
-          console.log(`[GameOrchestrator] Fetching ${gameName} balance for ${username}... (Attempt ${attempts}/${maxAttempts})`);
+          debugLog(`[GameOrchestrator] Fetching ${gameName} balance for ${username}... (Attempt ${attempts}/${maxAttempts})`);
           try {
             const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
 
@@ -2251,7 +2260,7 @@ class GameOrchestrator {
               
               if (playerItem) {
                 const balanceVal = playerItem.Score !== undefined ? playerItem.Score : (playerItem.score !== undefined ? playerItem.score : (playerItem.balance || 0));
-                console.log(`[GameOrchestrator] Found live ${gameName} user:`, playerItem);
+                debugLog(`[GameOrchestrator] Found live ${gameName} user:`, playerItem);
                 return {
                   user_id: username,
                   balance: Number(balanceVal || 0)
@@ -2334,7 +2343,7 @@ class GameOrchestrator {
             // (see resolveOrionPlayerIds), unlike the old separate getscoreuserid
             // postback, which returned an empty grid when posted without this
             // search's context and silently read back as a balance of 0.
-            console.log(`[GameOrchestrator] Resolving Orion Stars balance for ${username}... (Attempt ${attempts}/2)`);
+            debugLog(`[GameOrchestrator] Resolving Orion Stars balance for ${username}... (Attempt ${attempts}/2)`);
             const { userId, gameId, balance } = await this.resolveOrionPlayerIds(credential, username);
 
             if (cachedAccount) {
@@ -2347,7 +2356,7 @@ class GameOrchestrator {
               throw new Error(`Could not locate ${username}'s balance row in Orion Stars search response.`);
             }
 
-            console.log(`[GameOrchestrator] Orion Stars balance resolved for ${username}: ${balance}`);
+            debugLog(`[GameOrchestrator] Orion Stars balance resolved for ${username}: ${balance}`);
 
             return {
               user_id: gameId, // gameId is the external ID (e.g. 21695038)
@@ -2398,13 +2407,13 @@ class GameOrchestrator {
           formData.append('token', authParams.token);
           formData.append('user_id', userId);
 
-          console.log(`[GameOrchestrator] Fetching balance for user_id ${userId} from live ${gameName}...`);
+          debugLog(`[GameOrchestrator] Fetching balance for user_id ${userId} from live ${gameName}...`);
           const requestConfig = { timeout: 5000 };
           const response = await axios.post(url, formData, requestConfig);
           const resData = response.data || {};
 
           if (resData.code === 0 || resData.msg === 'Success') {
-            console.log(`[GameOrchestrator] Found live ${gameName} user:`, resData.data);
+            debugLog(`[GameOrchestrator] Found live ${gameName} user:`, resData.data);
             return {
               user_id: userId,
               balance: Number(resData.data?.user_balance || 0)
@@ -2487,7 +2496,7 @@ class GameOrchestrator {
               remark: ''
             });
 
-            console.log(`[GameOrchestrator] Sending ${gameName} recharge for ${username} (+$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+            debugLog(`[GameOrchestrator] Sending ${gameName} recharge for ${username} (+$${amount})... (Attempt ${attempts}/${maxAttempts})`);
             const res = await axios.post(url, payload, {
               headers: {
                 'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -2502,7 +2511,7 @@ class GameOrchestrator {
 
             const resData = res.data || {};
             if (resData.code === 0) {
-              console.log(`[GameOrchestrator] ${gameName} recharge successful!`);
+              debugLog(`[GameOrchestrator] ${gameName} recharge successful!`);
               return true;
             }
 
@@ -2577,12 +2586,12 @@ class GameOrchestrator {
           const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
           const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
-          console.log(`[GameOrchestrator] Sending live ${gameName} recharge for ${playerAccount} (+$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+          debugLog(`[GameOrchestrator] Sending live ${gameName} recharge for ${playerAccount} (+$${amount})... (Attempt ${attempts}/${maxAttempts})`);
           try {
             const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
 
             if (resData.code === 20000) {
-              console.log(`[GameOrchestrator] Live ${gameName} recharge successful!`);
+              debugLog(`[GameOrchestrator] Live ${gameName} recharge successful!`);
               return true;
             }
 
@@ -2676,13 +2685,13 @@ class GameOrchestrator {
         formData.append('amount', String(amount));
         formData.append('order_id', orderId);
 
-        console.log(`[GameOrchestrator] Sending live ${gameName} recharge for ${username} (+$${amount}) with order ${orderId}...`);
+        debugLog(`[GameOrchestrator] Sending live ${gameName} recharge for ${username} (+$${amount}) with order ${orderId}...`);
         const requestConfig = { timeout: 10000 };
         const response = await axios.post(url, formData, requestConfig);
         const resData = response.data || {};
 
         if (resData.code === 0 || resData.msg === 'Success') {
-          console.log(`[GameOrchestrator] Live ${gameName} recharge successful!`);
+          debugLog(`[GameOrchestrator] Live ${gameName} recharge successful!`);
           return true;
         }
         throw new Error(resData.msg || `${gameName} recharge failed with code: ${resData.code}`);
@@ -2742,7 +2751,7 @@ class GameOrchestrator {
               remark: ''
             });
 
-            console.log(`[GameOrchestrator] Sending ${gameName} withdraw for ${username} (-$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+            debugLog(`[GameOrchestrator] Sending ${gameName} withdraw for ${username} (-$${amount})... (Attempt ${attempts}/${maxAttempts})`);
             const res = await axios.post(url, payload, {
               headers: {
                 'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -2757,7 +2766,7 @@ class GameOrchestrator {
 
             const resData = res.data || {};
             if (resData.code === 0) {
-              console.log(`[GameOrchestrator] ${gameName} withdraw successful!`);
+              debugLog(`[GameOrchestrator] ${gameName} withdraw successful!`);
               return true;
             }
 
@@ -2812,12 +2821,12 @@ class GameOrchestrator {
           const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
           const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
-          console.log(`[GameOrchestrator] Sending live ${gameName} withdraw for ${playerAccount} (-$${amount})... (Attempt ${attempts}/${maxAttempts})`);
+          debugLog(`[GameOrchestrator] Sending live ${gameName} withdraw for ${playerAccount} (-$${amount})... (Attempt ${attempts}/${maxAttempts})`);
           try {
             const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
 
             if (resData.code === 20000) {
-              console.log(`[GameOrchestrator] Live ${gameName} withdraw successful!`);
+              debugLog(`[GameOrchestrator] Live ${gameName} withdraw successful!`);
               return true;
             }
 
@@ -2911,13 +2920,13 @@ class GameOrchestrator {
         formData.append('amount', String(amount));
         formData.append('order_id', orderId);
 
-        console.log(`[GameOrchestrator] Sending live ${gameName} redeem/withdraw for ${username} (-$${amount}) with order ${orderId}...`);
+        debugLog(`[GameOrchestrator] Sending live ${gameName} redeem/withdraw for ${username} (-$${amount}) with order ${orderId}...`);
         const requestConfig = { timeout: 10000 };
         const response = await axios.post(url, formData, requestConfig);
         const resData = response.data || {};
 
         if (resData.code === 0 || resData.msg === 'Success') {
-          console.log(`[GameOrchestrator] Live ${gameName} redeem successful!`);
+          debugLog(`[GameOrchestrator] Live ${gameName} redeem successful!`);
           return true;
         }
         throw new Error(resData.msg || `${gameName} withdraw failed with code: ${resData.code}`);
@@ -2976,7 +2985,7 @@ class GameOrchestrator {
             password_confirmation: newPassword
           });
 
-          console.log(`[GameOrchestrator] Resetting ${gameName} password for ${username}... (Attempt ${attempts}/${maxAttempts})`);
+          debugLog(`[GameOrchestrator] Resetting ${gameName} password for ${username}... (Attempt ${attempts}/${maxAttempts})`);
           const res = await axios.post(url, payload, {
             headers: {
               'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -2991,7 +3000,7 @@ class GameOrchestrator {
 
           const resData = res.data || {};
           if (resData.code === 0) {
-            console.log(`[GameOrchestrator] ${gameName} password reset successful!`);
+            debugLog(`[GameOrchestrator] ${gameName} password reset successful!`);
             return true;
           }
 
@@ -3049,11 +3058,11 @@ class GameOrchestrator {
         const isV2 = this.EGAME_V2_ENCRYPTION_GAMES.includes(gameName);
         const headers = this.getEgameHeaders(token, timeMs, isV2 ? baseUrl : null);
 
-        console.log(`[GameOrchestrator] Resetting ${gameName} password for ${playerAccount} via Axios... (Attempt ${attempts}/${maxAttempts})`);
+        debugLog(`[GameOrchestrator] Resetting ${gameName} password for ${playerAccount} via Axios... (Attempt ${attempts}/${maxAttempts})`);
         try {
           const resData = await this.postEgameRequest(gameName, baseUrl, url, payload, headers);
           if (resData.code === 20000) {
-            console.log(`[GameOrchestrator] ${gameName} password reset successful!`);
+            debugLog(`[GameOrchestrator] ${gameName} password reset successful!`);
             return true;
           }
 
@@ -3126,7 +3135,7 @@ class GameOrchestrator {
       while (attempts < 2) {
         attempts++;
         try {
-          console.log(`[GameOrchestrator] Resolving Orion Stars IDs for password reset for ${username}... (Attempt ${attempts}/2)`);
+          debugLog(`[GameOrchestrator] Resolving Orion Stars IDs for password reset for ${username}... (Attempt ${attempts}/2)`);
           const { userId, gameId } = await this.resolveOrionPlayerIds(credential, username);
 
           const baseUrl = credential.apiBaseUrl || 'https://orionstars.vip:8781';
@@ -3148,7 +3157,7 @@ class GameOrchestrator {
             __EVENTVALIDATION: vsData.validation
           };
 
-          console.log(`[GameOrchestrator] Posting to retrieve password reset URL for ${username}...`);
+          debugLog(`[GameOrchestrator] Posting to retrieve password reset URL for ${username}...`);
           const redirectRes = await axios.post(`${baseUrl}/Module/AccountManager/AccountsList.aspx`, querystring.stringify(redirectPayload), config);
           this.checkOrionResponseSession(redirectRes);
           let redirectUrlRaw = redirectRes.data.split('|')[0];
@@ -3160,7 +3169,7 @@ class GameOrchestrator {
           }
 
           const resetUrl = `${baseUrl}${redirectUrlRaw}`;
-          console.log(`[GameOrchestrator] Password reset URL resolved: ${resetUrl}`);
+          debugLog(`[GameOrchestrator] Password reset URL resolved: ${resetUrl}`);
 
           // 3. GET the password reset page to extract viewstate
           const pageRes = await axios.get(resetUrl, config);
@@ -3178,7 +3187,7 @@ class GameOrchestrator {
             txtSureConfirmPass: String(newPassword)
           };
 
-          console.log(`[GameOrchestrator] Submitting password reset postback for ${username}...`);
+          debugLog(`[GameOrchestrator] Submitting password reset postback for ${username}...`);
           const postRes = await axios.post(resetUrl, querystring.stringify(resetPayload), config);
           this.checkOrionResponseSession(postRes);
 
@@ -3188,7 +3197,7 @@ class GameOrchestrator {
             throw new Error(alertMatch ? alertMatch[1] : "Password reset postback rejected by Orion Stars server. Verify session cookie validity.");
           }
 
-          console.log(`[GameOrchestrator] Orion Stars password reset completed successfully!`);
+          debugLog(`[GameOrchestrator] Orion Stars password reset completed successfully!`);
           return true;
         } catch (error) {
           if (error.message.includes("session has expired") && attempts < 2) {
@@ -3221,13 +3230,13 @@ class GameOrchestrator {
       formData.append('user_id', String(externalId));
       formData.append('login_pwd', String(newPassword));
 
-      console.log(`[GameOrchestrator] Sending ${gameName} resetPassword request for user_id ${externalId}...`);
+      debugLog(`[GameOrchestrator] Sending ${gameName} resetPassword request for user_id ${externalId}...`);
       try {
         const requestConfig = { timeout: 10000 };
         const response = await axios.post(url, formData, requestConfig);
         const resData = response.data || {};
         if (resData.code === 0 || resData.msg === 'Success') {
-          console.log(`[GameOrchestrator] ${gameName} password reset successful!`);
+          debugLog(`[GameOrchestrator] ${gameName} password reset successful!`);
           return true;
         }
         throw new Error(resData.msg || `${gameName} password reset failed with code: ${resData.code}`);
@@ -3238,7 +3247,7 @@ class GameOrchestrator {
     }
 
     // Legacy simulation reset password fallback
-    console.log(`[GameOrchestrator] Resetting password for ${gameName} user ${username} locally.`);
+    debugLog(`[GameOrchestrator] Resetting password for ${gameName} user ${username} locally.`);
     return true;
   }
 }
