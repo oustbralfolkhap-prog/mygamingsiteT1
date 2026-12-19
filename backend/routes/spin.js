@@ -1,7 +1,7 @@
 const express = require('express');
 const { protect } = require('../middleware/auth');
 const User = require('../models/User');
-const { SpinReward, AuditLog } = require('../models/index');
+const { SpinReward, AuditLog, ScoreTransaction } = require('../models/index');
 const { SPIN_SEGMENTS } = require('../config/spinSegments');
 const router = express.Router();
 
@@ -103,6 +103,21 @@ router.post('/spin', protect, async (req, res) => {
       segmentLabel: selectedSegment.label,
       status: 'credited'
     });
+
+    // ScoreTransaction's 'spin_reward' type already existed (and reports.js's
+    // bonus breakdown already aggregates it) but nothing ever created one --
+    // the admin player page's game-log list reads this collection, so wins
+    // were invisible to staff even though SpinReward tracked them fine.
+    if (selectedSegment.type === 'bonus') {
+      await ScoreTransaction.create({
+        userId: user._id,
+        amount: selectedSegment.value,
+        type: 'spin_reward',
+        reference: String(spinRecord._id),
+        status: 'completed',
+        notes: `Daily Spin win: ${selectedSegment.label}`
+      });
+    }
 
     await AuditLog.create({
       actorId: user._id,
