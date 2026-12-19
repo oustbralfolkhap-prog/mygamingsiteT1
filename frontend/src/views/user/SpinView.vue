@@ -173,13 +173,12 @@ const lastSpinResult  = ref(null)
 // backend/config/spinSegments.js -- if you ever change one, change the other.
 const segments = ref([
   { label: '$1 Bonus', value: 1, type: 'bonus', color: '#2A203D' },
+  { label: '$1 Bonus', value: 1, type: 'bonus', color: '#2A203D' },
+  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b' },
   { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b' },
   { label: '$3 Bonus', value: 3, type: 'bonus', color: '#D4AF37' },
-  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b' },
   { label: '$5 Bonus', value: 5, type: 'bonus', color: '#5D03CA' },
-  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b' },
-  { label: '$10 Mega Win', value: 10, type: 'bonus', color: '#B8860B' },
-  { label: '$2 Bonus', value: 2, type: 'bonus', color: '#38342b' }
+  { label: '$10 Mega Win', value: 10, type: 'bonus', color: '#B8860B' }
 ])
 
 const spinData = ref({
