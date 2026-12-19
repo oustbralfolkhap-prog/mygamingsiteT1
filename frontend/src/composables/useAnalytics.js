@@ -51,7 +51,12 @@ export function trackPageView(path) {
   // previous URL) -- capture it once and keep sending that.
   if (storedReferrer === null) storedReferrer = document.referrer || ''
 
-  api.post('/analytics/track', {
+  // Deliberately /visit, not /analytics/track -- that URL was getting
+  // silently eaten by ad blockers and browser privacy filters (uBlock
+  // Origin, AdGuard, Brave Shields, etc.), which ship default rules
+  // blocking any request whose URL contains "analytics" or "track". See
+  // backend/routes/visit.js.
+  api.post('/visit', {
     visitorId: getVisitorId(),
     path,
     referrer: storedReferrer,

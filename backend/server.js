@@ -38,6 +38,7 @@ const statsRoutes = require('./routes/stats');
 const emailTemplatesRoutes = require('./routes/emailTemplates');
 const reportsRoutes = require('./routes/reports');
 const analyticsRoutes = require('./routes/analytics');
+const visitRoutes = require('./routes/visit');
 
 // Import passport config
 require('./config/passport');
@@ -378,6 +379,7 @@ app.use('/api/stats', statsRoutes);
 app.use('/api/admin/email-templates', emailTemplatesRoutes);
 app.use('/api/admin/reports', reportsRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/visit', visitRoutes);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
