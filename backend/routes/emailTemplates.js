@@ -237,46 +237,119 @@ router.post('/send', async (req, res) => {
     }
 
     let recipients;
+    let audienceLabel;
     if (userId) {
       const user = await User.findOne({ _id: userId, role: 'user', isGuest: { $ne: true }, status: 'active' })
         .select('_id name username email').lean();
       if (!user) return res.status(400).json({ success: false, message: 'Player not found or not eligible to receive email.' });
       recipients = [user];
+      audienceLabel = `${user.name} (${user.email})`;
     } else {
       recipients = await resolveSegment(segment);
       if (recipients === null) return res.status(400).json({ success: false, message: 'Unknown segment.' });
+      audienceLabel = SEGMENT_DEFS.find(s => s.key === segment)?.label || segment;
     }
 
+    // Resolved once up front so history shows a readable name even after a
+    // custom template is later renamed or deleted.
+    const templateLabel = def ? def.label : (await EmailTemplate.findOne({ key: templateKey }).select('name').lean())?.name || templateKey;
+
     if (recipients.length === 0) {
+      await AuditLog.create({
+        actorId: req.user._id,
+        actorEmail: req.user.email,
+        action: 'SEND_EMAIL_TEMPLATE',
+        entityType: 'EmailTemplate',
+        metadata: { templateKey, templateLabel, audienceType: userId ? 'player' : 'segment', audienceLabel, recipientCount: 0, sentCount: 0, failedCount: 0, failures: [] },
+        status: 'success'
+      });
       return res.json({ success: true, data: { sentCount: 0, failedCount: 0 } });
     }
 
     let sentCount = 0;
-    let failedCount = 0;
+    const failures = [];
+    // Resend caps requests at 10/sec for the whole account, shared with
+    // every transactional email (OTP, welcome, password reset, etc.) that
+    // might be going out at the same time -- so a broadcast has no deadline
+    // and there's no reason to push close to that cap. Send strictly one at
+    // a time with a comfortable gap after each, and retry a rate-limited
+    // call with backoff a few times before giving up on it.
+    const SEND_DELAY_MS = 1000;
+    const MAX_RATE_LIMIT_RETRIES = 4;
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
     for (const u of recipients) {
       try {
         const rendered = await resolveRenderedEmailForAnyTemplate(templateKey, { username: u.username });
         if (!rendered) throw new Error('Template not found at send time');
-        await sendMailUsingHttpApi({ to: u.email, subject: rendered.subject, html: rendered.html });
+
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await sendMailUsingHttpApi({ to: u.email, subject: rendered.subject, html: rendered.html });
+            break;
+          } catch (e) {
+            if (!/too many requests/i.test(e.message) || attempt >= MAX_RATE_LIMIT_RETRIES) throw e;
+            await sleep(SEND_DELAY_MS * (attempt + 2)); // back off a bit more each retry
+          }
+        }
         sentCount++;
       } catch (e) {
-        failedCount++;
+        failures.push({ email: u.email, name: u.name, error: e.message });
         console.error(`[EmailTemplates] Failed to send to ${u.email}:`, e.message);
       }
+      await sleep(SEND_DELAY_MS);
     }
+    const failedCount = failures.length;
 
     await AuditLog.create({
       actorId: req.user._id,
       actorEmail: req.user.email,
       action: 'SEND_EMAIL_TEMPLATE',
       entityType: 'EmailTemplate',
-      metadata: { templateKey, segment: userId ? undefined : segment, userId: userId || undefined, recipientCount: recipients.length, sentCount, failedCount },
+      metadata: { templateKey, templateLabel, audienceType: userId ? 'player' : 'segment', audienceLabel, recipientCount: recipients.length, sentCount, failedCount, failures },
       status: 'success'
     });
 
     res.json({ success: true, data: { sentCount, failedCount } });
   } catch (error) {
     console.error('[EmailTemplates] Failed to send template:', error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── History of past broadcast sends ───────────────────────────────────────
+router.get('/history', async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, parseInt(req.query.limit, 10) || 20);
+    const query = { action: 'SEND_EMAIL_TEMPLATE' };
+
+    const [logs, total] = await Promise.all([
+      AuditLog.find(query)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('actorId', 'name email')
+        .lean(),
+      AuditLog.countDocuments(query)
+    ]);
+
+    const history = logs.map(log => ({
+      _id: log._id,
+      sentAt: log.createdAt,
+      sentBy: log.actorId?.name || log.actorEmail || 'Unknown',
+      templateLabel: log.metadata?.templateLabel || log.metadata?.templateKey || 'Unknown template',
+      audienceType: log.metadata?.audienceType || 'segment',
+      audienceLabel: log.metadata?.audienceLabel || '--',
+      recipientCount: log.metadata?.recipientCount ?? 0,
+      sentCount: log.metadata?.sentCount ?? 0,
+      failedCount: log.metadata?.failedCount ?? 0,
+      failures: log.metadata?.failures || []
+    }));
+
+    res.json({ success: true, data: { history }, pagination: { page, limit, total } });
+  } catch (error) {
+    console.error('[EmailTemplates] Failed to load send history:', error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });

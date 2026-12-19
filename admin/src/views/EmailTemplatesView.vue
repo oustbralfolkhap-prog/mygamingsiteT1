@@ -5,14 +5,91 @@
         <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Email Marketing</h1>
         <p class="text-on-surface-variant text-base md:text-lg mt-1">Customize every email the platform sends, and send any of them to a chosen audience.</p>
       </div>
-      <button @click="openCreateModal" type="button" class="btn-primary flex items-center justify-center gap-2 cursor-pointer flex-shrink-0">
+      <button v-if="activeTab === 'templates'" @click="openCreateModal" type="button" class="btn-primary flex items-center justify-center gap-2 cursor-pointer flex-shrink-0">
         <span class="material-symbols-outlined text-sm">add</span>
         <span>NEW TEMPLATE</span>
       </button>
     </div>
 
+    <!-- Tabs -->
+    <div class="flex gap-xs mb-lg border-b border-outline-variant/30">
+      <button type="button" @click="activeTab = 'templates'"
+        :class="['px-md py-sm text-sm font-bold uppercase tracking-wider cursor-pointer border-b-2 -mb-px transition-colors', activeTab === 'templates' ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface']">
+        Templates
+      </button>
+      <button type="button" @click="openHistoryTab"
+        :class="['px-md py-sm text-sm font-bold uppercase tracking-wider cursor-pointer border-b-2 -mb-px transition-colors', activeTab === 'history' ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface']">
+        History
+      </button>
+    </div>
+
+    <!-- History Tab -->
+    <section v-if="activeTab === 'history'" class="space-y-md">
+      <div v-if="historyLoading" class="flex justify-center py-xl">
+        <LoadingSpinner class="w-8 h-8" />
+      </div>
+      <div v-else-if="history.length === 0" class="glass rounded-xl p-xl text-center">
+        <span class="material-symbols-outlined text-on-surface-variant text-5xl mb-3 block">history</span>
+        <p class="text-on-surface-variant text-lg font-bold">No emails sent yet</p>
+        <p class="text-on-surface-variant text-xs mt-1">Every broadcast send will show up here.</p>
+      </div>
+      <div v-else class="glass rounded-xl border border-outline-variant/30 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr class="bg-surface-container-high border-b border-outline-variant/50 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                <th class="p-4">Sent</th>
+                <th class="p-4">Template</th>
+                <th class="p-4">Audience</th>
+                <th class="p-4">Sent By</th>
+                <th class="p-4 text-center">Sent</th>
+                <th class="p-4 text-center">Failed</th>
+                <th class="p-4 text-center">Detail</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline-variant/20">
+              <tr v-for="h in history" :key="h._id" class="hover:bg-surface-container-high/50 transition-colors">
+                <td class="p-4 text-xs text-on-surface-variant whitespace-nowrap">{{ formatDateTime(h.sentAt) }}</td>
+                <td class="p-4 text-on-surface font-semibold">{{ h.templateLabel }}</td>
+                <td class="p-4 text-on-surface-variant">
+                  <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-primary/10 text-primary mr-1">{{ h.audienceType === 'player' ? 'Player' : 'Segment' }}</span>
+                  {{ h.audienceLabel }}
+                </td>
+                <td class="p-4 text-xs text-on-surface-variant">{{ h.sentBy }}</td>
+                <td class="p-4 text-center text-success font-bold">{{ h.sentCount }}</td>
+                <td class="p-4 text-center font-bold" :class="h.failedCount ? 'text-error' : 'text-on-surface-variant'">{{ h.failedCount }}</td>
+                <td class="p-4 text-center">
+                  <button v-if="h.failures.length" @click="selectedHistory = h" class="text-primary hover:text-white bg-primary/10 hover:bg-primary font-bold text-xs uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer">
+                    View
+                  </button>
+                  <span v-else class="text-on-surface-variant text-xs">--</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div v-if="historyPagination.total > historyPagination.limit" class="bg-surface-container-high p-4 border-t border-outline-variant/30 flex justify-between items-center text-xs">
+          <p class="text-on-surface-variant">
+            Showing {{ (historyPagination.page - 1) * historyPagination.limit + 1 }} - {{ Math.min(historyPagination.page * historyPagination.limit, historyPagination.total) }} of {{ historyPagination.total }} sends
+          </p>
+          <div class="flex items-center gap-2">
+            <button :disabled="historyPagination.page === 1" @click="changeHistoryPage(historyPagination.page - 1)"
+              class="px-3 py-1.5 bg-surface-container border border-outline-variant rounded-lg text-on-surface active:scale-95 disabled:opacity-50 transition-all font-bold cursor-pointer">
+              PREVIOUS
+            </button>
+            <button :disabled="historyPagination.page * historyPagination.limit >= historyPagination.total" @click="changeHistoryPage(historyPagination.page + 1)"
+              class="px-3 py-1.5 bg-surface-container border border-outline-variant rounded-lg text-on-surface active:scale-95 disabled:opacity-50 transition-all font-bold cursor-pointer">
+              NEXT
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Send an Email -->
-    <section class="glass rounded-xl p-lg space-y-md mb-xl">
+    <section v-if="activeTab === 'templates'" class="glass rounded-xl p-lg space-y-md mb-xl">
       <div class="flex items-start gap-sm">
         <span class="material-symbols-outlined text-primary text-2xl">send</span>
         <div>
@@ -88,11 +165,11 @@
       </button>
     </section>
 
-    <div v-if="loading" class="flex justify-center py-xl">
+    <div v-if="activeTab === 'templates' && loading" class="flex justify-center py-xl">
       <LoadingSpinner class="w-8 h-8" />
     </div>
 
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+    <div v-else-if="activeTab === 'templates'" class="grid grid-cols-1 md:grid-cols-2 gap-lg">
       <div v-for="tpl in templates" :key="tpl.key"
         class="glass rounded-xl p-lg space-y-md cursor-pointer group hover:border-primary/40 hover:shadow-gold-sm transition-all duration-300"
         @click="openEditor(tpl)">
@@ -190,6 +267,31 @@
                 class="flex-1 btn-primary py-sm rounded-xl uppercase tracking-wider text-xs active:scale-95 transition-all cursor-pointer disabled:opacity-50">
                 {{ sending ? 'Sending...' : 'Send Now' }}
               </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- History Failure Detail Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="selectedHistory" @click.self="selectedHistory = null" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-md p-md">
+          <div class="bg-surface w-full max-w-lg rounded-2xl border border-outline-variant/30 overflow-hidden shadow-2xl">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-lg text-error flex items-center gap-sm">
+                <span class="material-symbols-outlined">error</span>
+                <span>{{ selectedHistory.failedCount }} Failed Deliveries</span>
+              </h3>
+              <button @click="selectedHistory = null" class="cursor-pointer">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+            <div class="p-lg max-h-[60vh] overflow-y-auto divide-y divide-outline-variant/10" style="scrollbar-width: thin;">
+              <div v-for="(f, i) in selectedHistory.failures" :key="i" class="py-sm">
+                <p class="text-sm text-on-surface font-semibold">{{ f.name || 'Unknown' }} <span class="text-on-surface-variant font-normal">({{ f.email }})</span></p>
+                <p class="text-xs text-error mt-0.5">{{ f.error }}</p>
+              </div>
             </div>
           </div>
         </div>
@@ -316,8 +418,11 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import RichTextEditor from '@/components/common/RichTextEditor.vue'
 import api from '@/composables/useApi'
 import { useUiStore } from '@/store/ui'
+import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
+
+const activeTab = ref('templates')
 
 const templates = ref([])
 const loading = ref(false)
@@ -402,6 +507,7 @@ async function confirmSend() {
     confirmingSend.value = false
     selectedPlayer.value = null
     fetchSegments()
+    historyLoaded.value = false
   } catch (e) {
     ui.error(e.response?.data?.message || 'Failed to send email')
   } finally {
@@ -586,6 +692,48 @@ function askConfirm({ title, message, confirmText = 'Confirm', danger = false, o
 function runConfirm() {
   confirmDialog.open = false
   confirmDialog.onConfirm?.()
+}
+
+// ─── History tab ────────────────────────────────────────────────────────────
+const history = ref([])
+const historyLoading = ref(false)
+const historyLoaded = ref(false)
+const selectedHistory = ref(null)
+const historyPagination = ref({ page: 1, limit: 20, total: 0 })
+
+async function fetchHistory() {
+  historyLoading.value = true
+  try {
+    const { data } = await api.get('/admin/email-templates/history', {
+      params: { page: historyPagination.value.page, limit: historyPagination.value.limit }
+    })
+    history.value = data.data.history
+    historyPagination.value = data.pagination
+    historyLoaded.value = true
+  } catch (e) {
+    ui.error('Failed to load send history')
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+function openHistoryTab() {
+  activeTab.value = 'history'
+  if (!historyLoaded.value) fetchHistory()
+}
+
+function changeHistoryPage(page) {
+  historyPagination.value.page = page
+  fetchHistory()
+}
+
+function formatDateTime(dateStr) {
+  if (!dateStr) return 'N/A'
+  return new Date(dateStr).toLocaleString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+    timeZone: ADMIN_TIMEZONE
+  })
 }
 
 onMounted(() => {
