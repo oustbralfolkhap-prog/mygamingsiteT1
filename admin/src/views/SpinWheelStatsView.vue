@@ -137,21 +137,27 @@ import { ADMIN_TIMEZONE } from '@/utils/timezone'
 
 const ui = useUiStore()
 
-function toDateInputValue(d) {
-  const tzOffsetMs = d.getTimezoneOffset() * 60000
-  return new Date(d.getTime() - tzOffsetMs).toISOString().slice(0, 10)
+// "Today" is pinned to Asia/Karachi (see utils/timezone.js), not the
+// admin's own device timezone -- a device set to a different zone was
+// computing a different "today" than the business's actual Karachi-local
+// calendar day, so a spin made moments ago near Karachi midnight could be
+// missing from "today" and only show up under "yesterday".
+function todayInKarachi() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: ADMIN_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 }
 
-// new Date('YYYY-MM-DD') parses as UTC midnight, not local midnight -- in
-// any timezone behind UTC that lands on the PREVIOUS local calendar day.
-// Build it from the local y/m/d parts instead so shiftDay() below can't
-// drift a day off from what the date input is actually showing.
-function parseDateInputValue(s) {
+// Shifts a YYYY-MM-DD string by `delta` days as plain calendar-date
+// arithmetic (anchored to UTC purely as a neutral vehicle, not a real
+// moment in time) -- immune to the admin's own device timezone, unlike
+// doing the math on a real Date constructed in local time.
+function shiftDateString(s, delta) {
   const [y, m, d] = s.split('-').map(Number)
-  return new Date(y, m - 1, d)
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  dt.setUTCDate(dt.getUTCDate() + delta)
+  return dt.toISOString().slice(0, 10)
 }
 
-const today = toDateInputValue(new Date())
+const today = todayInKarachi()
 const selectedDate = ref(today)
 
 const loading = ref(false)
@@ -253,9 +259,7 @@ function onDateChange() {
 }
 
 function shiftDay(delta) {
-  const d = parseDateInputValue(selectedDate.value)
-  d.setDate(d.getDate() + delta)
-  const next = toDateInputValue(d)
+  const next = shiftDateString(selectedDate.value, delta)
   if (next > today) return
   selectedDate.value = next
   onDateChange()

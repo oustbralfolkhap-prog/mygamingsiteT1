@@ -26,9 +26,14 @@ router.use(protect);
 // ─── Dashboard KPIs ───────────────────────────────────────────────────────────
 router.get('/dashboard', requirePermission('dashboard'), async (req, res) => {
   try {
-    // Calculate Today's Deposits and Withdrawals (since local midnight)
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
+    // Calculate Today's Deposits and Withdrawals (since Karachi midnight --
+    // fixed +5h conversion, independent of whatever timezone the server
+    // process itself happens to be running in. Same technique as
+    // routes/analytics.js, routes/reports.js and /spin-stats below.)
+    const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
+    const todayKarachi = new Date(Date.now() + KARACHI_OFFSET_MS).toISOString().slice(0, 10);
+    const [ky, km, kd] = todayKarachi.split('-').map(Number);
+    const startOfToday = new Date(Date.UTC(ky, km - 1, kd) - KARACHI_OFFSET_MS);
     const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
     // All 9 KPI queries are independent of each other — run them concurrently.
@@ -207,24 +212,26 @@ router.get('/notifications/recent', async (req, res) => {
 });
 
 // ─── Spin Wheel Daily Stats ───────────────────────────────────────────────────
-// Scoped to a single calendar day (defaults to today, local server time --
-// same convention the dashboard's "Today" KPIs above use) rather than an
-// all-time view -- this is meant for a daily pulse check on the wheel
-// (volume, payout, any one player spinning/winning unusually much), not a
-// historical report.
+// Scoped to a single calendar day (defaults to today, Asia/Karachi -- see
+// KARACHI_OFFSET_MS below) rather than an all-time view -- this is meant
+// for a daily pulse check on the wheel (volume, payout, any one player
+// spinning/winning unusually much), not a historical report.
 router.get('/spin-stats', requirePermission('spinWheel'), async (req, res) => {
   try {
     const { date, page = 1, limit = 20, search } = req.query;
 
-    // `new Date('YYYY-MM-DD')` parses as UTC midnight, not local midnight --
-    // in a timezone behind UTC that lands on the PREVIOUS local calendar day
-    // once setHours(0,0,0,0) below re-anchors it. Build from the y/m/d parts
-    // directly so a client-sent date always means that exact local day.
+    // Fixed +5h conversion to/from Asia/Karachi, independent of whatever
+    // timezone the server process itself happens to be running in (Railway
+    // may or may not have TZ set to match) -- otherwise "today" here could
+    // silently mean a different calendar day than the business's actual
+    // Karachi-local "today", making a spin made moments ago look like it
+    // landed on the wrong day. Same technique as routes/analytics.js and
+    // routes/reports.js.
+    const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
     const dateMatch = typeof date === 'string' && date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    const startOfDay = dateMatch
-      ? new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]))
-      : new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const dateStr = dateMatch ? date : new Date(Date.now() + KARACHI_OFFSET_MS).toISOString().slice(0, 10);
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const startOfDay = new Date(Date.UTC(y, m - 1, d) - KARACHI_OFFSET_MS);
     const endOfDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000);
     const dateFilter = { spinDate: { $gte: startOfDay, $lt: endOfDay } };
 
@@ -263,7 +270,7 @@ router.get('/spin-stats', requirePermission('spinWheel'), async (req, res) => {
     res.json({
       success: true,
       data: {
-        date: `${startOfDay.getFullYear()}-${String(startOfDay.getMonth() + 1).padStart(2, '0')}-${String(startOfDay.getDate()).padStart(2, '0')}`,
+        date: dateStr,
         summary: {
           totalSpins: summary.totalSpins,
           totalWon: summary.totalWon,
