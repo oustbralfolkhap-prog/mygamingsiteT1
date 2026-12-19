@@ -2204,22 +2204,25 @@ router.patch('/players/:id/game-accounts/:accountId', requirePermission('players
   }
 });
 
+// Vendors report a duplicate username with inconsistent wording per game
+// family -- mirrors routes/games.js's own copy, which this endpoint can't
+// import from without creating a routes-importing-routes dependency.
+function isDuplicateUsernameError(message) {
+  const signals = ['login name have used', 'code: 20', 'code: 8', 'already exists', 'unKnownErrorCode', 'already taken', '已被使用'];
+  return signals.some(signal => (message || '').includes(signal));
+}
+
 // 5b. Register a new game account for player
+// autoGenerate mirrors the player-facing POST /games/accounts route --
+// same random username/password generation and vendor-API retry-on-
+// collision loop, just targeting the admin-specified player instead of
+// req.user, so the admin doesn't have to go create the account on the
+// vendor's own panel by hand and paste the credentials in here first.
 router.post('/players/:id/game-accounts', requirePermission('players'), async (req, res) => {
   try {
-    const { gameName, gameDisplayName, username, password } = req.body;
+    const { gameName, gameDisplayName, username, password, autoGenerate } = req.body;
 
-    const hasLetter = /[a-zA-Z]/.test(password || '');
-    const hasNumber = /[0-9]/.test(password || '');
-    const hasSpecial = /[^A-Za-z0-9]/.test(password || '');
-    if (!password || password.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
-      return res.status(400).json({
-        success: false,
-        message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
-      });
-    }
-
-    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } }, '_id isEmailVerified').lean();
+    const player = await User.findOne({ _id: req.params.id, role: 'user', isGuest: { $ne: true } }, '_id name isEmailVerified').lean();
 
     if (!player) {
       return res.status(404).json({ success: false, message: 'Player not found.' });
@@ -2233,12 +2236,88 @@ router.post('/players/:id/game-accounts', requirePermission('players'), async (r
       return res.status(400).json({ success: false, message: 'Player already has a credential for this game system.' });
     }
 
+    let finalUsername = username;
+    let finalPassword = password;
+    let finalExternalId = null;
+
+    if (autoGenerate) {
+      // Same format as routes/games.js's autoGenerate path -- verified live
+      // against every integrated vendor (see that file's own comment for
+      // why: several reject special characters or require a leading
+      // uppercase letter).
+      const randomDigits = `${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}`;
+      finalPassword = `Zxcv${randomDigits}`;
+
+      let success = false;
+      let attempts = 0;
+      const maxAttempts = 15;
+
+      while (!success && attempts < maxAttempts) {
+        attempts++;
+
+        const rawName = player.name || 'player';
+        const cleanedName = rawName.split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+        const nameBase = cleanedName.slice(0, 5) || 'play';
+        const randNum = Math.floor(100 + Math.random() * 900);
+        const suffixes = {
+          vegas_sweep: 'vs', game_vault: 'gv', juwa: 'jw', juwa_2: 'jw2', egame: 'eg',
+          ultra_panda: 'up', vblink: 'vb', golden_treasure: 'gt', milkyway: 'mw',
+          orion_stars: 'os', fire_kirin: 'fk', panda_masters: 'pm', game_room: 'gr',
+          cash_machine: 'cm', dragon_fury: 'df', ultra_thunder: 'ut', royal_treasure: 'rt',
+          noble_777: 'n7', mr_all_in_one: 'ma', mafia_panda: 'mp', lucky_stars: 'ls',
+          yolo_777: 'yo', blue_dragon: 'bd'
+        };
+        const suffix = suffixes[gameName] || 'acc';
+        finalUsername = `${nameBase}${randNum}${suffix}`;
+
+        if (['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'].includes(gameName)) {
+          try {
+            const externalAcc = await GameOrchestrator.createExternalAccount(gameName, player, finalUsername, finalPassword);
+            finalUsername = externalAcc.username;
+            finalPassword = externalAcc.password;
+            finalExternalId = externalAcc.externalId || null;
+            success = true;
+          } catch (err) {
+            if (isDuplicateUsernameError(err.message)) {
+              console.log(`[Admin GameAccount] Username conflict for ${finalUsername}, retrying... (Attempt ${attempts}/${maxAttempts})`);
+              continue;
+            } else {
+              console.error(`[Admin GameAccount] Account creation failed for ${gameName}:`, err.message);
+              return res.status(400).json({ success: false, message: 'An error occurred while registering with the game vendor. Please try again.' });
+            }
+          }
+        } else {
+          const dbExists = await GameAccount.findOne({ gameName, username: finalUsername }, '_id').lean();
+          if (dbExists) continue;
+          success = true;
+        }
+      }
+
+      if (!success) {
+        return res.status(400).json({
+          success: false,
+          message: 'Failed to generate a unique auto-provisioned username after multiple attempts. Please try again.'
+        });
+      }
+    } else {
+      const hasLetter = /[a-zA-Z]/.test(password || '');
+      const hasNumber = /[0-9]/.test(password || '');
+      const hasSpecial = /[^A-Za-z0-9]/.test(password || '');
+      if (!password || password.length < 7 || !hasLetter || !hasNumber || !hasSpecial) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password must be at least 7 characters and contain a letter, a number, and a special character.'
+        });
+      }
+    }
+
     const account = await GameAccount.create({
       userId: player._id,
       gameName,
-      gameDisplayName,
-      username,
-      password,
+      gameDisplayName: gameDisplayName || gameName,
+      username: finalUsername,
+      password: finalPassword,
+      externalId: finalExternalId,
       status: 'active'
     });
 
@@ -2248,7 +2327,7 @@ router.post('/players/:id/game-accounts', requirePermission('players'), async (r
       action: 'ADMIN_CREATE_PLAYER_GAME_ACCOUNT',
       entityType: 'GameAccount',
       entityId: account._id,
-      metadata: { gameName, username },
+      metadata: { gameName, username: finalUsername, autoGenerated: !!autoGenerate },
       status: 'success'
     });
 
@@ -2256,7 +2335,7 @@ router.post('/players/:id/game-accounts', requirePermission('players'), async (r
       type: 'game_account_created',
       tone: 'success',
       title: 'New Game Account Ready',
-      message: `Your ${gameDisplayName} account is ready to play.`
+      message: `Your ${account.gameDisplayName} account is ready to play.`
     });
 
     res.status(201).json({ success: true, data: { ...account.toObject(), password: decrypt(account.password) } });

@@ -118,29 +118,21 @@
                 <span class="material-symbols-outlined text-sm">close</span>
               </button>
             </div>
-            <form @submit.prevent="createGameAccount" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div class="space-y-1">
+            <form @submit.prevent="createGameAccount" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+              <div class="space-y-1 sm:col-span-2">
                 <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Game System</label>
                 <select v-model="newGameForm.gameName" required class="input-field-dark bg-[#110e07]">
                   <option v-for="g in gameCatalog" :key="g.id" :value="g.id">{{ g.name }}</option>
                 </select>
+                <p class="text-[10px] text-on-surface-variant">Username and password are generated and registered with the game vendor automatically.</p>
               </div>
-              <div class="space-y-1">
-                <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Game Username</label>
-                <input v-model="newGameForm.username" required class="input-field-dark" placeholder="e.g. fire_user1" />
-              </div>
-              <div class="space-y-1">
-                <label class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Game Password</label>
-                <input v-model="newGameForm.password" required class="input-field-dark" placeholder="e.g. pass123" />
-                <p class="text-[10px] text-on-surface-variant">Must be at least 7 characters and include a letter, a number, and a special character.</p>
-              </div>
-              <div class="sm:col-span-3 flex justify-end gap-2 pt-2">
+              <div class="flex justify-end gap-2">
                 <button type="button" @click="showAddGameAccount = false" class="px-4 py-2 bg-surface-container-high border border-outline-variant text-on-surface rounded-lg text-xs font-bold uppercase transition-all cursor-pointer">
                   Cancel
                 </button>
                 <button type="submit" :disabled="creatingGameAccount" class="px-6 py-2 bg-primary text-on-primary rounded-lg text-xs font-bold uppercase transition-all flex items-center gap-1 cursor-pointer">
                   <span v-if="creatingGameAccount" class="w-3 h-3 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
-                  <span>Submit</span>
+                  <span>Create Account</span>
                 </button>
               </div>
             </form>
@@ -899,9 +891,7 @@ const deletingPlayer = ref(false)
 const showAddGameAccount = ref(false)
 const creatingGameAccount = ref(false)
 const newGameForm = ref({
-  gameName: 'fire_kirin',
-  username: '',
-  password: ''
+  gameName: 'fire_kirin'
 })
 
 const gameCatalog = [
@@ -1301,14 +1291,13 @@ async function createGameAccount() {
     const payload = {
       gameName: newGameForm.value.gameName,
       gameDisplayName: gameCatalog.find(g => g.id === newGameForm.value.gameName)?.name || 'External System',
-      username: newGameForm.value.username,
-      password: newGameForm.value.password
+      autoGenerate: true
     }
     const { data } = await api.post(`/admin/players/${userId}/game-accounts`, payload)
     dossier.value.gameAccounts.unshift({ ...data.data, showPass: false, showBalance: false, syncingBalance: false })
     showAddGameAccount.value = false
-    newGameForm.value = { gameName: 'fire_kirin', username: '', password: '' }
-    ui.success('Game credentials registered successfully!')
+    newGameForm.value = { gameName: 'fire_kirin' }
+    ui.success('Game account created and registered with the vendor!')
   } catch (error) {
     ui.error(error.response?.data?.message || 'Failed to register game credentials.')
   } finally {
