@@ -85,6 +85,7 @@
                 </div>
                 <p class="text-xs text-on-surface-variant mt-1" :class="isStaffSender(msg) ? 'text-right' : ''">
                   {{ formatTime(msg.createdAt) }}
+                  <span v-if="isStaffSender(msg) && msg.senderId?.name"> · Sent by {{ msg.senderId.name }}</span>
                 </p>
               </div>
             </div>
@@ -233,12 +234,12 @@
 
     <!-- Manage Saved Replies Modal -->
     <Transition name="fade">
-      <div v-if="showSavedRepliesModal" @click.self="showSavedRepliesModal = false"
+      <div v-if="showSavedRepliesModal" @click.self="closeSavedRepliesModal"
         class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-lg">
         <div class="glass-purple w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl border border-outline-variant/30 max-h-[85vh] flex flex-col">
           <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
             <h3 class="font-display font-semibold text-lg text-on-surface">Saved Replies</h3>
-            <button @click="showSavedRepliesModal = false" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
+            <button @click="closeSavedRepliesModal" class="cursor-pointer text-on-surface-variant hover:text-error transition-colors">
               <span class="material-symbols-outlined text-lg">close</span>
             </button>
           </div>
@@ -249,28 +250,48 @@
               <p class="text-xs text-on-surface-variant">No saved replies yet. Add one below.</p>
             </div>
             <div v-for="reply in savedReplies" :key="reply._id || reply.id"
-              class="flex items-start justify-between gap-sm p-md rounded-xl bg-surface-container-low border border-outline-variant/20">
+              class="flex items-start justify-between gap-sm p-md rounded-xl border border-outline-variant/20"
+              :class="editingReplyId === (reply._id || reply.id) ? 'bg-primary/10 border-primary/30' : 'bg-surface-container-low'">
               <div class="min-w-0">
                 <p class="font-mono font-bold text-xs text-primary">/{{ reply.shortcut }}</p>
                 <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">{{ reply.message }}</p>
               </div>
-              <button @click="deleteSavedReply(reply)" class="text-on-surface-variant hover:text-error transition-colors cursor-pointer shrink-0" title="Delete">
-                <span class="material-symbols-outlined text-base">delete</span>
-              </button>
+              <div class="flex items-center gap-sm shrink-0">
+                <button @click="startEditReply(reply)" class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer" title="Edit">
+                  <span class="material-symbols-outlined text-base">edit</span>
+                </button>
+                <button @click="deleteSavedReply(reply)" class="text-on-surface-variant hover:text-error transition-colors cursor-pointer" title="Delete">
+                  <span class="material-symbols-outlined text-base">delete</span>
+                </button>
+              </div>
             </div>
           </div>
 
           <div class="p-lg border-t border-outline-variant bg-surface-container space-y-sm">
+            <div class="flex items-center justify-between gap-xs">
+              <div class="flex items-center gap-xs">
+                <span class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Insert:</span>
+                <button type="button" @click="insertReplyPlaceholder('username')"
+                  class="text-xs font-mono px-2 py-0.5 rounded-md bg-surface-container-highest text-primary hover:bg-primary/20 cursor-pointer transition-colors">
+                  {{ placeholderLabel('username') }}
+                </button>
+              </div>
+              <button v-if="editingReplyId" type="button" @click="cancelEditReply"
+                class="text-[10px] text-on-surface-variant hover:text-error uppercase tracking-wider font-bold cursor-pointer">
+                Cancel Edit
+              </button>
+            </div>
             <div class="flex gap-sm">
               <span class="flex items-center px-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface-variant font-mono text-sm">/</span>
               <input v-model="newReplyShortcut" placeholder="shortcut"
                 class="w-28 bg-surface-container-low border border-outline-variant rounded-lg px-sm py-sm text-sm text-on-surface focus:border-primary outline-none font-mono" />
-              <input v-model="newReplyMessage" placeholder="Full reply message..." @keydown.enter="addSavedReply"
+              <input ref="newReplyMessageInput" v-model="newReplyMessage" placeholder="Full reply message..." @keydown.enter="saveSavedReply"
                 class="flex-1 min-w-0 bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm text-sm text-on-surface focus:border-primary outline-none" />
             </div>
-            <button @click="addSavedReply" :disabled="savingReply || !newReplyShortcut.trim() || !newReplyMessage.trim()"
+            <p class="text-[10px] text-on-surface-variant">{{ placeholderLabel('username') }} is swapped for the player's username when a reply using it is sent.</p>
+            <button @click="saveSavedReply" :disabled="savingReply || !newReplyShortcut.trim() || !newReplyMessage.trim()"
               class="w-full btn-primary py-sm text-xs font-bold uppercase tracking-wider disabled:opacity-50 cursor-pointer">
-              {{ savingReply ? 'Saving...' : 'Add Saved Reply' }}
+              {{ savingReply ? 'Saving...' : (editingReplyId ? 'Save Changes' : 'Add Saved Reply') }}
             </button>
           </div>
         </div>
@@ -315,7 +336,9 @@ const slashActiveIndex     = ref(0)
 const showSavedRepliesModal = ref(false)
 const newReplyShortcut     = ref('')
 const newReplyMessage      = ref('')
+const newReplyMessageInput = ref(null)
 const savingReply          = ref(false)
+const editingReplyId       = ref(null)
 
 let socket = null
 
@@ -637,8 +660,28 @@ function onComposerKeydown(e) {
   }
 }
 
+function placeholderLabel(token) {
+  return `{{${token}}}`
+}
+
+function insertReplyPlaceholder(token) {
+  const text = placeholderLabel(token)
+  const el = newReplyMessageInput.value
+  const start = el?.selectionStart ?? newReplyMessage.value.length
+  const end = el?.selectionEnd ?? newReplyMessage.value.length
+  newReplyMessage.value = newReplyMessage.value.slice(0, start) + text + newReplyMessage.value.slice(end)
+  nextTick(() => {
+    if (!el) return
+    el.focus()
+    const pos = start + text.length
+    el.setSelectionRange(pos, pos)
+  })
+}
+
 async function applySavedReply(reply) {
-  messageInput.value = reply.message
+  const player = selectedThread.value?.userId
+  const username = player?.username || player?.name
+  messageInput.value = username ? reply.message.replace(/\{\{username\}\}/g, username) : reply.message
   await nextTick()
   messageTextarea.value?.focus()
 }
@@ -652,21 +695,46 @@ async function fetchSavedReplies() {
   }
 }
 
-async function addSavedReply() {
+function startEditReply(reply) {
+  editingReplyId.value = reply._id || reply.id
+  newReplyShortcut.value = reply.shortcut
+  newReplyMessage.value = reply.message
+  nextTick(() => newReplyMessageInput.value?.focus())
+}
+
+function cancelEditReply() {
+  editingReplyId.value = null
+  newReplyShortcut.value = ''
+  newReplyMessage.value = ''
+}
+
+function closeSavedRepliesModal() {
+  showSavedRepliesModal.value = false
+  cancelEditReply()
+}
+
+async function saveSavedReply() {
   if (!newReplyShortcut.value.trim() || !newReplyMessage.value.trim()) return
   savingReply.value = true
   try {
-    const { data } = await api.post('/support/saved-replies', {
-      shortcut: newReplyShortcut.value.trim(),
-      message: newReplyMessage.value.trim()
-    })
-    savedReplies.value.push(data.data)
-    savedReplies.value.sort((a, b) => a.shortcut.localeCompare(b.shortcut))
-    newReplyShortcut.value = ''
-    newReplyMessage.value = ''
-    ui.success('Saved reply added')
+    const payload = { shortcut: newReplyShortcut.value.trim(), message: newReplyMessage.value.trim() }
+    if (editingReplyId.value) {
+      const { data } = await api.patch(`/support/saved-replies/${editingReplyId.value}`, payload)
+      const idx = savedReplies.value.findIndex(r => (r._id || r.id) === editingReplyId.value)
+      if (idx !== -1) savedReplies.value[idx] = data.data
+      savedReplies.value.sort((a, b) => a.shortcut.localeCompare(b.shortcut))
+      ui.success('Saved reply updated')
+      cancelEditReply()
+    } else {
+      const { data } = await api.post('/support/saved-replies', payload)
+      savedReplies.value.push(data.data)
+      savedReplies.value.sort((a, b) => a.shortcut.localeCompare(b.shortcut))
+      newReplyShortcut.value = ''
+      newReplyMessage.value = ''
+      ui.success('Saved reply added')
+    }
   } catch (e) {
-    ui.error(e.response?.data?.message || 'Failed to add saved reply')
+    ui.error(e.response?.data?.message || 'Failed to save reply')
   } finally {
     savingReply.value = false
   }
@@ -677,6 +745,7 @@ async function deleteSavedReply(reply) {
   try {
     await api.delete(`/support/saved-replies/${id}`)
     savedReplies.value = savedReplies.value.filter(r => (r._id || r.id) !== id)
+    if (editingReplyId.value === id) cancelEditReply()
   } catch (e) {
     ui.error('Failed to delete saved reply')
   }
