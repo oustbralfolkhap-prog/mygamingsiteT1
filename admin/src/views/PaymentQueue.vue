@@ -85,52 +85,67 @@
                   <span class="material-symbols-outlined text-on-secondary-container">person</span>
                 </div>
                 <div>
-                  <p class="font-bold text-on-surface">{{ selectedPayment.user }}</p>
+                  <div class="flex items-center gap-sm">
+                    <p class="font-bold text-on-surface">{{ selectedPayment.user }}</p>
+                    <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full"
+                      :class="selectedPayment.kycVerified ? 'bg-primary/10 text-primary' : 'bg-error/10 text-error'">
+                      {{ selectedPayment.kycVerified ? '✓ KYC Verified' : '✗ KYC Pending' }}
+                    </span>
+                  </div>
                   <p class="text-xs text-on-surface-variant">@{{ selectedPayment.username }}</p>
                   <span class="badge-vip uppercase">{{ selectedPayment.vipTier }}</span>
                 </div>
               </div>
 
-              <!-- User's Recent Deposits History Audit Panel -->
-              <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 space-y-sm">
-                <div class="flex justify-between items-center">
+              <!-- User's Recent Deposits History Audit Panel (collapsible) -->
+              <div class="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
+                <button type="button" @click="showRecentDeposits = !showRecentDeposits"
+                  class="w-full flex justify-between items-center cursor-pointer">
                   <p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">User's Recent Deposits</p>
                   <div class="flex items-center gap-xs">
                     <span v-if="loadingHistory" class="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
                     <span class="text-[10px] text-on-surface-variant font-medium">(Last 10 attempts)</span>
+                    <span class="material-symbols-outlined text-on-surface-variant text-lg transition-transform duration-200"
+                      :class="showRecentDeposits ? 'rotate-180' : ''">arrow_downward</span>
                   </div>
-                </div>
+                </button>
 
-                <div v-if="userHistory.length > 0" class="space-y-sm max-h-48 overflow-y-auto pr-xs" style="scrollbar-width: thin;">
-                  <div v-for="h in userHistory" :key="h._id" 
-                    class="p-sm bg-background/40 rounded-lg border border-outline-variant/10 flex justify-between items-center gap-sm">
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-center gap-sm">
-                        <span class="font-bold text-primary font-mono text-[10px]">{{ h.ticketId }}</span>
-                        <span class="text-on-surface capitalize font-semibold text-[10px]">{{ h.method?.replace('_', ' ') }}</span>
+                <div class="grid transition-all duration-300 ease-in-out" :style="{ gridTemplateRows: showRecentDeposits ? '1fr' : '0fr' }">
+                  <div class="overflow-hidden">
+                    <div class="space-y-sm pt-sm">
+                      <div v-if="userHistory.length > 0" class="space-y-sm max-h-48 overflow-y-auto pr-xs" style="scrollbar-width: thin;">
+                        <div v-for="h in userHistory" :key="h._id"
+                          class="p-sm bg-background/40 rounded-lg border border-outline-variant/10 flex justify-between items-center gap-sm">
+                          <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-sm">
+                              <span class="font-bold text-primary font-mono text-[10px]">{{ h.ticketId }}</span>
+                              <span class="text-on-surface capitalize font-semibold text-[10px]">{{ h.method?.replace('_', ' ') }}</span>
+                            </div>
+                            <p class="text-[9px] text-on-surface-variant mt-0.5">
+                              {{ new Date(h.createdAt).toLocaleDateString('en-US', { timeZone: ADMIN_TIMEZONE }) }} · {{ new Date(h.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: ADMIN_TIMEZONE }) }}
+                            </p>
+                            <p v-if="h.internalNotes" class="text-[9px] text-error/80 italic mt-0.5 max-w-[200px] truncate" :title="h.internalNotes">
+                              Note: {{ h.internalNotes }}
+                            </p>
+                          </div>
+                          <div class="text-right flex-shrink-0">
+                            <p class="font-bold text-primary text-[11px]">${{ h.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}</p>
+                            <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full inline-block mt-0.5"
+                              :class="{
+                                'bg-primary/10 text-primary': h.status === 'approved',
+                                'bg-error/10 text-error': h.status === 'rejected',
+                                'bg-on-surface-variant/10 text-on-surface-variant': h.status === 'pending',
+                                'bg-secondary/10 text-secondary': h.status === 'under_review'
+                              }">{{ h.status }}</span>
+                          </div>
+                        </div>
                       </div>
-                      <p class="text-[9px] text-on-surface-variant mt-0.5">
-                        {{ new Date(h.createdAt).toLocaleDateString('en-US', { timeZone: ADMIN_TIMEZONE }) }} · {{ new Date(h.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: ADMIN_TIMEZONE }) }}
+                      <p v-else-if="!loadingHistory" class="text-xs text-on-surface-variant/70 text-center py-xs italic">
+                        No previous deposits found for this user.
                       </p>
-                      <p v-if="h.internalNotes" class="text-[9px] text-error/80 italic mt-0.5 max-w-[200px] truncate" :title="h.internalNotes">
-                        Note: {{ h.internalNotes }}
-                      </p>
-                    </div>
-                    <div class="text-right flex-shrink-0">
-                      <p class="font-bold text-primary text-[11px]">${{ h.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}</p>
-                      <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full inline-block mt-0.5"
-                        :class="{
-                          'bg-primary/10 text-primary': h.status === 'approved',
-                          'bg-error/10 text-error': h.status === 'rejected',
-                          'bg-on-surface-variant/10 text-on-surface-variant': h.status === 'pending',
-                          'bg-secondary/10 text-secondary': h.status === 'under_review'
-                        }">{{ h.status }}</span>
                     </div>
                   </div>
                 </div>
-                <p v-else-if="!loadingHistory" class="text-xs text-on-surface-variant/70 text-center py-xs italic">
-                  No previous deposits found for this user.
-                </p>
               </div>
 
               <!-- Details Grid -->
@@ -355,6 +370,7 @@ const payments          = ref([])
 const processingPayment = ref(false)
 const userHistory       = ref([])
 const loadingHistory    = ref(false)
+const showRecentDeposits = ref(false)
 const loadingProof      = ref(false)
 
 const showGatewayModal  = ref(false)
@@ -531,6 +547,7 @@ async function fetchPayments() {
 // the actual proof image once staff opens a specific row.
 async function selectPayment(payment) {
   selectedPayment.value = payment
+  showRecentDeposits.value = false
   loadingProof.value = true
   try {
     const { data } = await api.get(`/admin/payments/${payment.id}`)
@@ -570,12 +587,6 @@ const paymentDetails = computed(() => {
   const list = [
     { label: 'Amount Claimed', value: `$${selectedPayment.value.amount}`,         color: 'text-primary' },
     { label: 'Method',         value: selectedPayment.value.method,               color: 'text-on-surface' },
-    { label: 'Risk Level',     value: selectedPayment.value.riskLevel,
-      color: selectedPayment.value.riskLevel === 'High' ? 'text-error' : selectedPayment.value.riskLevel === 'Medium' ? 'text-secondary' : 'text-primary' },
-    { label: 'KYC Status',     value: selectedPayment.value.kycVerified ? '✓ Verified' : '✗ Pending',
-      color: selectedPayment.value.kycVerified ? 'text-primary' : 'text-error' },
-    { label: 'Ticket ID',      value: selectedPayment.value.ticketId,             color: 'text-on-surface-variant' },
-    { label: 'VIP Tier',       value: selectedPayment.value.vipTier,              color: 'text-secondary' },
   ]
   if (selectedPayment.value.senderTag) {
     list.push({ label: 'Sender Tag / Email', value: selectedPayment.value.senderTag, color: 'text-primary' })
