@@ -45,9 +45,8 @@
           <table class="w-full border-collapse text-left text-sm">
             <thead>
               <tr class="bg-surface-container-high border-b border-outline-variant/50 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                <th class="p-4">Display Name</th>
+                <th class="p-4">Email</th>
                 <th class="p-4">Username</th>
-                <th class="p-4">Tier</th>
                 <th class="p-4 text-right">Cash Balance</th>
                 <th class="p-4 text-right">Bonus Balance</th>
                 <th class="p-4">Status</th>
@@ -59,7 +58,7 @@
               <tr v-for="p in players" :key="p._id" class="hover:bg-surface-container-high/50 transition-colors">
                 <td class="p-4 font-bold text-on-surface">
                   <span class="inline-flex items-center gap-xs">
-                    {{ p.name }}
+                    {{ p.email }}
                     <span v-if="!p.isEmailVerified" class="relative group/tooltip inline-flex">
                       <span class="material-symbols-outlined text-error text-sm cursor-help">warning</span>
                       <span class="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 whitespace-nowrap bg-surface-container-highest border border-outline-variant text-on-surface text-[10px] font-semibold px-2 py-1 rounded-lg opacity-0 group-hover/tooltip:opacity-100 transition-opacity z-20 shadow-lg">
@@ -69,9 +68,6 @@
                   </span>
                 </td>
                 <td class="p-4 font-mono text-xs text-primary">@{{ p.username }}</td>
-                <td class="p-4">
-                  <span class="badge-vip uppercase text-[10px]">{{ p.vipTier }}</span>
-                </td>
                 <td class="p-4 text-right font-semibold text-primary">${{ fmtMoney(p.depositBalance) }}</td>
                 <td class="p-4 text-right font-semibold text-secondary">${{ fmtMoney(p.bonusBalance) }}</td>
                 <td class="p-4">
