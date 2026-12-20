@@ -253,18 +253,29 @@ router.post('/send', async (req, res) => {
     // Resolved once up front so history shows a readable name even after a
     // custom template is later renamed or deleted.
     const templateLabel = def ? def.label : (await EmailTemplate.findOne({ key: templateKey }).select('name').lean())?.name || templateKey;
+    const audienceType = userId ? 'player' : 'segment';
 
-    if (recipients.length === 0) {
-      await AuditLog.create({
-        actorId: req.user._id,
-        actorEmail: req.user.email,
-        action: 'SEND_EMAIL_TEMPLATE',
-        entityType: 'EmailTemplate',
-        metadata: { templateKey, templateLabel, audienceType: userId ? 'player' : 'segment', audienceLabel, recipientCount: 0, sentCount: 0, failedCount: 0, failures: [] },
-        status: 'success'
-      });
-      return res.json({ success: true, data: { sentCount: 0, failedCount: 0 } });
-    }
+    // The history row is created (and the request answered) before a single
+    // email goes out -- sending happens afterward in the background, one at
+    // a time, so the admin isn't stuck on this request for however long a
+    // big segment takes. The same row is updated in place as sends complete,
+    // so History always reflects current progress on refresh.
+    const logEntry = await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'SEND_EMAIL_TEMPLATE',
+      entityType: 'EmailTemplate',
+      metadata: {
+        templateKey, templateLabel, audienceType, audienceLabel,
+        recipientCount: recipients.length, sentCount: 0, failedCount: 0, failures: [],
+        inProgress: recipients.length > 0
+      },
+      status: 'success'
+    });
+
+    res.json({ success: true, data: { recipientCount: recipients.length, historyId: logEntry._id } });
+
+    if (recipients.length === 0) return;
 
     let sentCount = 0;
     const failures = [];
@@ -297,23 +308,18 @@ router.post('/send', async (req, res) => {
         failures.push({ email: u.email, name: u.name, error: e.message });
         console.error(`[EmailTemplates] Failed to send to ${u.email}:`, e.message);
       }
+
+      await AuditLog.updateOne({ _id: logEntry._id }, {
+        $set: { 'metadata.sentCount': sentCount, 'metadata.failedCount': failures.length, 'metadata.failures': failures }
+      });
+
       await sleep(SEND_DELAY_MS);
     }
-    const failedCount = failures.length;
 
-    await AuditLog.create({
-      actorId: req.user._id,
-      actorEmail: req.user.email,
-      action: 'SEND_EMAIL_TEMPLATE',
-      entityType: 'EmailTemplate',
-      metadata: { templateKey, templateLabel, audienceType: userId ? 'player' : 'segment', audienceLabel, recipientCount: recipients.length, sentCount, failedCount, failures },
-      status: 'success'
-    });
-
-    res.json({ success: true, data: { sentCount, failedCount } });
+    await AuditLog.updateOne({ _id: logEntry._id }, { $set: { 'metadata.inProgress': false } });
   } catch (error) {
     console.error('[EmailTemplates] Failed to send template:', error);
-    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+    if (!res.headersSent) res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });
 
@@ -344,7 +350,8 @@ router.get('/history', async (req, res) => {
       recipientCount: log.metadata?.recipientCount ?? 0,
       sentCount: log.metadata?.sentCount ?? 0,
       failedCount: log.metadata?.failedCount ?? 0,
-      failures: log.metadata?.failures || []
+      failures: log.metadata?.failures || [],
+      inProgress: log.metadata?.inProgress === true
     }));
 
     res.json({ success: true, data: { history }, pagination: { page, limit, total } });

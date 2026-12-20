@@ -42,6 +42,7 @@
                 <th class="p-4">Template</th>
                 <th class="p-4">Audience</th>
                 <th class="p-4">Sent By</th>
+                <th class="p-4">Status</th>
                 <th class="p-4 text-center">Sent</th>
                 <th class="p-4 text-center">Failed</th>
                 <th class="p-4 text-center">Detail</th>
@@ -56,6 +57,13 @@
                   {{ h.audienceLabel }}
                 </td>
                 <td class="p-4 text-xs text-on-surface-variant">{{ h.sentBy }}</td>
+                <td class="p-4">
+                  <span v-if="h.inProgress" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-primary/10 text-primary inline-flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+                    Sending...
+                  </span>
+                  <span v-else class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-success/10 text-success">Done</span>
+                </td>
                 <td class="p-4 text-center text-success font-bold">{{ h.sentCount }}</td>
                 <td class="p-4 text-center font-bold" :class="h.failedCount ? 'text-error' : 'text-on-surface-variant'">{{ h.failedCount }}</td>
                 <td class="p-4 text-center">
@@ -345,7 +353,14 @@
               <div class="space-y-md">
                 <div class="space-y-xs">
                   <label class="text-xs text-on-surface-variant uppercase tracking-wider block font-bold">Subject</label>
-                  <input v-model="form.subject" class="input-field" placeholder="Email subject" />
+                  <div v-if="editing?.availablePlaceholders?.length" class="flex flex-wrap items-center gap-xs mb-xs">
+                    <span class="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold">Insert:</span>
+                    <button v-for="token in editing.availablePlaceholders" :key="token" type="button" @click="insertSubjectPlaceholder(token)"
+                      class="text-xs font-mono px-2 py-0.5 rounded-md bg-surface-container-highest text-primary hover:bg-primary/20 cursor-pointer transition-colors">
+                      {{ placeholderLabel(token) }}
+                    </button>
+                  </div>
+                  <input ref="subjectInputRef" v-model="form.subject" class="input-field" placeholder="Email subject" />
                 </div>
 
                 <div class="space-y-xs">
@@ -412,7 +427,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import RichTextEditor from '@/components/common/RichTextEditor.vue'
@@ -428,6 +443,7 @@ const templates = ref([])
 const loading = ref(false)
 const editing = ref(null)
 const form = reactive({ subject: '', bodyHtml: '', ctaText: '', ctaUrl: '', footerText: '' })
+const subjectInputRef = ref(null)
 const previewHtml = ref('')
 const saving = ref(false)
 const testSending = ref(false)
@@ -435,6 +451,24 @@ const resetting = ref(false)
 const deleting = ref(false)
 const actionLoading = computed(() => saving.value || testSending.value || resetting.value || deleting.value)
 const requiredPlaceholdersText = computed(() => (editing.value?.requiredPlaceholders || []).map(t => `{{${t}}}`).join(', '))
+
+function placeholderLabel(token) {
+  return `{{${token}}}`
+}
+
+function insertSubjectPlaceholder(token) {
+  const text = placeholderLabel(token)
+  const el = subjectInputRef.value
+  const start = el?.selectionStart ?? form.subject.length
+  const end = el?.selectionEnd ?? form.subject.length
+  form.subject = form.subject.slice(0, start) + text + form.subject.slice(end)
+  nextTick(() => {
+    if (!el) return
+    el.focus()
+    const pos = start + text.length
+    el.setSelectionRange(pos, pos)
+  })
+}
 
 const sendableTemplates = computed(() => templates.value.filter(t => !t.requiredPlaceholders.includes('otp')))
 
@@ -503,7 +537,10 @@ async function confirmSend() {
       ? { templateKey: sendForm.templateKey, userId: selectedPlayer.value._id }
       : { templateKey: sendForm.templateKey, segment: sendForm.segment }
     const { data } = await api.post('/admin/email-templates/send', body)
-    ui.success(`Sent to ${data.data.sentCount} player${data.data.sentCount === 1 ? '' : 's'}${data.data.failedCount ? ` (${data.data.failedCount} failed)` : ''}.`)
+    const count = data.data.recipientCount
+    ui.success(count > 0
+      ? `Sending to ${count} player${count === 1 ? '' : 's'} in the background -- check History for progress.`
+      : 'No eligible recipients to send to.')
     confirmingSend.value = false
     selectedPlayer.value = null
     fetchSegments()
@@ -701,6 +738,8 @@ const historyLoaded = ref(false)
 const selectedHistory = ref(null)
 const historyPagination = ref({ page: 1, limit: 20, total: 0 })
 
+let historyPollTimer = null
+
 async function fetchHistory() {
   historyLoading.value = true
   try {
@@ -714,6 +753,13 @@ async function fetchHistory() {
     ui.error('Failed to load send history')
   } finally {
     historyLoading.value = false
+    // A broadcast sends in the background now -- while this page is on the
+    // History tab and any row is still sending, keep refetching so progress
+    // and the final tally show up without the admin having to hit refresh.
+    clearTimeout(historyPollTimer)
+    if (activeTab.value === 'history' && history.value.some(h => h.inProgress)) {
+      historyPollTimer = setTimeout(fetchHistory, 5000)
+    }
   }
 }
 
@@ -721,6 +767,12 @@ function openHistoryTab() {
   activeTab.value = 'history'
   if (!historyLoaded.value) fetchHistory()
 }
+
+watch(activeTab, (tab) => {
+  if (tab !== 'history') clearTimeout(historyPollTimer)
+})
+
+onUnmounted(() => clearTimeout(historyPollTimer))
 
 function changeHistoryPage(page) {
   historyPagination.value.page = page
