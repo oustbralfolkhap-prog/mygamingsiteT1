@@ -6,6 +6,7 @@ const { AuditLog, ChatThread, ChatMessage } = require('../models/index');
 const User = require('../models/User');
 const { sendOtpEmail, sendWelcomeEmail, sendPasswordResetEmail } = require('../config/mail');
 const { generateUniqueReferralCode, linkReferral, encodeOAuthState, parseOAuthState } = require('../config/referral');
+const { checkSignupLimit } = require('../config/deviceLimit');
 const { validatePassword } = require('../config/passwordPolicy');
 const { validateUsername } = require('../config/usernamePolicy');
 const { loginLimiter, passwordResetLimiter, authLimiter } = require('../middleware/authAttemptLimiter');
@@ -113,7 +114,7 @@ router.get('/test-smtp', protect, requireRole('superadmin'), async (req, res) =>
 // ─── Register with Email & Password ──────────────────────────────────────────
 router.post('/register', authLimiter, async (req, res) => {
   try {
-    const { username, email, password, confirmPassword, referralCode } = req.body;
+    const { username, email, password, confirmPassword, referralCode, deviceId } = req.body;
 
     const usernameError = validateUsername(username);
     if (usernameError) {
@@ -142,6 +143,28 @@ router.post('/register', authLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'An account with this email address already exists.' });
     }
 
+    const safeDeviceId = (deviceId && typeof deviceId === 'string') ? deviceId.slice(0, 200) : undefined;
+    const limitCheck = await checkSignupLimit({ deviceId: safeDeviceId, ip: req.ip });
+    if (limitCheck.blocked) {
+      await AuditLog.create({
+        action: 'SIGNUP_BLOCKED',
+        entityType: 'User',
+        ipAddress: req.ip,
+        status: 'failure',
+        metadata: {
+          authProvider: 'email',
+          attemptedUsername: trimmedUsername,
+          attemptedEmail: trimmedEmail,
+          deviceId: safeDeviceId,
+          ip: req.ip,
+          reason: limitCheck.byDevice && limitCheck.byIp ? 'both' : (limitCheck.byDevice ? 'device' : 'ip'),
+          deviceCount: limitCheck.deviceCount,
+          ipCount: limitCheck.ipCount
+        }
+      });
+      return res.status(400).json({ success: false, message: 'This device or network has already been used to create the maximum number of accounts. Please contact support if you believe this is a mistake.' });
+    }
+
     // Every account gets its own shareable referral code, regardless of
     // whether they were referred by someone else.
     const ownReferralCode = await generateUniqueReferralCode();
@@ -154,7 +177,9 @@ router.post('/register', authLimiter, async (req, res) => {
       password, // hashed dynamically in User.js pre-save hook
       authProvider: 'email',
       isEmailVerified: false,
-      referralCode: ownReferralCode
+      referralCode: ownReferralCode,
+      deviceId: safeDeviceId,
+      signupIp: req.ip
     });
 
     const otp = user.generateEmailOtp();
@@ -434,9 +459,10 @@ router.post('/login', loginLimiter, async (req, res) => {
 router.get('/google', (req, res, next) => {
   const redirect = req.query.redirect || '';
   const ref = req.query.ref || '';
+  const deviceId = req.query.deviceId || '';
   passport.authenticate('google', {
     scope: ['profile', 'email'],
-    state: encodeOAuthState({ redirect, ref })
+    state: encodeOAuthState({ redirect, ref, deviceId })
   })(req, res, next);
 });
 
@@ -446,9 +472,14 @@ router.get('/google/callback',
       ? process.env.FRONTEND_URL.split(',').map(o => o.trim())
       : [];
     const defaultFrontendUrl = envOrigins[0] || 'http://localhost:5173';
-    passport.authenticate('google', {
-      session: false,
-      failureRedirect: `${defaultFrontendUrl}/login?error=auth_failed`
+    passport.authenticate('google', { session: false }, (err, user, info) => {
+      if (err) return next(err);
+      if (!user) {
+        const reason = info?.message === 'signup_limit' ? 'signup_limit' : 'auth_failed';
+        return res.redirect(`${defaultFrontendUrl}/login?error=${reason}`);
+      }
+      req.user = user;
+      next();
     })(req, res, next);
   },
   async (req, res) => {

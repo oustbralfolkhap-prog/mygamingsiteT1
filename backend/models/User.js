@@ -31,6 +31,15 @@ const userSchema = new mongoose.Schema({
   accountLocked: { type: Boolean, default: false },
   avatar: { type: String, default: '' },
   authProvider: { type: String, enum: ['google', 'email'], default: 'google' },
+  // A random ID the frontend generates into localStorage on first visit and
+  // sends with every signup attempt (email/password and Google), plus the
+  // IP the signup request came from -- both used to cap how many accounts
+  // one browser/device or network can create (see config/deviceLimit.js),
+  // to stop the same person farming the one-time signup free spin with
+  // throwaway emails. Not set on accounts created before this existed, so
+  // both are sparse/optional rather than required.
+  deviceId: { type: String, index: true },
+  signupIp: { type: String, index: true },
   // 'staff' covers every admin-panel account that isn't the superadmin --
   // their actual access is entirely defined by `permissions` below, not by
   // this field. superadmin always has every permission implicitly.

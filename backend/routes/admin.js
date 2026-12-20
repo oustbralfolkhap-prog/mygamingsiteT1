@@ -2,7 +2,7 @@ const express = require('express');
 const { protect, requirePermission } = require('../middleware/auth');
 const { PERMISSION_KEYS } = require('../config/permissions');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings, SpinReward, KycSubmission } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings, SpinReward, KycSubmission, SignupLimitSettings } = require('../models/index');
 const { encrypt } = require('../config/encryption');
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
@@ -295,6 +295,94 @@ router.get('/spin-stats', requirePermission('spinWheel'), async (req, res) => {
         pagination: { page: Number(page), limit: Number(limit), total: listTotal }
       }
     });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Signup Protection: get/update the per-device & per-IP signup caps ────────
+// Whole purpose is stopping the same person farming the one-time signup
+// free spin with throwaway emails -- see config/deviceLimit.js.
+router.get('/signup-limit/settings', requirePermission('signupLimit'), async (req, res) => {
+  try {
+    const settings = await SignupLimitSettings.getSettings();
+    res.json({ success: true, data: settings });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+router.patch('/signup-limit/settings', requirePermission('signupLimit'), async (req, res) => {
+  try {
+    const { maxSignupsPerDevice, maxSignupsPerIp, deviceLimitEnabled, ipLimitEnabled } = req.body;
+    const update = { updatedBy: req.user._id };
+
+    if (maxSignupsPerDevice !== undefined) {
+      const n = Number(maxSignupsPerDevice);
+      if (!Number.isInteger(n) || n < 1) return res.status(400).json({ success: false, message: 'Max signups per device must be a whole number of at least 1.' });
+      update.maxSignupsPerDevice = n;
+    }
+    if (maxSignupsPerIp !== undefined) {
+      const n = Number(maxSignupsPerIp);
+      if (!Number.isInteger(n) || n < 1) return res.status(400).json({ success: false, message: 'Max signups per IP must be a whole number of at least 1.' });
+      update.maxSignupsPerIp = n;
+    }
+    if (deviceLimitEnabled !== undefined) update.deviceLimitEnabled = !!deviceLimitEnabled;
+    if (ipLimitEnabled !== undefined) update.ipLimitEnabled = !!ipLimitEnabled;
+
+    await SignupLimitSettings.getSettings(); // ensure the singleton exists before updating
+    const settings = await SignupLimitSettings.findByIdAndUpdate('singleton', update, { new: true });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'UPDATE_SIGNUP_LIMIT_SETTINGS',
+      entityType: 'SignupLimitSettings',
+      metadata: {
+        maxSignupsPerDevice: settings.maxSignupsPerDevice,
+        maxSignupsPerIp: settings.maxSignupsPerIp,
+        deviceLimitEnabled: settings.deviceLimitEnabled,
+        ipLimitEnabled: settings.ipLimitEnabled
+      },
+      status: 'success'
+    });
+
+    res.json({ success: true, data: settings });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Signup Protection: list signups blocked by the device/IP cap ─────────────
+router.get('/signup-limit/blocked', requirePermission('signupLimit'), async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, parseInt(req.query.limit, 10) || 20);
+    const query = { action: 'SIGNUP_BLOCKED' };
+
+    const [logs, total] = await Promise.all([
+      AuditLog.find(query).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      AuditLog.countDocuments(query)
+    ]);
+
+    const blocked = logs.map(log => ({
+      _id: log._id,
+      blockedAt: log.createdAt,
+      authProvider: log.metadata?.authProvider || 'email',
+      attemptedUsername: log.metadata?.attemptedUsername || null,
+      attemptedEmail: log.metadata?.attemptedEmail || null,
+      attemptedName: log.metadata?.attemptedName || null,
+      deviceId: log.metadata?.deviceId || null,
+      ip: log.metadata?.ip || log.ipAddress || null,
+      reason: log.metadata?.reason || 'device',
+      deviceCount: log.metadata?.deviceCount ?? 0,
+      ipCount: log.metadata?.ipCount ?? 0
+    }));
+
+    res.json({ success: true, data: { blocked }, pagination: { page, limit, total } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
@@ -1408,7 +1496,7 @@ router.get('/players', requirePermission('players'), async (req, res) => {
 
     // Explicit allowlist — the players table only renders these fields
     const players = await User.find(query)
-      .select('name username vipTier depositBalance bonusBalance status createdAt isEmailVerified')
+      .select('name username email vipTier depositBalance bonusBalance status createdAt isEmailVerified')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit))

@@ -3,6 +3,8 @@ const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/User');
 const { sendWelcomeEmail } = require('./mail');
 const { generateUniqueReferralCode, linkReferral, parseOAuthState } = require('./referral');
+const { checkSignupLimit } = require('./deviceLimit');
+const { AuditLog } = require('../models/index');
 
 async function generateUniqueUsername(displayName, email) {
   let base = '';
@@ -77,6 +79,34 @@ passport.use(new GoogleStrategy({
       return done(null, user);
     }
 
+    // Same device/IP signup cap as routes/auth.js's /register -- see
+    // config/deviceLimit.js. deviceId travels through the OAuth `state`
+    // param (packed in by routes/auth.js's /google route) since this
+    // strategy has no other way to see the original query string; req.ip is
+    // the browser's own IP here too, since the callback hit is a redirect
+    // the browser itself follows, not a server-to-server call.
+    const { ref, deviceId } = parseOAuthState(req.query.state);
+    const limitCheck = await checkSignupLimit({ deviceId: deviceId || undefined, ip: req.ip });
+    if (limitCheck.blocked) {
+      await AuditLog.create({
+        action: 'SIGNUP_BLOCKED',
+        entityType: 'User',
+        ipAddress: req.ip,
+        status: 'failure',
+        metadata: {
+          authProvider: 'google',
+          attemptedEmail: email,
+          attemptedName: profile.displayName,
+          deviceId: deviceId || undefined,
+          ip: req.ip,
+          reason: limitCheck.byDevice && limitCheck.byIp ? 'both' : (limitCheck.byDevice ? 'device' : 'ip'),
+          deviceCount: limitCheck.deviceCount,
+          ipCount: limitCheck.ipCount
+        }
+      });
+      return done(null, false, { message: 'signup_limit' });
+    }
+
     // Create new customer
     const generatedUsername = await generateUniqueUsername(profile.displayName, email);
     const ownReferralCode = await generateUniqueReferralCode();
@@ -91,17 +121,16 @@ passport.use(new GoogleStrategy({
       role: 'user',
       isNewUser: true,
       referralCode: ownReferralCode,
+      deviceId: deviceId || undefined,
+      signupIp: req.ip,
       // One-time signup bonus -- Google accounts skip OTP entirely, so this
       // is the equivalent "registration completed" moment for them (see
       // routes/auth.js POST /verify-otp for the email/password path).
       spinsAvailable: 1
     });
 
-    // If they arrived via someone else's referral link -- see routes/auth.js's
-    // /google route, which packs it into the OAuth `state` param since this
-    // strategy has no other way to see the original query string. Silently
-    // ignored if the code doesn't match anyone.
-    const { ref } = parseOAuthState(req.query.state);
+    // If they arrived via someone else's referral link. Silently ignored if
+    // the code doesn't match anyone.
     if (ref) await linkReferral(user._id, ref);
 
     // Send welcome email asynchronously in background

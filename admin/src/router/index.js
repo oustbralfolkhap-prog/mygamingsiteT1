@@ -140,6 +140,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'spinWheel' }
   },
   {
+    path: '/signup-protection',
+    name: 'SignupProtection',
+    component: lazyLoad(() => import('@/views/SignupProtectionView.vue')),
+    meta: { requiresAuth: true, requiresPermission: 'signupLimit' }
+  },
+  {
     path: '/support',
     name: 'AdminSupport',
     component: lazyLoad(() => import('@/views/AdminSupport.vue')),

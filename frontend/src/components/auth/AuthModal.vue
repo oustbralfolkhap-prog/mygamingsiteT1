@@ -390,6 +390,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import api, { getGuestToken, clearGuestToken } from '@/composables/useApi'
+import { getDeviceId } from '@/composables/useDeviceId'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import OtpInput from '@/components/ui/OtpInput.vue'
 
@@ -421,6 +422,9 @@ if (route.query.error === 'account_banned' || route.query.error === 'account_sus
   ui.error(route.query.error === 'account_banned'
     ? 'This account has been banned.'
     : 'This account has been suspended. Contact support for assistance.')
+  router.replace({ query: { ...route.query, error: undefined } })
+} else if (route.query.error === 'signup_limit') {
+  ui.error('This device or network has already been used to create the maximum number of accounts. Please contact support if you believe this is a mistake.')
   router.replace({ query: { ...route.query, error: undefined } })
 }
 
@@ -498,7 +502,7 @@ function loginGoogle() {
   // Referrals are a registration-only concern -- a login never passes a
   // referral code through, even if one is present, so an existing account
   // logging back in can never trigger a referral bonus.
-  auth.loginWithGoogle(redirectPath, mode.value === 'register' ? ui.authModalRef : '')
+  auth.loginWithGoogle(redirectPath, mode.value === 'register' ? ui.authModalRef : '', getDeviceId())
 }
 
 async function handleSubmit() {
@@ -626,7 +630,8 @@ async function registerEmail() {
       email: emailInput.value.trim(),
       password: passwordInput.value,
       confirmPassword: confirmPasswordInput.value,
-      referralCode: ui.authModalRef
+      referralCode: ui.authModalRef,
+      deviceId: getDeviceId()
     })
 
     ui.success('Verification OTP code sent to your email!')

@@ -44,16 +44,18 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  function loginWithGoogle(redirectPath = '', referralCode = '') {
+  function loginWithGoogle(redirectPath = '', referralCode = '', deviceId = '') {
     const apiBaseUrl = import.meta.env.VITE_API_URL || '/api';
     const base = `${apiBaseUrl}/auth/google`
     const path = redirectPath || '/auth/callback'
     const fullRedirect = window.location.origin + path
     let url = `${base}?redirect=${encodeURIComponent(fullRedirect)}`
     // Carried through to the backend's OAuth `state` param so a brand new
-    // Google signup still gets linked to whoever referred them -- see
-    // routes/auth.js's /google route and config/passport.js's strategy.
+    // Google signup still gets linked to whoever referred them, and still
+    // gets the same device/IP signup-limit check as a password signup --
+    // see routes/auth.js's /google route and config/passport.js's strategy.
     if (referralCode) url += `&ref=${encodeURIComponent(referralCode)}`
+    if (deviceId) url += `&deviceId=${encodeURIComponent(deviceId)}`
     window.location.href = url
   }
 

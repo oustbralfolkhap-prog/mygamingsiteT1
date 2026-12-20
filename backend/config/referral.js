@@ -56,21 +56,21 @@ async function linkReferral(newUserId, rawReferralCode) {
 // callback in config/passport.js (which only needs `ref`) so both sides
 // agree on one encoding instead of maintaining their own copies that could
 // silently drift apart.
-function encodeOAuthState({ redirect = '', ref = '' } = {}) {
-  return JSON.stringify({ redirect, ref });
+function encodeOAuthState({ redirect = '', ref = '', deviceId = '' } = {}) {
+  return JSON.stringify({ redirect, ref, deviceId });
 }
 
 function parseOAuthState(raw) {
-  if (!raw) return { redirect: '', ref: '' };
+  if (!raw) return { redirect: '', ref: '', deviceId: '' };
   try {
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
-      return { redirect: parsed.redirect || '', ref: parsed.ref || '' };
+      return { redirect: parsed.redirect || '', ref: parsed.ref || '', deviceId: parsed.deviceId || '' };
     }
   } catch (e) { /* not our JSON format -- an OAuth flow already in flight
     from before this encoding existed; treat the whole thing as a bare
     redirect URL, matching the old behavior */ }
-  return { redirect: raw, ref: '' };
+  return { redirect: raw, ref: '', deviceId: '' };
 }
 
 module.exports = { generateUniqueReferralCode, linkReferral, encodeOAuthState, parseOAuthState };

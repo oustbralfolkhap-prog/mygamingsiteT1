@@ -87,6 +87,7 @@ const adminItems = [
   { to: '/kyc',         icon: 'badge',                 label: 'KYC',         permission: 'kyc', badgeKey: 'kyc' },
   { to: '/bonuses',     icon: 'redeem',                label: 'Bonuses',     permission: 'bonuses' },
   { to: '/spin-wheel',  icon: 'casino',                label: 'Spin Wheel',  permission: 'spinWheel' },
+  { to: '/signup-protection', icon: 'shield',          label: 'Signup Protection', permission: 'signupLimit' },
   { to: '/email-templates', icon: 'mail',             label: 'Email Marketing', permission: 'emailTemplates' },
   { to: '/support',     icon: 'headset_mic',          label: 'Live Chat',   permission: 'chat', badgeKey: 'chat' },
   { to: '/roles',       icon: 'manage_accounts',      label: 'Staff',       permission: 'staffManagement' },

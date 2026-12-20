@@ -295,6 +295,26 @@ bonusSettingsSchema.statics.getSettings = async function () {
   return settings;
 };
 
+// ─── Signup Limit Settings (singleton) ─────────────────────────────────────────
+// Admin-configurable caps on how many real accounts one device (localStorage
+// ID) or one IP can create -- see config/deviceLimit.js, which reads this to
+// decide whether to block a signup. Exists to stop the same person farming
+// the one-time signup free spin with throwaway emails.
+const signupLimitSettingsSchema = new mongoose.Schema({
+  _id: { type: String, default: 'singleton' },
+  deviceLimitEnabled: { type: Boolean, default: true },
+  ipLimitEnabled: { type: Boolean, default: true },
+  maxSignupsPerDevice: { type: Number, default: 3, min: 1 },
+  maxSignupsPerIp: { type: Number, default: 3, min: 1 },
+  updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
+signupLimitSettingsSchema.statics.getSettings = async function () {
+  let settings = await this.findById('singleton');
+  if (!settings) settings = await this.create({ _id: 'singleton' });
+  return settings;
+};
+
 // ─── Clover Settings (singleton) ───────────────────────────────────────────────
 // Admin-managed Clover Ecommerce (Hosted Checkout) credentials, configured
 // from the same admin Credentials screen as game-vendor credentials rather
@@ -406,5 +426,6 @@ module.exports = {
   BonusSettings: mongoose.model('BonusSettings', bonusSettingsSchema),
   Referral: mongoose.model('Referral', referralSchema),
   CloverSettings: mongoose.model('CloverSettings', cloverSettingsSchema),
+  SignupLimitSettings: mongoose.model('SignupLimitSettings', signupLimitSettingsSchema),
   EmailTemplate: mongoose.model('EmailTemplate', emailTemplateSchema)
 };
