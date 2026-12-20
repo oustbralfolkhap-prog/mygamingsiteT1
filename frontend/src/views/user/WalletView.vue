@@ -976,7 +976,7 @@ function bonusPercentFor(methodKey) {
 // route through Clover and auto-credit the instant the webhook fires.
 const ALL_DEPOSIT_METHODS = [
   { key: 'chime', name: 'Chime', icon: chimeLogoUrl, iconBg: 'bg-[#112419] border border-green-500/20', creditLabel: 'Instant Manual Credit', action: () => openDepositModal('chime') },
-  { key: 'paypal', name: 'PayPal', icon: paypalLogoUrl, iconBg: 'bg-[#0a152e] border border-blue-500/20', creditLabel: 'Manual Credit', action: () => openDepositModal('paypal') },
+  { key: 'paypal', name: 'PayPal', icon: paypalLogoUrl, iconBg: 'bg-[#0a152e] border border-blue-500/20', creditLabel: 'Instant Manual Credit', action: () => openDepositModal('paypal') },
   { key: 'google_pay', name: 'Google Pay', icon: googlePayLogoUrl, iconBg: 'bg-[#0a0e14] border border-outline-variant', creditLabel: 'Instant Automated Credit', action: () => openCloverDeposit('google_pay') },
   { key: 'apple_pay', name: 'Apple Pay', icon: applePayLogoUrl, iconBg: 'bg-black border border-outline-variant', creditLabel: 'Instant Automated Credit', action: () => openCloverDeposit('apple_pay') },
   { key: 'card', name: 'Pay with Card', icon: null, dualIcons: [visaLogoUrl, mastercardLogoUrl], iconBg: 'bg-white border border-outline-variant', creditLabel: 'Instant Automated Credit', action: () => openCloverDeposit('card') }
