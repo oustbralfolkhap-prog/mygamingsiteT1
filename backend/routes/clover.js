@@ -228,10 +228,18 @@ router.post('/webhook', async (req, res) => {
     }
 
     // Live push so an admin sitting on the Link Payments screen sees the
-    // pending->approved/rejected flip instantly instead of only on refresh --
-    // just the id/status, since the row already exists client-side.
+    // pending->approved/rejected flip instantly instead of only on refresh,
+    // and so every other admin page can toast it too (see AppLayout.vue) --
+    // amount/method/ticketId are included since that global toast has no
+    // other copy of this payment to read them from.
     try {
-      getIO().to('room:payments').emit('link_payment_updated', { _id: payment._id, status: resolvedStatus });
+      getIO().to('room:payments').emit('link_payment_updated', {
+        _id: payment._id,
+        status: resolvedStatus,
+        amount: payment.amount,
+        method: payment.method,
+        ticketId: payment.ticketId
+      });
     } catch (socketErr) {
       console.error('[SOCKET EMIT ERROR]', socketErr.message);
     }

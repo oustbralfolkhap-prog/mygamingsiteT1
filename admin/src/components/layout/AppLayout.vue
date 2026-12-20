@@ -20,7 +20,6 @@
           <slot />
         </div>
       </main>
-      <AppFooter />
     </template>
   </div>
 </template>
@@ -29,7 +28,6 @@
 import { onMounted, onUnmounted } from 'vue'
 import TopNav    from './TopNav.vue'
 import SideNav   from './SideNav.vue'
-import AppFooter from './AppFooter.vue'
 import { connectAdminSocket, getAdminSocket } from '@/composables/useAdminSocket'
 import { useNotificationsStore } from '@/store/notifications'
 import { useUiStore } from '@/store/ui'
@@ -74,6 +72,26 @@ function onPaymentSubmitted(payment) {
 function onPaymentResolved() {
   if (!auth.hasPermission('payments')) return
   notifications.scheduleRefetchPendingCounts()
+}
+
+const LINK_PAYMENT_METHOD_LABELS = { card: 'Card', google_pay: 'Google Pay', apple_pay: 'Apple Pay', clover: 'Card' }
+
+// Card/Google Pay/Apple Pay deposits need no admin review -- Clover's
+// webhook approves or declines them on its own (see routes/clover.js) -- but
+// unlike payment_submitted above, that resolution IS worth a toast from
+// anywhere in the panel: it's a final outcome, not a checkout that might
+// still be abandoned.
+function onLinkPaymentUpdated(payment) {
+  if (!auth.hasPermission('payments')) return
+  if (payment.status !== 'approved' && payment.status !== 'rejected') return
+  const amount = Number(payment.amount || 0).toFixed(2)
+  const methodLabel = LINK_PAYMENT_METHOD_LABELS[payment.method] || payment.method
+  playSound(bellSound)
+  if (payment.status === 'approved') {
+    ui.success(`Link payment approved — $${amount} (${methodLabel})`, 6000, { label: 'View', to: '/link-payments' })
+  } else {
+    ui.error(`Link payment declined — $${amount} (${methodLabel})`, 6000, { label: 'View', to: '/link-payments' })
+  }
 }
 
 function onWithdrawalSubmitted(request) {
@@ -194,6 +212,7 @@ onMounted(() => {
   socket.on('kyc_submitted', onKycSubmitted)
   socket.on('kyc_resolved', onKycResolved)
   socket.on('thread_activity', onThreadActivity)
+  socket.on('link_payment_updated', onLinkPaymentUpdated)
 })
 
 onUnmounted(() => {
@@ -209,5 +228,6 @@ onUnmounted(() => {
   socket.off('kyc_submitted', onKycSubmitted)
   socket.off('kyc_resolved', onKycResolved)
   socket.off('thread_activity', onThreadActivity)
+  socket.off('link_payment_updated', onLinkPaymentUpdated)
 })
 </script>

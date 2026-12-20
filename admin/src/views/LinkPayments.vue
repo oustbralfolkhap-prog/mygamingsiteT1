@@ -3,7 +3,7 @@
     <div class="mb-xl">
       <h1 class="font-display font-bold text-3xl md:text-5xl text-on-surface">Link Payments</h1>
       <p class="text-on-surface-variant text-base md:text-lg mt-1">
-        Card, Google Pay, and Apple Pay deposits -- auto-processed by Clover, no manual review needed.
+        Card, Google Pay, and Apple Pay deposits -- auto-processed, no manual review needed.
       </p>
     </div>
 
@@ -157,7 +157,8 @@ function handleLinkPaymentSubmitted(payment) {
 }
 
 // The Clover webhook just resolved a pending deposit -- flip its status in
-// place rather than re-fetching the whole list.
+// place rather than re-fetching the whole list. The toast for this lives in
+// AppLayout.vue (fires from anywhere, not just this page).
 function handleLinkPaymentUpdated({ _id, status }) {
   const existing = payments.value.find(p => p.id === _id)
   if (!existing) return
