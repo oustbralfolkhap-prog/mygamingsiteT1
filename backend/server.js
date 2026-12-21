@@ -178,18 +178,24 @@ app.use(passport.initialize());
 // limiting for anything that actually needs protecting.
 app.use((req, res, next) => {
   // Allow health checks, diagnostic endpoints, Google OAuth flow redirection,
-  // and the Clover webhook -- that last one is a legitimate server-to-server
-  // call from Clover's own servers, which never carries an Origin/Referer
-  // matching our frontend domain (no browser is involved at all), so it
-  // would otherwise always get blocked here. Its real authentication is the
-  // HMAC signature check in routes/clover.js, which this Origin/Referer
-  // check was never a substitute for anyway (see comment above).
+  // the Clover webhook, and the unsubscribe link. The Clover webhook is a
+  // legitimate server-to-server call from Clover's own servers, which never
+  // carries an Origin/Referer matching our frontend domain (no browser is
+  // involved at all), so it would otherwise always get blocked here. Its real
+  // authentication is the HMAC signature check in routes/clover.js, which
+  // this Origin/Referer check was never a substitute for anyway (see comment
+  // above). The unsubscribe link is clicked straight out of an email client
+  // as a top-level navigation -- that never carries an Origin header and
+  // either carries no Referer or the mail provider's own domain as Referer,
+  // so it needs the same exemption. Its real authentication is the HMAC
+  // token verified in routes/unsubscribe.js.
   const exemptPaths = [
     '/api/health',
     '/api/auth/test-smtp',
     '/api/auth/google',
     '/api/auth/google/callback',
-    '/api/payments/clover/webhook'
+    '/api/payments/clover/webhook',
+    '/api/unsubscribe'
   ];
 
   if (exemptPaths.some(p => req.path === p || req.path.startsWith(p))) {
