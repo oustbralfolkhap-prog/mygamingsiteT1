@@ -2,7 +2,7 @@ const express = require('express');
 const { protect, requirePermission } = require('../middleware/auth');
 const { PERMISSION_KEYS } = require('../config/permissions');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings, SpinReward, KycSubmission, SignupLimitSettings } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings, SpinReward, KycSubmission, SignupLimitSettings, Notification } = require('../models/index');
 const { encrypt } = require('../config/encryption');
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
@@ -1814,8 +1814,26 @@ router.delete('/players/:id', requirePermission('deleteUsers'), async (req, res)
       return res.status(404).json({ success: false, message: 'Player not found.' });
     }
 
-    // Clean up associated data
-    await GameAccount.deleteMany({ userId: player._id });
+    // Full purge -- every collection that references this player by id, not
+    // just GameAccount. Chat messages have no direct userId of their own, so
+    // they're cascaded via the thread ids just deleted above. Referral rows
+    // are removed on either side (this player as referrer OR as the referred
+    // account), since both represent this player's own activity.
+    const ownedThreads = await ChatThread.find({ userId: player._id }).select('_id').lean();
+    const threadIds = ownedThreads.map(t => t._id);
+
+    await Promise.all([
+      GameAccount.deleteMany({ userId: player._id }),
+      SpinReward.deleteMany({ userId: player._id }),
+      ScoreTransaction.deleteMany({ userId: player._id }),
+      PaymentConfirmation.deleteMany({ userId: player._id }),
+      WithdrawalRequest.deleteMany({ userId: player._id }),
+      Notification.deleteMany({ userId: player._id }),
+      KycSubmission.deleteMany({ userId: player._id }),
+      Referral.deleteMany({ $or: [{ referrerId: player._id }, { referredUserId: player._id }] }),
+      ChatThread.deleteMany({ _id: { $in: threadIds } }),
+      ChatMessage.deleteMany({ threadId: { $in: threadIds } })
+    ]);
 
     await AuditLog.create({
       actorId: req.user._id,
@@ -1823,11 +1841,11 @@ router.delete('/players/:id', requirePermission('deleteUsers'), async (req, res)
       action: 'ADMIN_DELETE_PLAYER',
       entityType: 'User',
       entityId: req.params.id,
-      metadata: { username: player.username },
+      metadata: { username: player.username, email: player.email },
       status: 'success'
     });
 
-    res.json({ success: true, message: 'Player and all associated game accounts deleted successfully.' });
+    res.json({ success: true, message: 'Player and all associated data deleted successfully.' });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
