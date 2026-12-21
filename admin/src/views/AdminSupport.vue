@@ -486,6 +486,13 @@ async function selectThread(thread) {
     await loadMessages()
   } finally {
     messagesLoading.value = false
+    // loadMessages()'s own scroll-to-bottom is a no-op here: the message
+    // pane sits behind v-if="messagesLoading" (still true at that point),
+    // so messagesEl isn't in the DOM yet -- that's what was landing an
+    // admin opening any thread on the first message instead of the most
+    // recent one. Scroll again now that it's actually mounted.
+    await nextTick()
+    if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
   }
 }
 

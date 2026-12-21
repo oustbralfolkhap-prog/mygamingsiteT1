@@ -12,7 +12,7 @@
       <!-- Search & Filters -->
       <div class="bg-surface-container rounded-xl p-4 border border-outline-variant/30 flex flex-wrap gap-4 items-center justify-between shadow-md">
         <div class="relative flex-1 min-w-[280px]">
-          <span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-xl">search</span>
+          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-xl">search</span>
           <input
             v-model="searchQuery"
             @input="debouncedSearch"

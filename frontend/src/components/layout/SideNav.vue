@@ -119,10 +119,10 @@ async function handleLogout() {
 const navItems = [
   { to: '/',          icon: 'home',              label: 'Home'      },
   { to: '/games',     icon: 'sports_esports',    label: 'Games'     },
+  { to: '/spin',      icon: 'casino',            label: 'Spin Wheel'},
+  { to: '/wallet',    icon: 'account_balance_wallet', label: 'Wallet', authOnly: true },
   { to: '/dashboard', icon: 'dashboard',         label: 'Dashboard', authOnly: true },
   { to: '/tiers',     icon: 'workspace_premium', label: 'Tiers', authOnly: true },
-  { to: '/wallet',    icon: 'account_balance_wallet', label: 'Wallet', authOnly: true },
-  { to: '/spin',      icon: 'casino',            label: 'Spin Wheel'},
   { to: '/support',   icon: 'support_agent',     label: 'Support'   },
 ]
 
