@@ -6,6 +6,7 @@ const { EmailTemplate, AuditLog } = require('../models/index');
 const { EMAIL_TEMPLATE_DEFS } = require('../config/emailTemplateDefs');
 const { resolveSegment, SEGMENT_DEFS } = require('../config/playerSegments');
 const { renderEmailFromFields, resolveRenderedEmailForAnyTemplate, sendMailUsingHttpApi } = require('../config/mail');
+const { generateUnsubscribeToken } = require('../config/unsubscribeToken');
 const router = express.Router();
 
 router.use(protect);
@@ -181,13 +182,29 @@ router.get('/players/search', async (req, res) => {
   }
 });
 
+// A template can only ever go out with the unsubscribe link if it's eligible
+// to be sent as a broadcast in the first place (see /send below, which
+// blocks otp/passwordReset) -- so preview/test-send only fake one up for
+// templates where a real send would actually include it, otherwise the
+// preview would show something that can never happen in reality.
+function isEligibleForBroadcast(key) {
+  const def = getDef(key);
+  return !def || !def.requiredPlaceholders.includes('otp');
+}
+
+function buildUnsubscribeUrl(userId) {
+  const backendUrl = (process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
+  return `${backendUrl}/api/unsubscribe?uid=${userId}&token=${generateUnsubscribeToken(userId)}`;
+}
+
 // ─── Preview the rendered HTML for a draft (not necessarily saved) ──────────
 router.post('/:key/preview', async (req, res) => {
   try {
     const variant = getDef(req.params.key)?.variant || 'simple';
     const { subject, bodyHtml, ctaText, ctaUrl, footerText } = req.body;
+    const unsubscribeUrl = isEligibleForBroadcast(req.params.key) ? buildUnsubscribeUrl(req.user._id) : undefined;
     const { html } = renderEmailFromFields(
-      { subject, bodyHtml, ctaText, ctaUrl, footerText, variant },
+      { subject, bodyHtml, ctaText, ctaUrl, footerText, variant, unsubscribeUrl },
       { otp: '123456', username: req.user.username || 'TestPlayer' }
     );
 
@@ -203,8 +220,9 @@ router.post('/:key/test-send', async (req, res) => {
   try {
     const variant = getDef(req.params.key)?.variant || 'simple';
     const { subject, bodyHtml, ctaText, ctaUrl, footerText } = req.body;
+    const unsubscribeUrl = isEligibleForBroadcast(req.params.key) ? buildUnsubscribeUrl(req.user._id) : undefined;
     const { subject: renderedSubject, html } = renderEmailFromFields(
-      { subject, bodyHtml, ctaText, ctaUrl, footerText, variant },
+      { subject, bodyHtml, ctaText, ctaUrl, footerText, variant, unsubscribeUrl },
       { otp: '123456', username: req.user.username || 'TestPlayer' }
     );
 
@@ -240,8 +258,9 @@ router.post('/send', async (req, res) => {
     let audienceLabel;
     if (userId) {
       const user = await User.findOne({ _id: userId, role: 'user', isGuest: { $ne: true }, status: 'active' })
-        .select('_id name username email').lean();
+        .select('_id name username email emailMarketingOptOut').lean();
       if (!user) return res.status(400).json({ success: false, message: 'Player not found or not eligible to receive email.' });
+      if (user.emailMarketingOptOut) return res.status(400).json({ success: false, message: 'This player has unsubscribed from marketing emails.' });
       recipients = [user];
       audienceLabel = `${user.name} (${user.email})`;
     } else {
@@ -291,7 +310,8 @@ router.post('/send', async (req, res) => {
 
     for (const u of recipients) {
       try {
-        const rendered = await resolveRenderedEmailForAnyTemplate(templateKey, { username: u.username });
+        const unsubscribeUrl = buildUnsubscribeUrl(u._id);
+        const rendered = await resolveRenderedEmailForAnyTemplate(templateKey, { username: u.username }, unsubscribeUrl);
         if (!rendered) throw new Error('Template not found at send time');
 
         for (let attempt = 0; ; attempt++) {
@@ -357,6 +377,54 @@ router.get('/history', async (req, res) => {
     res.json({ success: true, data: { history }, pagination: { page, limit, total } });
   } catch (error) {
     console.error('[EmailTemplates] Failed to load send history:', error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Players who have unsubscribed from marketing email ────────────────────
+router.get('/unsubscribers', async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, parseInt(req.query.limit, 10) || 20);
+    const query = { role: 'user', isGuest: { $ne: true }, emailMarketingOptOut: true };
+
+    const [players, total] = await Promise.all([
+      User.find(query).select('_id name username email').sort({ name: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+      User.countDocuments(query)
+    ]);
+
+    res.json({ success: true, data: { players }, pagination: { page, limit, total } });
+  } catch (error) {
+    console.error('[EmailTemplates] Failed to load unsubscribers:', error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Re-subscribe a player an admin has confirmed wants emails again ───────
+// (e.g. they asked via Support chat) -- no token/link involved, this is a
+// direct admin action, unlike the player-initiated unsubscribe link.
+router.post('/unsubscribers/:userId/resubscribe', async (req, res) => {
+  try {
+    const player = await User.findOneAndUpdate(
+      { _id: req.params.userId, role: 'user', isGuest: { $ne: true } },
+      { $set: { emailMarketingOptOut: false } },
+      { new: true }
+    ).select('_id name email');
+    if (!player) return res.status(404).json({ success: false, message: 'Player not found.' });
+
+    await AuditLog.create({
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'RESUBSCRIBE_PLAYER_EMAIL',
+      entityType: 'User',
+      entityId: player._id,
+      metadata: { email: player.email },
+      status: 'success'
+    });
+
+    res.json({ success: true, data: { userId: player._id } });
+  } catch (error) {
+    console.error('[EmailTemplates] Failed to resubscribe player:', error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
   }
 });

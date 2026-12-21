@@ -12,6 +12,12 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true },
   password: { type: String },
   isEmailVerified: { type: Boolean, default: false },
+  // Set via the unsubscribe link in the footer of every Email Marketing
+  // broadcast (see routes/unsubscribe.js) -- excludes this player from every
+  // segment/audience query in config/playerSegments.js going forward. Never
+  // touches transactional mail (OTP, password reset, welcome), which isn't
+  // sent through that broadcast system at all.
+  emailMarketingOptOut: { type: Boolean, default: false },
   emailOtp: { type: String },
   emailOtpExpires: { type: Date },
   emailOtpAttempts: { type: Number, default: 0 }, // failed verification attempts against the current OTP; reset whenever a new OTP is issued

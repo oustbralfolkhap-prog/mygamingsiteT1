@@ -110,7 +110,16 @@ function renderCtaButton(ctaText, ctaUrl, variant) {
   return `<div style="text-align: center; margin: ${margin};"><a href="${escapeHtml(ctaUrl)}" target="_blank" style="${styles}">${escapeHtml(ctaText)}</a></div>`;
 }
 
-function renderSimpleBrandedEmail({ bodyHtml, ctaText, ctaUrl, footerText }) {
+// Only broadcast sends (routes/emailTemplates.js) pass unsubscribeUrl --
+// transactional mail (OTP, welcome, password reset) never does, so this
+// line simply doesn't render for those.
+function renderUnsubscribeLine(unsubscribeUrl, variant) {
+  if (!unsubscribeUrl) return '';
+  const color = variant === 'premium' ? '#a49fc6' : '#696582';
+  return `<p style="font-size: 10px; color: ${color}; line-height: 1.6; margin: 8px 0 0;">Sent because you hold a Fortunepalce account. <a href="${escapeHtml(unsubscribeUrl)}" style="color: ${color}; text-decoration: underline;">Unsubscribe</a></p>`;
+}
+
+function renderSimpleBrandedEmail({ bodyHtml, ctaText, ctaUrl, footerText, unsubscribeUrl }) {
   return `
     <div style="background-color: #0f0a1a; color: #e2dff5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 32px; max-width: 480px; margin: auto;">
       <img src="https://www.fortunepalace.us/logo.png" alt="Fortune Palace" width="40" height="40" style="width: 40px; height: 40px; object-fit: contain; margin-bottom: 20px; display: block;" />
@@ -118,11 +127,12 @@ function renderSimpleBrandedEmail({ bodyHtml, ctaText, ctaUrl, footerText }) {
       ${renderCtaButton(ctaText, ctaUrl, 'simple')}
       <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 24px 0;" />
       <p style="font-size: 12px; color: #696582; line-height: 1.6; margin: 0;">${footerText}</p>
+      ${renderUnsubscribeLine(unsubscribeUrl, 'simple')}
     </div>
   `;
 }
 
-function renderPremiumBrandedEmail({ bodyHtml, ctaText, ctaUrl, footerText }) {
+function renderPremiumBrandedEmail({ bodyHtml, ctaText, ctaUrl, footerText, unsubscribeUrl }) {
   return `
     <div style="background-color: #0f0a1a; color: #ffffff; font-family: sans-serif; padding: 32px 20px; border-radius: 16px; border: 1px solid #ffd700; max-width: 550px; margin: auto; box-shadow: 0 8px 32px rgba(255, 215, 0, 0.15);">
       <div style="text-align: center; padding-bottom: 20px; border-bottom: 1px solid rgba(255, 215, 0, 0.2);">
@@ -133,6 +143,7 @@ function renderPremiumBrandedEmail({ bodyHtml, ctaText, ctaUrl, footerText }) {
       ${renderCtaButton(ctaText, ctaUrl, 'premium')}
       <div style="border-top: 1px solid rgba(255, 215, 0, 0.2); margin-top: 28px; padding-top: 18px; text-align: center;">
         <p style="font-size: 10px; color: #a49fc6; margin: 0;">${footerText}</p>
+        ${renderUnsubscribeLine(unsubscribeUrl, 'premium')}
       </div>
     </div>
   `;
@@ -143,12 +154,12 @@ function renderPremiumBrandedEmail({ bodyHtml, ctaText, ctaUrl, footerText }) {
 // values to substitute, produces the final subject+html. No DB access, so
 // routes/emailTemplates.js's preview/test-send can call this directly with
 // draft fields the admin hasn't saved yet.
-function renderEmailFromFields({ subject, bodyHtml, ctaText, ctaUrl, footerText, variant }, vars) {
+function renderEmailFromFields({ subject, bodyHtml, ctaText, ctaUrl, footerText, variant, unsubscribeUrl }, vars) {
   const renderedSubject = substitutePlaceholdersPlain(subject, vars);
   const renderedBody = styleRichHtml(substitutePlaceholders(bodyHtml, vars));
   const renderedFooter = substitutePlaceholders(footerText, vars);
   const render = variant === 'premium' ? renderPremiumBrandedEmail : renderSimpleBrandedEmail;
-  const html = render({ bodyHtml: renderedBody, ctaText, ctaUrl, footerText: renderedFooter });
+  const html = render({ bodyHtml: renderedBody, ctaText, ctaUrl, footerText: renderedFooter, unsubscribeUrl });
   return { subject: renderedSubject, html };
 }
 
@@ -157,7 +168,7 @@ function renderEmailFromFields({ subject, bodyHtml, ctaText, ctaUrl, footerText,
 // -- then substitutes {{otp}}/{{username}} and assembles the final subject+html
 // a mailOptions object can be built from. Used by every send*Email function
 // below.
-async function resolveRenderedEmail(key, vars) {
+async function resolveRenderedEmail(key, vars, unsubscribeUrl) {
   const def = EMAIL_TEMPLATE_DEFS[key];
   const saved = await EmailTemplate.findOne({ key }).lean();
   return renderEmailFromFields({
@@ -166,7 +177,8 @@ async function resolveRenderedEmail(key, vars) {
     ctaText: saved?.ctaText ?? def.defaultCtaText,
     ctaUrl: saved?.ctaUrl ?? def.defaultCtaUrl,
     footerText: saved?.footerText ?? def.defaultFooterText,
-    variant: def.variant
+    variant: def.variant,
+    unsubscribeUrl
   }, vars);
 }
 
@@ -176,8 +188,8 @@ async function resolveRenderedEmail(key, vars) {
 // called) or an admin-authored custom one -- custom templates have no
 // EMAIL_TEMPLATE_DEFS entry, so this looks the key up both ways. Returns
 // null if the key matches neither, letting the route 400 cleanly.
-async function resolveRenderedEmailForAnyTemplate(key, vars) {
-  if (EMAIL_TEMPLATE_DEFS[key]) return resolveRenderedEmail(key, vars);
+async function resolveRenderedEmailForAnyTemplate(key, vars, unsubscribeUrl) {
+  if (EMAIL_TEMPLATE_DEFS[key]) return resolveRenderedEmail(key, vars, unsubscribeUrl);
 
   const custom = await EmailTemplate.findOne({ key, isCustom: true }).lean();
   if (!custom) return null;
@@ -188,7 +200,8 @@ async function resolveRenderedEmailForAnyTemplate(key, vars) {
     ctaText: custom.ctaText,
     ctaUrl: custom.ctaUrl,
     footerText: custom.footerText,
-    variant: 'simple'
+    variant: 'simple',
+    unsubscribeUrl
   }, vars);
 }
 

@@ -8,6 +8,7 @@ async function getNoDepositSegment() {
     role: 'user',
     isGuest: { $ne: true },
     status: 'active',
+    emailMarketingOptOut: { $ne: true },
     depositCount: { $lte: 0 }
   }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
 }
@@ -20,6 +21,7 @@ async function getOneTimeDepositorSegment() {
     role: 'user',
     isGuest: { $ne: true },
     status: 'active',
+    emailMarketingOptOut: { $ne: true },
     depositCount: 1
   }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
 }
@@ -32,6 +34,7 @@ async function getNotDepositedForDaysSegment(days) {
     role: 'user',
     isGuest: { $ne: true },
     status: 'active',
+    emailMarketingOptOut: { $ne: true },
     depositCount: { $lte: 0 },
     createdAt: { $lte: cutoff }
   }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
@@ -46,6 +49,7 @@ async function getNeverReferredSegment() {
     role: 'user',
     isGuest: { $ne: true },
     status: 'active',
+    emailMarketingOptOut: { $ne: true },
     _id: { $nin: referrerIds }
   }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
 }
@@ -55,7 +59,8 @@ async function getAllActiveUsersSegment() {
   return User.find({
     role: 'user',
     isGuest: { $ne: true },
-    status: 'active'
+    status: 'active',
+    emailMarketingOptOut: { $ne: true }
   }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
 }
 

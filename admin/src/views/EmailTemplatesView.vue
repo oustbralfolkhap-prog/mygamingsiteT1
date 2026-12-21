@@ -21,6 +21,10 @@
         :class="['px-md py-sm text-sm font-bold uppercase tracking-wider cursor-pointer border-b-2 -mb-px transition-colors', activeTab === 'history' ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface']">
         History
       </button>
+      <button type="button" @click="openUnsubscribersTab"
+        :class="['px-md py-sm text-sm font-bold uppercase tracking-wider cursor-pointer border-b-2 -mb-px transition-colors', activeTab === 'unsubscribers' ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface']">
+        Unsubscribers
+      </button>
     </div>
 
     <!-- History Tab -->
@@ -88,6 +92,62 @@
               PREVIOUS
             </button>
             <button :disabled="historyPagination.page * historyPagination.limit >= historyPagination.total" @click="changeHistoryPage(historyPagination.page + 1)"
+              class="px-3 py-1.5 bg-surface-container border border-outline-variant rounded-lg text-on-surface active:scale-95 disabled:opacity-50 transition-all font-bold cursor-pointer">
+              NEXT
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Unsubscribers Tab -->
+    <section v-if="activeTab === 'unsubscribers'" class="space-y-md">
+      <div v-if="unsubscribersLoading" class="flex justify-center py-xl">
+        <LoadingSpinner class="w-8 h-8" />
+      </div>
+      <div v-else-if="unsubscribers.length === 0" class="glass rounded-xl p-xl text-center">
+        <span class="material-symbols-outlined text-on-surface-variant text-5xl mb-3 block">mail</span>
+        <p class="text-on-surface-variant text-lg font-bold">No unsubscribers</p>
+        <p class="text-on-surface-variant text-xs mt-1">Players who click "Unsubscribe" in a marketing email will show up here.</p>
+      </div>
+      <div v-else class="glass rounded-xl border border-outline-variant/30 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr class="bg-surface-container-high border-b border-outline-variant/50 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                <th class="p-4">Name</th>
+                <th class="p-4">Username</th>
+                <th class="p-4">Email</th>
+                <th class="p-4 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline-variant/20">
+              <tr v-for="p in unsubscribers" :key="p._id" class="hover:bg-surface-container-high/50 transition-colors">
+                <td class="p-4 text-on-surface font-semibold">{{ p.name }}</td>
+                <td class="p-4 text-on-surface-variant">{{ p.username }}</td>
+                <td class="p-4 text-on-surface-variant">{{ p.email }}</td>
+                <td class="p-4 text-center">
+                  <button @click="resubscribe(p)" :disabled="p.resubscribing"
+                    class="text-primary hover:text-white bg-primary/10 hover:bg-primary font-bold text-xs uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer disabled:opacity-50">
+                    {{ p.resubscribing ? 'Re-subscribing...' : 'Re-subscribe' }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div v-if="unsubscribersPagination.total > unsubscribersPagination.limit" class="bg-surface-container-high p-4 border-t border-outline-variant/30 flex justify-between items-center text-xs">
+          <p class="text-on-surface-variant">
+            Showing {{ (unsubscribersPagination.page - 1) * unsubscribersPagination.limit + 1 }} - {{ Math.min(unsubscribersPagination.page * unsubscribersPagination.limit, unsubscribersPagination.total) }} of {{ unsubscribersPagination.total }}
+          </p>
+          <div class="flex items-center gap-2">
+            <button :disabled="unsubscribersPagination.page === 1" @click="changeUnsubscribersPage(unsubscribersPagination.page - 1)"
+              class="px-3 py-1.5 bg-surface-container border border-outline-variant rounded-lg text-on-surface active:scale-95 disabled:opacity-50 transition-all font-bold cursor-pointer">
+              PREVIOUS
+            </button>
+            <button :disabled="unsubscribersPagination.page * unsubscribersPagination.limit >= unsubscribersPagination.total" @click="changeUnsubscribersPage(unsubscribersPagination.page + 1)"
               class="px-3 py-1.5 bg-surface-container border border-outline-variant rounded-lg text-on-surface active:scale-95 disabled:opacity-50 transition-all font-bold cursor-pointer">
               NEXT
             </button>
@@ -777,6 +837,51 @@ onUnmounted(() => clearTimeout(historyPollTimer))
 function changeHistoryPage(page) {
   historyPagination.value.page = page
   fetchHistory()
+}
+
+// ─── Unsubscribers tab ──────────────────────────────────────────────────────
+const unsubscribers = ref([])
+const unsubscribersLoading = ref(false)
+const unsubscribersLoaded = ref(false)
+const unsubscribersPagination = ref({ page: 1, limit: 20, total: 0 })
+
+async function fetchUnsubscribers() {
+  unsubscribersLoading.value = true
+  try {
+    const { data } = await api.get('/admin/email-templates/unsubscribers', {
+      params: { page: unsubscribersPagination.value.page, limit: unsubscribersPagination.value.limit }
+    })
+    unsubscribers.value = data.data.players
+    unsubscribersPagination.value = data.pagination
+    unsubscribersLoaded.value = true
+  } catch (e) {
+    ui.error('Failed to load unsubscribers')
+  } finally {
+    unsubscribersLoading.value = false
+  }
+}
+
+function openUnsubscribersTab() {
+  activeTab.value = 'unsubscribers'
+  if (!unsubscribersLoaded.value) fetchUnsubscribers()
+}
+
+function changeUnsubscribersPage(page) {
+  unsubscribersPagination.value.page = page
+  fetchUnsubscribers()
+}
+
+async function resubscribe(player) {
+  player.resubscribing = true
+  try {
+    await api.post(`/admin/email-templates/unsubscribers/${player._id}/resubscribe`)
+    unsubscribers.value = unsubscribers.value.filter(p => p._id !== player._id)
+    unsubscribersPagination.value.total--
+    ui.success(`${player.name} will receive marketing emails again.`)
+  } catch (e) {
+    ui.error('Failed to re-subscribe player')
+    player.resubscribing = false
+  }
 }
 
 function formatDateTime(dateStr) {
