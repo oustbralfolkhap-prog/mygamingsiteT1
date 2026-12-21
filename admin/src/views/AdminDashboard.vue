@@ -30,35 +30,28 @@
 
     <!-- Main Grid -->
     <div class="grid grid-cols-12 gap-lg">
-      <!-- Left: Activity Log -->
+      <!-- Left: Needs Attention -->
       <div class="col-span-12 lg:col-span-8 flex flex-col gap-lg">
         <section class="glass rounded-xl flex-grow overflow-hidden">
           <div class="px-lg py-md border-b border-outline-variant bg-surface-container-low flex items-center justify-between">
-            <h4 class="font-display font-semibold text-xl text-on-surface">Activity Log</h4>
+            <h4 class="font-display font-semibold text-xl text-on-surface">Needs Attention</h4>
           </div>
-          
-          <div v-if="logsLoading" class="p-xl flex flex-col items-center justify-center gap-sm min-h-[300px]">
-            <LoadingSpinner size="lg" />
-            <p class="text-on-surface-variant text-sm">Loading activity logs...</p>
-          </div>
-          <div v-else class="p-lg space-y-lg relative">
-            <div v-if="activityLogs.length > 0" class="absolute left-10 top-lg bottom-lg w-px bg-outline-variant"></div>
-            <div v-for="log in activityLogs" :key="log.id" class="relative flex items-start gap-md">
-              <div class="z-10 w-8 h-8 rounded-full flex items-center justify-center shadow-lg flex-shrink-0"
-                :class="log.bgClass">
-                <span class="material-symbols-outlined text-sm" style="font-variation-settings:'FILL' 1">{{ log.icon }}</span>
+
+          <div class="p-lg grid grid-cols-1 sm:grid-cols-2 gap-md">
+            <router-link v-for="item in attentionItems" :key="item.key" :to="item.to"
+              class="glass p-lg rounded-xl flex items-center gap-md transition-all hover:border-primary/40 hover:shadow-gold-sm cursor-pointer">
+              <div class="p-sm rounded-lg flex-shrink-0" :class="item.count > 0 ? 'bg-error/10' : 'bg-primary/10'">
+                <span class="material-symbols-outlined" :class="item.count > 0 ? 'text-error' : 'text-primary'">{{ item.icon }}</span>
               </div>
-              <div class="pt-1">
-                <div class="flex justify-between gap-lg">
-                  <p class="font-bold text-sm text-on-surface">{{ log.title }}</p>
-                  <span class="text-xs text-on-surface-variant whitespace-nowrap">{{ log.time }}</span>
-                </div>
-                <p class="text-xs text-on-surface-variant">Actor: <span class="text-primary">{{ log.actorName }}</span> - {{ log.details }}</p>
+              <div class="min-w-0">
+                <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{{ item.label }}</p>
+                <h3 class="font-display font-semibold text-2xl" :class="item.count > 0 ? 'text-error' : 'text-on-surface'">{{ item.count }}</h3>
+                <p class="text-[10px] text-on-surface-variant">{{ item.count > 0 ? 'Needs review' : 'All caught up' }}</p>
               </div>
-            </div>
-            <div v-if="activityLogs.length === 0" class="text-center py-xl">
+            </router-link>
+            <div v-if="attentionItems.length === 0" class="col-span-2 text-center py-xl">
               <span class="material-symbols-outlined text-on-surface-variant text-5xl block mb-sm">info</span>
-              <p class="text-on-surface-variant text-sm">No recent activity logs found</p>
+              <p class="text-on-surface-variant text-sm">No queues you have access to.</p>
             </div>
           </div>
         </section>
@@ -87,13 +80,33 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/composables/useApi'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import { ADMIN_TIMEZONE } from '@/utils/timezone'
+import { useNotificationsStore } from '@/store/notifications'
+import { useAuthStore } from '@/store/auth'
+
+const notifications = useNotificationsStore()
+const auth = useAuthStore()
 
 const latency = ref(0)
+
+// Reuses the same pending counts SideNav.vue's badges show, kept fresh by
+// AppLayout.vue's global socket listeners/resync -- no separate fetch
+// needed here. Filtered by permission (not just "count present") so an
+// admin who can't see a queue at all never gets a stale/misleading 0 for
+// it instead of the card simply not showing.
+const ATTENTION_DEFS = [
+  { key: 'payments',    label: 'Pending Payments',    icon: 'payments',               to: '/payments' },
+  { key: 'withdrawals', label: 'Pending Withdrawals', icon: 'account_balance_wallet', to: '/withdrawals' },
+  { key: 'kyc',         label: 'Pending KYC',         icon: 'badge',                  to: '/kyc' },
+  { key: 'chat',        label: 'Open Chats',          icon: 'headset_mic',           to: '/support' },
+]
+const attentionItems = computed(() =>
+  ATTENTION_DEFS
+    .filter(d => auth.hasPermission(d.key))
+    .map(d => ({ ...d, count: notifications.pendingCounts[d.key] || 0 }))
+)
 
 const kpis = ref([
   { label: 'GROSS REVENUE',  value: '$0.00', icon: 'payments', iconBg: 'bg-primary/10',   iconColor: 'text-primary',   trend: '', trendColor: 'text-primary',   trendIcon: '' },
@@ -103,11 +116,7 @@ const kpis = ref([
   { label: 'CHAT VOLUME',    value: '0/day', icon: 'forum',    iconBg: 'bg-tertiary/10',  iconColor: 'text-tertiary',  trend: 'Stable', trendColor: 'text-on-surface-variant', trendIcon: '' },
 ])
 
-const logsLoading = ref(false)
-const activityLogs = ref([])
-
 onMounted(async () => {
-  logsLoading.value = true
   try {
     const startedAt = performance.now()
     const { data: dashRes } = await api.get('/admin/dashboard')
@@ -121,48 +130,9 @@ onMounted(async () => {
       kpis.value[2].value = `$${Number(dashRes.data.kpis.totalDepositsToday || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       kpis.value[3].value = `$${Number(dashRes.data.kpis.totalWithdrawalsToday || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       kpis.value[4].value = `${Number(dashRes.data.kpis.chatVolume || 0)}/day`
-      
-      activityLogs.value = (dashRes.data.recentActivity || []).map(log => {
-        let icon = 'info'
-        let bgClass = 'bg-surface-container-highest text-on-surface-variant'
-        if (log.action.includes('login') || log.action.includes('auth')) {
-          icon = 'security'
-          bgClass = 'bg-secondary-container text-on-secondary-container'
-        } else if (log.action.includes('payout') || log.action.includes('withdraw') || log.action.includes('approve') || log.action.includes('confirm')) {
-          icon = 'payments'
-          bgClass = 'bg-primary text-on-primary'
-        } else if (log.action.includes('alert') || log.action.includes('fail') || log.action.includes('error') || log.action.includes('invalid')) {
-          icon = 'warning'
-          bgClass = 'bg-error/20 text-error'
-        }
-        return {
-          id: log._id,
-          title: log.action.toUpperCase().replace(/_/g, ' '),
-          time: formatTimeAgo(log.createdAt),
-          icon,
-          bgClass,
-          actorName: log.actorId?.name || 'System',
-          details: log.details || ''
-        }
-      })
     }
   } catch (err) {
     console.error('Error fetching admin dashboard data:', err)
-  } finally {
-    logsLoading.value = false
   }
 })
-
-// Relative time only for the first 6 hours -- anything older switches to an
-// absolute date+time instead, same convention as AdminSupport.vue's chat
-// timestamps, so older activity never gets misread as being from today.
-function formatTimeAgo(dateString) {
-  const diff = Date.now() - new Date(dateString).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 1) return 'JUST NOW'
-  if (mins < 60) return `${mins} MIN AGO`
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 6) return `${hrs} HR AGO`
-  return new Date(dateString).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: ADMIN_TIMEZONE })
-}
 </script>
