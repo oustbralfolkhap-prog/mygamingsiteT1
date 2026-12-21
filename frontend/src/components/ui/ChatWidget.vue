@@ -411,7 +411,13 @@ function connectSocket() {
     : (window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin);
 
   socket = io(socketUrl, {
-    auth: { token }
+    auth: { token },
+    // Backend runs on more than 1 Railway replica with no sticky-session
+    // routing, so HTTP long-polling (the default first transport) kept
+    // landing on a different replica than the one that owned the session
+    // and getting rejected -- forcing straight to WebSocket sidesteps that
+    // entirely since it's one persistent connection, not repeated requests.
+    transports: ['websocket']
   });
   
   socket.on('connect', () => {
