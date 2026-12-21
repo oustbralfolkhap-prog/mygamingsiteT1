@@ -122,14 +122,13 @@ const navItems = [
   { to: '/dashboard', icon: 'dashboard',         label: 'Dashboard', authOnly: true },
   { to: '/tiers',     icon: 'workspace_premium', label: 'Tiers', authOnly: true },
   { to: '/wallet',    icon: 'account_balance_wallet', label: 'Wallet', authOnly: true },
-  { to: '/kyc',       icon: 'badge',             label: 'KYC Verification', authOnly: true },
   { to: '/spin',      icon: 'casino',            label: 'Spin Wheel'},
   { to: '/support',   icon: 'support_agent',     label: 'Support'   },
 ]
 
-// VIP Tiers, Wallet, and KYC only make sense once a real account exists --
-// hidden for a logged-out/guest visitor rather than just redirecting them to
-// login after the fact.
+// VIP Tiers and Wallet only make sense once a real account exists -- hidden
+// for a logged-out/guest visitor rather than just redirecting them to login
+// after the fact.
 const visibleNavItems = computed(() => navItems.filter(item => !item.authOnly || auth.isLoggedIn))
 
 function isActive(path) {

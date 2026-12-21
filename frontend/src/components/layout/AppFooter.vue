@@ -122,7 +122,6 @@ const accountLinks = computed(() => auth.isLoggedIn
   ? [
       { label: 'Dashboard', to: '/dashboard' },
       { label: 'Wallet', to: '/wallet' },
-      { label: 'KYC Verification', to: '/kyc' },
     ]
   : [
       { label: 'Login', authMode: 'login' },
