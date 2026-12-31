@@ -78,6 +78,7 @@
                   <th class="p-4">Reason</th>
                   <th class="p-4">Device ID</th>
                   <th class="p-4">IP</th>
+                  <th class="p-4 text-center">Details</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-outline-variant/20">
@@ -96,6 +97,12 @@
                   </td>
                   <td class="p-4 text-[10px] font-mono text-on-surface-variant truncate max-w-[140px]">{{ b.deviceId || '--' }}</td>
                   <td class="p-4 text-xs font-mono text-on-surface-variant">{{ b.ip || '--' }}</td>
+                  <td class="p-4 text-center">
+                    <button @click="openDetails(b)" title="View Details"
+                      class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-primary hover:text-white bg-primary/10 hover:bg-primary transition-all cursor-pointer">
+                      <span class="material-symbols-outlined text-lg">visibility</span>
+                    </button>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -119,6 +126,100 @@
         </template>
       </div>
     </div>
+
+    <!-- Blocked Attempt Details Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="detailsTarget" @click.self="closeDetails" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-md p-md">
+          <div class="bg-surface w-full max-w-2xl rounded-2xl border border-outline-variant/30 overflow-hidden shadow-2xl">
+            <div class="px-lg py-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+              <h3 class="font-display font-semibold text-lg text-on-surface flex items-center gap-sm">
+                <span class="material-symbols-outlined text-primary">visibility</span>
+                <span>Device / IP Details</span>
+              </h3>
+              <button @click="closeDetails" class="cursor-pointer">
+                <span class="material-symbols-outlined text-on-surface-variant hover:text-error">close</span>
+              </button>
+            </div>
+
+            <div class="p-lg max-h-[75vh] overflow-y-auto space-y-lg" style="scrollbar-width: thin;">
+              <div v-if="detailsLoading" class="flex justify-center py-xl">
+                <LoadingSpinner size="lg" color="#ffd700" />
+              </div>
+
+              <template v-else-if="details">
+                <!-- IP / Identity summary -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-sm text-xs">
+                  <div class="p-sm rounded-lg bg-surface-container-high">
+                    <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">Device ID</p>
+                    <p class="font-mono text-on-surface break-all mt-0.5">{{ detailsTarget.deviceId || '--' }}</p>
+                  </div>
+                  <div class="p-sm rounded-lg bg-surface-container-high">
+                    <p class="text-on-surface-variant uppercase tracking-wider font-bold text-[10px]">IP Address</p>
+                    <p class="font-mono text-on-surface mt-0.5">{{ detailsTarget.ip || '--' }}</p>
+                  </div>
+                </div>
+
+                <!-- Location -->
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-sm flex items-center gap-xs">
+                    <span class="material-symbols-outlined text-sm">language</span>
+                    IP Location
+                  </h4>
+                  <div v-if="!details.location" class="text-xs text-on-surface-variant">No IP on this attempt to locate.</div>
+                  <div v-else-if="details.location.error" class="text-xs text-on-surface-variant">{{ details.location.error }}</div>
+                  <div v-else class="grid grid-cols-2 sm:grid-cols-4 gap-sm text-xs">
+                    <div><p class="text-on-surface-variant text-[10px] uppercase">City</p><p class="text-on-surface font-semibold">{{ details.location.city || '--' }}</p></div>
+                    <div><p class="text-on-surface-variant text-[10px] uppercase">Region</p><p class="text-on-surface font-semibold">{{ details.location.region || '--' }}</p></div>
+                    <div><p class="text-on-surface-variant text-[10px] uppercase">Country</p><p class="text-on-surface font-semibold">{{ details.location.country || '--' }}</p></div>
+                    <div><p class="text-on-surface-variant text-[10px] uppercase">ISP</p><p class="text-on-surface font-semibold truncate" :title="details.location.isp">{{ details.location.isp || '--' }}</p></div>
+                  </div>
+                </div>
+
+                <!-- Accounts already signed up on this device/IP -->
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-sm flex items-center gap-xs">
+                    <span class="material-symbols-outlined text-sm">group</span>
+                    Accounts Already Signed Up Here ({{ details.accounts.length }})
+                  </h4>
+                  <div v-if="details.accounts.length === 0" class="text-xs text-on-surface-variant">None.</div>
+                  <div v-else class="rounded-lg border border-outline-variant/30 divide-y divide-outline-variant/20 overflow-hidden">
+                    <div v-for="a in details.accounts" :key="a._id" class="p-sm flex items-center justify-between gap-sm">
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold text-on-surface truncate">{{ a.email }}</p>
+                        <p class="text-[10px] text-primary font-mono truncate">@{{ a.username }}</p>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <p class="text-[10px] text-on-surface-variant">{{ formatDateTime(a.createdAt) }}</p>
+                        <router-link :to="'/players/' + a._id" class="text-[10px] font-bold uppercase text-primary hover:underline">View</router-link>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Every other blocked attempt from this device/IP -->
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-sm flex items-center gap-xs">
+                    <span class="material-symbols-outlined text-sm">gpp_bad</span>
+                    Blocked Emails From This Device/IP ({{ details.blockedAttempts.length }})
+                  </h4>
+                  <div v-if="details.blockedAttempts.length === 0" class="text-xs text-on-surface-variant">None.</div>
+                  <div v-else class="rounded-lg border border-outline-variant/30 divide-y divide-outline-variant/20 overflow-hidden">
+                    <div v-for="ba in details.blockedAttempts" :key="ba._id" class="p-sm flex items-center justify-between gap-sm">
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold text-on-surface truncate">{{ ba.attemptedEmail || ba.attemptedUsername || 'Unknown' }}</p>
+                        <p class="text-[10px] text-on-surface-variant capitalize">{{ ba.authProvider }} · {{ ba.reason === 'both' ? 'Device + IP' : ba.reason === 'device' ? 'Device' : 'IP' }}</p>
+                      </div>
+                      <p class="text-[10px] text-on-surface-variant shrink-0">{{ formatDateTime(ba.blockedAt) }}</p>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </AppLayout>
 </template>
 
@@ -195,6 +296,33 @@ async function fetchBlocked() {
 function changeBlockedPage(page) {
   blockedPagination.value.page = page
   fetchBlocked()
+}
+
+// ─── Details modal ──────────────────────────────────────────────────────────
+const detailsTarget = ref(null)
+const details = ref(null)
+const detailsLoading = ref(false)
+
+async function openDetails(b) {
+  detailsTarget.value = b
+  details.value = null
+  detailsLoading.value = true
+  try {
+    const { data } = await api.get('/admin/signup-limit/details', {
+      params: { deviceId: b.deviceId || undefined, ip: b.ip || undefined }
+    })
+    details.value = data.data
+  } catch (e) {
+    ui.error('Failed to load details')
+    detailsTarget.value = null
+  } finally {
+    detailsLoading.value = false
+  }
+}
+
+function closeDetails() {
+  detailsTarget.value = null
+  details.value = null
 }
 
 function formatDateTime(dateStr) {

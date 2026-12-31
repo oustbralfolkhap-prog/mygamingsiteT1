@@ -2,7 +2,7 @@ const express = require('express');
 const { protect, requirePermission } = require('../middleware/auth');
 const { PERMISSION_KEYS } = require('../config/permissions');
 const User = require('../models/User');
-const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings, SpinReward, KycSubmission, SignupLimitSettings, Notification } = require('../models/index');
+const { GameCredential, PaymentConfirmation, AuditLog, ScoreTransaction, ReceivingAccount, ChatThread, ChatMessage, WithdrawalRequest, BonusSettings, Referral, CloverSettings, SpinReward, KycSubmission, SignupLimitSettings, Notification, Suggestion } = require('../models/index');
 const { encrypt } = require('../config/encryption');
 const GameAccount = require('../models/GameAccount');
 const { uploadImage } = require('../config/cloudinary');
@@ -10,6 +10,7 @@ const { decrypt } = require('../config/encryption');
 const { notifyUser, pushBalanceUpdate } = require('../config/notifications');
 const { processTierDepositBonus } = require('../config/depositBonus');
 const { TIER_ORDER, getTierConfig, getTierForTotal } = require('../config/tiers');
+const { lookupIpLocation } = require('../config/geoip');
 const { BONUS_MIN_REDEEM_MULTIPLIER } = require('../config/bonusWallet');
 const GameOrchestrator = require('../config/gameOrchestrator');
 const RECHARGEABLE_GAMES = ['game_vault', 'vegas_sweep', 'juwa', 'juwa_2', 'egame', 'ultra_panda', 'vblink', 'golden_treasure', 'orion_stars', 'milkyway', 'fire_kirin', 'panda_masters', 'game_room', 'cash_machine', 'dragon_fury', 'ultra_thunder', 'royal_treasure', 'noble_777', 'mr_all_in_one', 'mafia_panda', 'lucky_stars', 'yolo_777', 'blue_dragon'];
@@ -130,6 +131,7 @@ router.get('/notifications/counts', async (req, res) => {
     // the chat widget (even if they never send a real message), which
     // stays status 'open' forever unless staff explicitly closes it.
     if (has('chat')) jobs.push(ChatThread.countDocuments({ status: { $in: ['open', 'assigned'] }, userHasMessaged: true }).then(n => { data.chat = n; }));
+    if (has('suggestions')) jobs.push(Suggestion.countDocuments({ status: 'pending' }).then(n => { data.suggestions = n; }));
 
     await Promise.all(jobs);
     res.json({ success: true, data });
@@ -155,7 +157,7 @@ router.get('/notifications/recent', async (req, res) => {
     const held = req.user.permissions || [];
     const has = (key) => isSuperadmin || held.includes(key);
 
-    const data = { payments: [], withdrawals: [], kyc: [], chat: [] };
+    const data = { payments: [], withdrawals: [], kyc: [], chat: [], suggestions: [] };
     const jobs = [];
 
     if (has('payments')) {
@@ -199,6 +201,17 @@ router.get('/notifications/recent', async (req, res) => {
             id: `${t._id.toString()}-${new Date(t.lastMessageAt).getTime()}`,
             message: t.lastMessage || 'New support message',
             ts: t.lastMessageAt
+          }));
+        }));
+    }
+    if (has('suggestions')) {
+      jobs.push(Suggestion.find({ status: 'pending' })
+        .sort({ createdAt: -1 }).limit(10).populate('userId', 'name username').lean()
+        .then(rows => {
+          data.suggestions = rows.map(s => ({
+            id: s._id.toString(),
+            message: `New ${s.type === 'suggestion' ? 'suggestion' : 'complaint/bug report'} from ${s.userId?.name || s.userId?.username || 'a player'}`,
+            ts: s.createdAt
           }));
         }));
     }
@@ -383,6 +396,61 @@ router.get('/signup-limit/blocked', requirePermission('signupLimit'), async (req
     }));
 
     res.json({ success: true, data: { blocked }, pagination: { page, limit, total } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
+  }
+});
+
+// ─── Signup Protection: full picture behind one blocked attempt's device/IP ──
+// Everything tied to this device id and/or this IP: every real account that
+// already exists on either one (what actually triggered the cap), every
+// other signup attempt blocked from either one (the full pattern, not just
+// this one row), and roughly where the IP is. All purely informational for
+// an admin eyeballing whether this looks like one person retrying with
+// throwaway emails vs. a wider farm -- never used in any access-control
+// decision (see config/deviceLimit.js for the real enforcement).
+router.get('/signup-limit/details', requirePermission('signupLimit'), async (req, res) => {
+  try {
+    const deviceId = req.query.deviceId || null;
+    const ip = req.query.ip || null;
+    if (!deviceId && !ip) {
+      return res.status(400).json({ success: false, message: 'deviceId or ip is required.' });
+    }
+
+    const identityOr = [];
+    if (deviceId) identityOr.push({ deviceId });
+    if (ip) identityOr.push({ signupIp: ip });
+
+    const auditOr = [];
+    if (deviceId) auditOr.push({ 'metadata.deviceId': deviceId });
+    if (ip) auditOr.push({ 'metadata.ip': ip });
+
+    const [accounts, blockedLogs, location] = await Promise.all([
+      User.find({ role: 'user', isGuest: { $ne: true }, $or: identityOr })
+        .select('_id email username name status createdAt deviceId signupIp')
+        .sort({ createdAt: -1 })
+        .lean(),
+      AuditLog.find({ action: 'SIGNUP_BLOCKED', $or: auditOr })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean(),
+      lookupIpLocation(ip)
+    ]);
+
+    const blockedAttempts = blockedLogs.map(log => ({
+      _id: log._id,
+      blockedAt: log.createdAt,
+      authProvider: log.metadata?.authProvider || 'email',
+      attemptedUsername: log.metadata?.attemptedUsername || null,
+      attemptedEmail: log.metadata?.attemptedEmail || null,
+      attemptedName: log.metadata?.attemptedName || null,
+      deviceId: log.metadata?.deviceId || null,
+      ip: log.metadata?.ip || log.ipAddress || null,
+      reason: log.metadata?.reason || 'device'
+    }));
+
+    res.json({ success: true, data: { accounts, blockedAttempts, location } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'An error occurred. Please try again or contact support.' });
