@@ -47,9 +47,8 @@
               <tr class="bg-surface-container-high border-b border-outline-variant/50 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
                 <th class="p-4">Email</th>
                 <th class="p-4">Username</th>
-                <th class="p-4 text-right">Cash Balance</th>
-                <th class="p-4 text-right">Bonus Balance</th>
-                <th class="p-4">Status</th>
+                <th class="p-4 text-center">Cash Balance</th>
+                <th class="p-4 text-center">Bonus Balance</th>
                 <th class="p-4">Joined</th>
                 <th class="p-4 text-center">Actions</th>
               </tr>
@@ -68,17 +67,13 @@
                   </span>
                 </td>
                 <td class="p-4 font-mono text-xs text-primary">@{{ p.username }}</td>
-                <td class="p-4 text-right font-semibold text-primary">${{ fmtMoney(p.depositBalance) }}</td>
-                <td class="p-4 text-right font-semibold text-secondary">${{ fmtMoney(p.bonusBalance) }}</td>
-                <td class="p-4">
-                  <span :class="getStatusClass(p.status)" class="px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider">
-                    {{ p.status }}
-                  </span>
-                </td>
+                <td class="p-4 text-center font-semibold text-primary">${{ fmtMoney(p.depositBalance) }}</td>
+                <td class="p-4 text-center font-semibold text-secondary">${{ fmtMoney(p.bonusBalance) }}</td>
                 <td class="p-4 text-xs text-on-surface-variant">{{ formatDateShort(p.createdAt) }}</td>
                 <td class="p-4 text-center">
-                  <router-link :to="'/players/' + p._id" class="text-primary hover:text-white bg-primary/10 hover:bg-primary font-bold text-xs uppercase px-3 py-1.5 rounded-lg transition-all cursor-pointer">
-                    Manage Dossier
+                  <router-link :to="'/players/' + p._id" title="Manage Dossier"
+                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-primary hover:text-white bg-primary/10 hover:bg-primary transition-all cursor-pointer">
+                    <span class="material-symbols-outlined text-lg">manage_accounts</span>
                   </router-link>
                 </td>
               </tr>
@@ -173,22 +168,18 @@ function changePage(page) {
 }
 
 // Helpers
-function getStatusClass(status) {
-  if (status === 'active' || status === 'approved') return 'bg-success/20 text-success'
-  if (status === 'pending') return 'bg-warning/20 text-warning'
-  return 'bg-error/20 text-error'
-}
-
 function fmtMoney(v = 0) {
   return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 function formatDateShort(dateStr) {
   if (!dateStr) return 'N/A'
-  return new Date(dateStr).toLocaleDateString('en-US', {
+  return new Date(dateStr).toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
     timeZone: ADMIN_TIMEZONE
   })
 }
