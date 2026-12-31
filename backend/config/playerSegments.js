@@ -1,5 +1,5 @@
 const User = require('../models/User');
-const { Referral } = require('../models/index');
+const { Referral, ScoreTransaction } = require('../models/index');
 
 // Registered, non-guest, active players who have never made a deposit --
 // candidates for a "your signup bonus is still available" nudge.
@@ -54,6 +54,36 @@ async function getNeverReferredSegment() {
   }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
 }
 
+// Has never once loaded score into any game from their deposit (cash)
+// wallet -- routes/games.js's "Add Score" records a ScoreTransaction with
+// type 'deposit' and walletSource 'deposit' every time a player does this,
+// regardless of which wallet funded it, so walletSource is what actually
+// distinguishes deposit- from bonus-funded loads here.
+async function getNeverLoadedDepositScoreSegment() {
+  const loadedIds = await ScoreTransaction.distinct('userId', { type: 'deposit', walletSource: 'deposit' });
+  return User.find({
+    role: 'user',
+    isGuest: { $ne: true },
+    status: 'active',
+    emailMarketingOptOut: { $ne: true },
+    _id: { $nin: loadedIds }
+  }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
+}
+
+// Same as above, but for the bonus wallet -- players who have bonus balance
+// (free spin wins, deposit-match bonus, referral bonus, etc.) sitting
+// unused because they've never loaded any of it into an actual game.
+async function getNeverLoadedBonusScoreSegment() {
+  const loadedIds = await ScoreTransaction.distinct('userId', { type: 'deposit', walletSource: 'bonus' });
+  return User.find({
+    role: 'user',
+    isGuest: { $ne: true },
+    status: 'active',
+    emailMarketingOptOut: { $ne: true },
+    _id: { $nin: loadedIds }
+  }).select('_id name username email createdAt').sort({ createdAt: -1 }).lean();
+}
+
 // Every active, non-guest player -- the broadest audience option.
 async function getAllActiveUsersSegment() {
   return User.find({
@@ -71,6 +101,8 @@ async function resolveSegment(segment) {
   if (segment === 'no_deposit_7d') return getNotDepositedForDaysSegment(7);
   if (segment === 'no_deposit_15d') return getNotDepositedForDaysSegment(15);
   if (segment === 'never_referred') return getNeverReferredSegment();
+  if (segment === 'never_loaded_deposit_score') return getNeverLoadedDepositScoreSegment();
+  if (segment === 'never_loaded_bonus_score') return getNeverLoadedBonusScoreSegment();
   if (segment === 'all') return getAllActiveUsersSegment();
   return null;
 }
@@ -84,6 +116,8 @@ const SEGMENT_DEFS = [
   { key: 'no_deposit_7d', label: 'Not Deposited for 7+ Days', description: 'Signed up more than 7 days ago and still has not made a deposit.' },
   { key: 'no_deposit_15d', label: 'Not Deposited for 15+ Days', description: 'Signed up more than 15 days ago and still has not made a deposit.' },
   { key: 'never_referred', label: 'Never Referred Anyone', description: "Hasn't referred a single signup yet." },
+  { key: 'never_loaded_deposit_score', label: 'Never Loaded Deposit Score', description: 'Has never loaded score into any game from their deposit (cash) wallet.' },
+  { key: 'never_loaded_bonus_score', label: 'Never Loaded Bonus Score', description: 'Has never loaded score into any game from their bonus wallet.' },
   { key: 'all', label: 'All Active Players', description: 'Every active player account.' }
 ];
 
@@ -92,6 +126,8 @@ module.exports = {
   getOneTimeDepositorSegment,
   getNotDepositedForDaysSegment,
   getNeverReferredSegment,
+  getNeverLoadedDepositScoreSegment,
+  getNeverLoadedBonusScoreSegment,
   getAllActiveUsersSegment,
   resolveSegment,
   SEGMENT_DEFS
