@@ -122,6 +122,7 @@ const accountLinks = computed(() => auth.isLoggedIn
   ? [
       { label: 'Dashboard', to: '/dashboard' },
       { label: 'Wallet', to: '/wallet' },
+      { label: 'Suggestion Box', to: '/suggestions' },
     ]
   : [
       { label: 'Login', authMode: 'login' },

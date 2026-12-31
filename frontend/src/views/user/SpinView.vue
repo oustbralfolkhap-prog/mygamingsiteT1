@@ -96,6 +96,10 @@
               </span>
             </button>
             <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Tap to win rewards</p>
+            <router-link v-if="auth.isLoggedIn && spinData.spinsAvailable <= 0 && !hasPendingSuggestion" to="/suggestions"
+              class="text-xs font-bold uppercase tracking-wider text-primary hover:underline">
+              Out of spins? Submit a suggestion and earn one →
+            </router-link>
           </div>
         </div>
 
@@ -185,6 +189,8 @@ const spinData = ref({
   spinsAvailable: 0
 })
 
+const hasPendingSuggestion = ref(false)
+
 // Guests can't actually spin yet (sign-up is required first), but the badge
 // should still advertise the free spin waiting for them once they do.
 const displaySpinsAvailable = computed(() => auth.isLoggedIn ? spinData.value.spinsAvailable : 1)
@@ -195,6 +201,7 @@ onMounted(async () => {
   ui.startLoading('Loading Daily Wheel...')
   try {
     await loadEligibility()
+    await loadSuggestionStatus()
   } finally {
     ui.stopLoading()
   }
@@ -207,6 +214,13 @@ async function loadEligibility() {
 
     // Dynamically refresh the player's central wallets in the Pinia store
     await auth.fetchMe()
+  } catch {}
+}
+
+async function loadSuggestionStatus() {
+  try {
+    const { data } = await api.get('/suggestions/mine')
+    hasPendingSuggestion.value = data.data.submission?.status === 'pending'
   } catch {}
 }
 

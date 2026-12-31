@@ -9,12 +9,13 @@ let ioInstance = null;
 
 // One room per admin-notification category, each gated by the matching
 // permission key -- see the auto-join logic in the connection handler below.
-const ADMIN_NOTIFICATION_ROOMS = ['room:payments', 'room:withdrawals', 'room:kyc', 'room:chat'];
+const ADMIN_NOTIFICATION_ROOMS = ['room:payments', 'room:withdrawals', 'room:kyc', 'room:chat', 'room:suggestions'];
 const ADMIN_ROOM_PERMISSION = {
   'room:payments': 'payments',
   'room:withdrawals': 'withdrawals',
   'room:kyc': 'kyc',
-  'room:chat': 'chat'
+  'room:chat': 'chat',
+  'room:suggestions': 'suggestions'
 };
 
 // Without this, io.emit()/io.to(room).emit() only reaches sockets connected

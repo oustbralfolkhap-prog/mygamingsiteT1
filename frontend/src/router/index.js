@@ -185,6 +185,16 @@ const routes = [
     }
   },
   {
+    path: '/suggestions',
+    name: 'SuggestionBox',
+    component: lazyLoad(() => import('@/views/user/SuggestionBoxView.vue')),
+    meta: {
+      requiresAuth: true,
+      title: 'Suggestion Box — Fortune Palace',
+      description: 'Share a suggestion or report a bug. Approved suggestions earn you a free spin.'
+    }
+  },
+  {
     path: '/kyc',
     name: 'Kyc',
     component: lazyLoad(() => import('@/views/user/KycView.vue')),

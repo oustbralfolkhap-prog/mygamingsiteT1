@@ -39,6 +39,7 @@ const emailTemplatesRoutes = require('./routes/emailTemplates');
 const reportsRoutes = require('./routes/reports');
 const vercelAnalyticsRoutes = require('./routes/vercelAnalytics');
 const unsubscribeRoutes = require('./routes/unsubscribe');
+const suggestionRoutes = require('./routes/suggestions');
 
 // Import passport config
 require('./config/passport');
@@ -386,6 +387,7 @@ app.use('/api/admin/email-templates', emailTemplatesRoutes);
 app.use('/api/admin/reports', reportsRoutes);
 app.use('/api/admin/analytics', vercelAnalyticsRoutes);
 app.use('/api/unsubscribe', unsubscribeRoutes);
+app.use('/api/suggestions', suggestionRoutes);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {

@@ -446,7 +446,7 @@ const stepperItems = computed(() => {
 })
 
 const statusIcon = computed(() => ({
-  pending: 'hourglass_top',
+  pending: 'schedule',
   approved: 'verified',
   rejected: 'cancel'
 }[kycStatus.value]))

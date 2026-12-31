@@ -215,7 +215,8 @@ const notificationSchema = new mongoose.Schema({
       'chat_reply', 'balance_credited',
       'kyc_approved', 'kyc_rejected',
       'deposit_bonus', 'referral_bonus', 'free_spin_earned',
-      'game_score_added', 'game_score_withdrawn'
+      'game_score_added', 'game_score_withdrawn',
+      'suggestion_resolved', 'suggestion_rejected'
     ],
     required: true
   },
@@ -272,6 +273,29 @@ const kycSubmissionSchema = new mongoose.Schema({
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   reviewedAt: { type: Date }
 }, { timestamps: true });
+
+// ─── Suggestion Box ─────────────────────────────────────────────────────────
+// A player's feedback submission -- either a product 'suggestion' (an
+// approved one grants 1 free spin, see routes/suggestions.js) or a
+// 'complaint_bug' report (routed to admin for visibility only, never
+// rewarded). A player may only have one 'pending' doc at a time -- enforced
+// at submit time with a direct query against this collection rather than a
+// denormalized status field on User, same idea as kycSubmissionSchema above
+// but without needing to keep a second field in sync.
+const suggestionSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  type: { type: String, enum: ['suggestion', 'complaint_bug'], required: true },
+  title: { type: String, required: true, maxlength: 150 },
+  message: { type: String, required: true, maxlength: 2000 },
+  imageUrl: { type: String },
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  rejectionReason: { type: String },
+  rewardGranted: { type: Boolean, default: false },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: { type: Date }
+}, { timestamps: true });
+suggestionSchema.index({ userId: 1, status: 1 });
+suggestionSchema.index({ status: 1, createdAt: -1 });
 
 // ─── Bonus Settings (singleton) ────────────────────────────────────────────────
 // A single config document (fixed _id) the admin edits to control the two
@@ -423,6 +447,7 @@ module.exports = {
   Notification: mongoose.model('Notification', notificationSchema),
   SavedReply: mongoose.model('SavedReply', savedReplySchema),
   KycSubmission: mongoose.model('KycSubmission', kycSubmissionSchema),
+  Suggestion: mongoose.model('Suggestion', suggestionSchema),
   BonusSettings: mongoose.model('BonusSettings', bonusSettingsSchema),
   Referral: mongoose.model('Referral', referralSchema),
   CloverSettings: mongoose.model('CloverSettings', cloverSettingsSchema),

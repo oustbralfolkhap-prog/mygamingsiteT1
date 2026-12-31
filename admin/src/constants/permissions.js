@@ -15,6 +15,7 @@ export const PERMISSIONS = [
   { key: 'bonuses',         label: 'Bonuses',          icon: 'redeem',         description: 'Configure the deposit and referral bonus rules, and review referral activity.' },
   { key: 'spinWheel',       label: 'Spin Wheel',      icon: 'casino',         description: 'View daily Spin Wheel stats -- total spins, total won, and the list of players and their prizes.' },
   { key: 'signupLimit',     label: 'Signup Protection', icon: 'shield',       description: 'Configure how many accounts one device or IP can create, and review signups blocked by that cap.' },
+  { key: 'suggestions',     label: 'Suggestion Box',   icon: 'report',        description: 'Review player suggestions and complaint/bug reports; approving a suggestion grants the player a free spin.' },
   { key: 'reports',         label: 'Reports',          icon: 'analytics',      description: 'View and export daily/weekly/monthly business reports.' },
   { key: 'analytics',       label: 'Analytics',        icon: 'trending_up',    description: 'View site traffic (pageviews/visitors) pulled from Vercel Web Analytics.' },
   { key: 'auditLogs',       label: 'Audit Logs',       icon: 'history',        description: 'View the full staff action audit trail.' },

@@ -123,6 +123,21 @@ function onKycResolved() {
   notifications.scheduleRefetchPendingCounts()
 }
 
+function onSuggestionSubmitted(submission) {
+  if (!auth.hasPermission('suggestions')) return
+  const who = submission.userId?.name || submission.userId?.username || 'a player'
+  const label = submission.type === 'suggestion' ? 'suggestion' : 'complaint/bug report'
+  notifications.pushItem('suggestions', `New ${label} from ${who}`, submission._id)
+  notifications.scheduleRefetchPendingCounts()
+  playSound(bellSound)
+  ui.success(`New ${label} submitted by ${who}`, 6000, { label: 'View', to: '/suggestions' })
+}
+
+function onSuggestionResolved() {
+  if (!auth.hasPermission('suggestions')) return
+  notifications.scheduleRefetchPendingCounts()
+}
+
 // Fires on every message AND on assign/close/open -- only assign/close/open
 // updates lack lastMessageSenderRole, so this still only toasts/chimes for
 // an actual inbound player message, but now on every one of them (not just
@@ -146,7 +161,8 @@ const CATEGORY_PRESENTATION = {
   payments:    { sound: () => bellSound, route: '/payments' },
   withdrawals: { sound: () => bellSound, route: '/withdrawals' },
   kyc:         { sound: () => bellSound, route: '/kyc' },
-  chat:        { sound: () => chatSound, route: '/support' }
+  chat:        { sound: () => chatSound, route: '/support' },
+  suggestions: { sound: () => bellSound, route: '/suggestions' }
 }
 
 // Catches up on anything that happened while this admin's socket was
@@ -211,6 +227,8 @@ onMounted(() => {
   socket.on('withdrawal_resolved', onWithdrawalResolved)
   socket.on('kyc_submitted', onKycSubmitted)
   socket.on('kyc_resolved', onKycResolved)
+  socket.on('suggestion_submitted', onSuggestionSubmitted)
+  socket.on('suggestion_resolved', onSuggestionResolved)
   socket.on('thread_activity', onThreadActivity)
   socket.on('link_payment_updated', onLinkPaymentUpdated)
 })
@@ -227,6 +245,8 @@ onUnmounted(() => {
   socket.off('withdrawal_resolved', onWithdrawalResolved)
   socket.off('kyc_submitted', onKycSubmitted)
   socket.off('kyc_resolved', onKycResolved)
+  socket.off('suggestion_submitted', onSuggestionSubmitted)
+  socket.off('suggestion_resolved', onSuggestionResolved)
   socket.off('thread_activity', onThreadActivity)
   socket.off('link_payment_updated', onLinkPaymentUpdated)
 })

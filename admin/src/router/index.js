@@ -146,6 +146,12 @@ const routes = [
     meta: { requiresAuth: true, requiresPermission: 'signupLimit' }
   },
   {
+    path: '/suggestions',
+    name: 'AdminSuggestions',
+    component: lazyLoad(() => import('@/views/AdminSuggestions.vue')),
+    meta: { requiresAuth: true, requiresPermission: 'suggestions' }
+  },
+  {
     path: '/support',
     name: 'AdminSupport',
     component: lazyLoad(() => import('@/views/AdminSupport.vue')),

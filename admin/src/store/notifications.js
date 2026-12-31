@@ -2,8 +2,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/composables/useApi'
 
-const CATEGORIES = ['payments', 'withdrawals', 'kyc', 'chat']
-const ROUTE_FOR = { payments: '/payments', withdrawals: '/withdrawals', kyc: '/kyc', chat: '/support' }
+const CATEGORIES = ['payments', 'withdrawals', 'kyc', 'chat', 'suggestions']
+const ROUTE_FOR = { payments: '/payments', withdrawals: '/withdrawals', kyc: '/kyc', chat: '/support', suggestions: '/suggestions' }
 const STORAGE_KEY = 'us_admin_notif_seen'
 const MAX_RECENT = 20
 
@@ -23,10 +23,10 @@ function loadSeen() {
 export const useNotificationsStore = defineStore('notifications', () => {
   const recentItems = ref([]) // [{ id, category, title, ts }], newest first, capped
   const lastSeenAt = ref(loadSeen()) // { [category]: isoTimestamp }
-  const pendingCounts = ref({ payments: 0, withdrawals: 0, kyc: 0, chat: 0 })
+  const pendingCounts = ref({ payments: 0, withdrawals: 0, kyc: 0, chat: 0, suggestions: 0 })
 
   const unseenByCategory = computed(() => {
-    const counts = { payments: 0, withdrawals: 0, kyc: 0, chat: 0 }
+    const counts = { payments: 0, withdrawals: 0, kyc: 0, chat: 0, suggestions: 0 }
     for (const item of recentItems.value) {
       const seenAt = lastSeenAt.value[item.category]
       if (!seenAt || item.ts > seenAt) counts[item.category]++
@@ -108,7 +108,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
   // compare against) -- returns no items to toast for, so a reload doesn't
   // replay a burst of alerts for everything already pending.
   async function resyncMissed() {
-    const missed = { payments: [], withdrawals: [], kyc: [], chat: [] }
+    const missed = { payments: [], withdrawals: [], kyc: [], chat: [], suggestions: [] }
     try {
       const { data } = await api.get('/admin/notifications/recent')
       for (const category of CATEGORIES) {
