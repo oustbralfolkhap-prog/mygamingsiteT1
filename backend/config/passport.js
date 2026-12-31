@@ -67,6 +67,20 @@ passport.use(new GoogleStrategy({
       // Bind Google account to pre-created user
       user.googleId = profile.id;
       user.authProvider = 'google';
+      // Not yet verified means this is a player who started an email/password
+      // registration but never completed OTP verification -- i.e. they never
+      // received the one-time signup spin (see routes/auth.js POST
+      // /verify-otp). Google verifying their email here is the equivalent
+      // "registration completed" moment for them, so grant it now. Safe to
+      // run unconditionally on this branch (no double-grant risk): once
+      // googleId is set below, every future Google login for this account
+      // matches the `findOne({ googleId })` branch above instead, never
+      // this one again. Staff/superadmin accounts pre-created by Staff
+      // Management are always created with isEmailVerified: true already
+      // (see routes/admin.js), so they never hit this grant.
+      if (!user.isEmailVerified) {
+        user.spinsAvailable = (user.spinsAvailable || 0) + 1;
+      }
       user.isEmailVerified = true;
       user.lastLogin = new Date();
       if (!user.avatar || user.avatar.startsWith('https://lh3.googleusercontent.com')) {
